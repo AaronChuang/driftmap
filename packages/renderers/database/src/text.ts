@@ -20,6 +20,8 @@ export type MeasureText = (role: TextRole, text: string) => number
 
 /** Card and row widths that aren't text, in CSS pixels (styles.css). */
 export interface TextChrome {
+  /** The card's edge, each side: its header and rows lie inside it. */
+  edge: number
   headerPad: number
   headerGap: number
   /** A status part's icon and the gap after it, and the gap between parts. */
@@ -38,6 +40,7 @@ export interface TextChrome {
 }
 
 export const defaultChrome: TextChrome = {
+  edge: 1,
   headerPad: 12,
   headerGap: 12,
   statusIcon: 15.6,
@@ -166,6 +169,8 @@ export interface CardText {
 export type TextArea = 'header' | 'row' | 'pill' | 'header-pill'
 
 export interface TextSizer {
+  /** The card's edge, each side (the measured border width): its header and rows lie inside it. */
+  edge: number
   /** The narrowest card that shows this card's header and every row's text on one line. */
   cardNeed: (card: string, rows: readonly string[]) => number
   /** The header's height on a card `width` wide: one line when it fits, else its name wraps and the kind and status go under it. */
@@ -201,7 +206,9 @@ export function createTextSizer(
   }
   const wrapped = (role: TextRole, text: string, room: number) => wrapText(text, room, piece => width(role, piece) + slack)
   const lines = (role: TextRole, text: string, room: number) => wrapped(role, text, room).length
-  const rowChrome = chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
+  const rowChrome = 2 * chrome.edge + chrome.rowPadLeft + chrome.marker + chrome.rowGap + chrome.rowGap + chrome.glyph + chrome.rowPadRight
+  /** A header's padding and the card's edges, across. */
+  const headerChrome = 2 * (chrome.edge + chrome.headerPad)
   const pill = (text: string) => width('type', text) + chrome.pillPad
   const arrow = () => width('kind', '→') + 2 * chrome.valueGap
   /** One line's width for a row's text (the columns and the name of a key, a column's name and type). */
@@ -230,10 +237,10 @@ export function createTextSizer(
     (card.kind ? chrome.headerGap + width('kind', card.kind) : 0) +
     (cell ? chrome.headerGap + cell : 0)
   const rooms = (cardWidth: number): Record<TextArea, number> => ({
-    header: cardWidth - 2 * chrome.headerPad,
-    'header-pill': cardWidth - 2 * chrome.headerPad - chrome.pillPad,
+    header: cardWidth - headerChrome,
+    'header-pill': cardWidth - headerChrome - chrome.pillPad,
     row: cardWidth - rowChrome,
-    pill: cardWidth - chrome.rowPadLeft - chrome.rowPadRight - chrome.pillPad,
+    pill: cardWidth - 2 * chrome.edge - chrome.rowPadLeft - chrome.rowPadRight - chrome.pillPad,
   })
   const cache = new Map<string, number>()
   const cached = (key: string, compute: () => number) => {
@@ -242,17 +249,18 @@ export function createTextSizer(
     return value
   }
   return {
+    edge: chrome.edge,
     cardNeed: (card, ids) =>
       Math.ceil(
         Math.max(
-          ...cards(card).map(text => 2 * chrome.headerPad + headerText(text, status(card))),
+          ...cards(card).map(text => headerChrome + headerText(text, status(card))),
           ...ids.flatMap(id => rows(id).map(row => rowChrome + rowText(row))),
         ) + slack,
       ),
     header: (card, cardWidth) =>
       cached(`h\u0000${card}\u0000${cardWidth}`, () => {
         const versions = cards(card)
-        if (versions.every(text => 2 * chrome.headerPad + headerText(text, status(card)) + slack <= cardWidth)) return header
+        if (versions.every(text => headerChrome + headerText(text, status(card)) + slack <= cardWidth)) return header
         const room = rooms(cardWidth)
         return Math.max(
           ...versions.map(text =>
