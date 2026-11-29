@@ -16,7 +16,10 @@ export interface SchemaBox {
   height: number
 }
 
-/** Geometry shared with styles.css: 38px headers, 32px rows. */
+/**
+ * Geometry shared with styles.css: 38px headers, 32px rows. A card is the kit's frame, bordered: the header's 38 include
+ * its top edge, and its rows lie inside its edges, so its height adds its bottom edge (the sizer's `edge`).
+ */
 export const schemaMetrics = {
   header: 38,
   row: 32,
