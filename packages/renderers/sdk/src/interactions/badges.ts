@@ -42,14 +42,48 @@ export interface BadgeOverlay {
   dispose: () => void
 }
 
-/** Where a badge goes: straddling `corner` of the item at `rect`, kept inside `bounds`. */
-function badgePosition(rect: AnchorRect, size: {width: number; height: number}, corner: AnnotationAnchor, bounds: AnchorRect) {
-  const {width, height} = size
-  const wantX = corner.endsWith('left') ? rect.x - width * 0.3 : rect.x + rect.width - width * 0.7
-  const wantY = corner.startsWith('top') ? rect.y - height * 0.3 : rect.y + rect.height - height * 0.7
-  const x = Math.max(bounds.x, Math.min(bounds.x + bounds.width - width, wantX))
-  const y = Math.max(bounds.y, Math.min(bounds.y + bounds.height - height, wantY))
-  return {left: `${Math.round(x)}px`, top: `${Math.round(y)}px`}
+/** Space between badges that share a corner (an element's own item's and its aliases', see `entityAliasesAttribute`). */
+const badgeGap = 4
+
+/** A badge to place: the visible rectangle of its item, its own size, the corner it straddles and where it must stay. */
+export interface BadgeSpot {
+  rect: AnchorRect
+  size: {width: number; height: number}
+  corner: AnnotationAnchor
+  bounds: AnchorRect
+}
+
+/**
+ * Where badges go, in CSS px: each straddling `corner` of its item's rectangle and kept inside its `bounds`. Badges at
+ * the same corner of the same rectangle (one element's own item and its aliases) line up side by side along the
+ * corner's edge into the item, `badgeGap` apart, and are kept inside their bounds as one strip, so they never overlap.
+ */
+export function badgePositions(spots: readonly BadgeSpot[]): {left: number; top: number}[] {
+  const taken = new Map<string, number>()
+  const wanted = spots.map(spot => {
+    const {rect, size, corner} = spot
+    const key = `${corner} ${rect.x} ${rect.y} ${rect.width} ${rect.height}`
+    const shift = taken.get(key) ?? 0
+    taken.set(key, shift + size.width + badgeGap)
+    const x = corner.endsWith('left') ? rect.x - size.width * 0.3 + shift : rect.x + rect.width - size.width * 0.7 - shift
+    const y = corner.startsWith('top') ? rect.y - size.height * 0.3 : rect.y + rect.height - size.height * 0.7
+    return {spot, key, x, y}
+  })
+  // Each strip of badges at one corner, from its leftmost badge's left side to its rightmost's right side.
+  const strips = new Map<string, {left: number; right: number}>()
+  for (const {spot, key, x} of wanted) {
+    const strip = strips.get(key) ?? {left: Infinity, right: -Infinity}
+    strips.set(key, {left: Math.min(strip.left, x), right: Math.max(strip.right, x + spot.size.width)})
+  }
+  return wanted.map(({spot, key, x, y}) => {
+    const {size, bounds} = spot
+    const strip = strips.get(key) ?? {left: x, right: x + size.width}
+    const left = Math.max(bounds.x, Math.min(bounds.x + bounds.width - (strip.right - strip.left), strip.left))
+    return {
+      left: Math.round(x + left - strip.left),
+      top: Math.round(Math.max(bounds.y, Math.min(bounds.y + bounds.height - size.height, y))),
+    }
+  })
 }
 
 /** The corner an item's badge straddles (its renderer's `annotationAnchorAttribute`, else top left). */
@@ -169,19 +203,23 @@ export function createBadgeOverlay(options: BadgeOverlayOptions): BadgeOverlay {
       }
       // Write names first and read sizes after, so layout is computed once.
       name(shown)
-      const sizes = shown.map(([badge]) => ({width: badge.button.offsetWidth, height: badge.button.offsetHeight}))
-      const corners = shown.map(([badge]) => {
+      // Straddle the item's corner (top-left unless the renderer names another, so it doesn't cover the kit's change
+      // markers at the top right), and stay inside the item's clipping containers and the viewport.
+      const spots = shown.map(([badge, rect]): BadgeSpot => {
         const element = elementsOf(badge.mark.id)[0]
-        return {corner: cornerOf(element), clip: element ? clipRect(view, element) : null}
+        return {
+          rect,
+          size: {width: badge.button.offsetWidth, height: badge.button.offsetHeight},
+          corner: cornerOf(element),
+          bounds: (element ? clipRect(view, element) : null) ?? {x: 0, y: 0, width: view.innerWidth, height: view.innerHeight},
+        }
       })
-      shown.forEach(([badge, rect], index) => {
-        const {corner, clip} = corners[index]!
-        // Straddle the item's corner (top-left unless the renderer names another, so it doesn't cover the kit's change
-        // markers at the top right), and stay inside the item's clipping containers and the viewport.
-        const bounds = clip ?? {x: 0, y: 0, width: view.innerWidth, height: view.innerHeight}
-        const {left, top} = badgePosition(rect, sizes[index]!, corner, bounds)
-        if (badge.button.style.left !== left) badge.button.style.left = left
-        if (badge.button.style.top !== top) badge.button.style.top = top
+      badgePositions(spots).forEach((position, index) => {
+        const button = shown[index]?.[0].button
+        const left = `${position.left}px`,
+          top = `${position.top}px`
+        if (button && button.style.left !== left) button.style.left = left
+        if (button && button.style.top !== top) button.style.top = top
       })
     },
     dispose() {

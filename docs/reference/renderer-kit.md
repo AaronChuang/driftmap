@@ -386,10 +386,20 @@ cardIconRoom: number
 
 The room a card icon takes before the kind line's text: its box and the gap after it.
 
+### `cardLabelLines`
+
+```ts
+cardLabelLines(label: string, room: number, max?: number): Array<string>
+```
+
+A card's label on lines of `room` characters: whole on one when it fits, else wrapped after its dots, slashes and
+other separators (see `wrapText`) onto at most `max` lines, the last ending in an ellipsis when that isn't enough.
+With `max` 1 (the default) a longer label is cut to one line.
+
 ### `cardTextMetrics`
 
 ```ts
-cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "monoAdvance": 7.4; "proseAdvance": 6.6 }
+cardTextMetrics: { "detailGap": 8; "detailLength": 14; "fileInset": 40; "firstBaseline": 21; "footerInset": 8; "inset": 16; "labelAdvance": 7; "labelBaseline": 41; "labelLine": 16; "monoAdvance": 7.4; "proseAdvance": 6.6 }
 ```
 
 Graph card text in card units at the type scale's default extra-small size (12); a theme with another size scales
@@ -1589,6 +1599,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `detail` | `"detail"?: undefined \| { (entity: Entity): string \| undefined }` | A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. |
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A card's icon before its kind line (`GraphCanvasProps.icon`), which the kind line makes room for. |
 | `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
+| `labelLines` | `"labelLines"?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`): the card then needs only its widest line's width. |
 | `prose` | `"prose"?: undefined \| { (entity: Entity): false \| true }` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
 | `status` | `"status"?: undefined \| { (row: EntityChange<Entity>): Array<StatusPart> \| undefined }` | In a comparison, the parts of a row's status footer (the domain's wording, else the comparison's own), which the card makes room for; leave it out for one revision, which has no status. |
 | `textScale` | `"textScale"?: number` | The theme's extra-small type size over the default 12: text, and the cards that hold it, scale with it. |
@@ -1600,9 +1611,9 @@ graphCardWidth(row: EntityChange<Entity>, text?: GraphCardText): number
 ```
 
 The width a graph card's text needs: its widest line in either revision (the kind line with its icon, its note and
-the detail at its right, the label, and in a comparison the status footer), between `cardWidthRange.min` and `.max`,
-rounded up to a multiple of 4. A graph's cards share the widest of their widths (see `graphCardsWidth`), the same
-at every progress, so no card resizes while scrubbing.
+the detail at its right, the label or its widest wrapped line, and in a comparison the status footer), between
+`cardWidthRange.min` and `.max`, rounded up to a multiple of 4. A graph's cards share the widest of their widths
+(see `graphCardsWidth`), the same at every progress, so no card resizes while scrubbing.
 
 ### `graphEdgeWeight`
 
@@ -1893,6 +1904,14 @@ A run of a label: prose, or a code identifier inside it.
 |---|---|---|
 | `code` | `"code": false \| true` | Whether the run is a code identifier, drawn in the monospace font. |
 | `text` | `"text": string` | The run's text, verbatim, whitespace included; adjacent runs of the same kind are merged. |
+
+### `labelRoom`
+
+```ts
+labelRoom(width: number, prose: false | true, textScale?: number, reserve?: number): number
+```
+
+How many characters of a card's label fit on a line of a card `width` wide, with `reserve` kept free at its right.
 
 ### `languageCategory`
 
@@ -3608,6 +3627,16 @@ withSegments(points: Array<Point>, segments: number): Array<Point>
 
 A chain with exactly `segments` segments drawing the same curve.
 
+### `wrappedLabelRoom`
+
+```ts
+wrappedLabelRoom(label: string, room: number, max?: number): number
+```
+
+The fewest characters a line of a label wrapped onto at most `max` lines needs (see `cardLabelLines`): its whole
+length when it fits in `room`, else the narrowest line that wraps it onto no more lines than `room` does, so a long
+name takes a balanced block, not one long line and a short one.
+
 ### `wrapText`
 
 ```ts
@@ -4000,6 +4029,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | Member | Signature | Description |
 |---|---|---|
 | `accent` | `"accent"?: undefined \| { (entity: Entity): CardAccent \| undefined }` | A card's accent: a band in its paint along the card's leading edge, its meaning in the card's accessible name. |
+| `aliases` | `"aliases"?: undefined \| { (id: string): Array<string> \| undefined }` | Other items a row's card presents besides its own, by their IDs, such as a project drawn on its one target framework's card: the card carries them in `data-entity-aliases` (the SDK's `entityAliasesAttribute`), so the host's hover, selection, filter and annotations of them find it. The card still reports its own row's ID. |
 | `anchor` | `"anchor"?: GraphAnchor \| undefined` | What the next view of the same document (`source`) keeps in place, when the person changed the view by activating a card, such as a summary card that expands its group: see `GraphAnchor`. Pass a new object for each activation. |
 | `badges` | `"badges"?: undefined \| { (entity: Entity): Array<string \| { "prose"?: true; "text": string; "tone"?: "highlight" \| "quiet" }> \| undefined }` | Short facts drawn as badges in rows under a card's text, such as a data field's values: the card grows a row for each row of badges either revision needs. They crossfade with the card's own step when they change; in the diff, badges a modified card gained or lost are marked added or removed. A badge is code, in monospace (`network`), or `{text, prose: true}` for human words, in sans (`property tests`). Pass a stable function: a new one lays out again. |
 | `changedFields` | `"changedFields"?: undefined \| { (row: EntityChange<Entity>): Array<FieldLine> \| undefined }` | Diff mode's field changes of a modified entity, drawn inline on its card (the name, then the old value struck through and the new one), which grows to hold them: at most three, then a count of the rest. Values are shown verbatim and whole (see `diffCardText`). |
@@ -4024,6 +4054,7 @@ Everything but the renderer props is optional; the defaults draw every entity as
 | `icon` | `"icon"?: undefined \| { (entity: Entity): string \| undefined }` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (Lucide's, such as `terminal` or `database`), drawn 14 units square in the muted text color. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. Pass a stable function: a new one lays out again. |
 | `init` | `"init": RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "after": Extraction; "before": Extraction; "comparison": Comparison; "comparisonMode"?: "animated" \| "diff" \| "side-by-side" \| "swipe"; "mode": "comparison" } \| RendererEnvironment & { "focus"?: RendererFocus; "projection": RendererProjection } & { "extraction": Extraction; "mode": "extraction" }` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
 | `kindLine` | `"kindLine"?: undefined \| { (entity: Entity): KindLineText \| undefined }` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font; a long one keeps its end, the most specific part. `note` follows it in the text font (`aws_db_instance · Replace`). |
+| `labelLines` | `"labelLines"?: number \| undefined` | Most lines a card's label takes (default 1). A label longer than the widest card holds on one line wraps after its dots, slashes and other separators onto up to this many lines (see `cardLabelLines`), the last ending in an ellipsis if that isn't enough, instead of being cut on one; the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; diff cards wrap their text whole anyway. |
 | `locale` | `"locale": string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
 | `model` | `"model": ComparisonModel<Extraction>` | `init` resolved for presentation (see `createModel`): rows keyed by identity, built once per document. |
 | `onAction` | `"onAction": { (listener: { (id: string): void }): { (): void } }` | Subscribes to the host's `action` messages for declared action controls; returns an unsubscribe function. |
