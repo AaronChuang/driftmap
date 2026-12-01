@@ -57,7 +57,8 @@ const subjects = {
  * The share chart's total stays readable however small the stage draws the donut: the gallery's 1280-wide stage, a
  * carousel slide, a project page's figure, a phone, and sizes between. Its lines are on the type scale, never the view
  * box's, and stay in the hole's circle: the noun and what the total was go first, then the total steps down a size,
- * then it shows compact. A total of a million or more always shows compact.
+ * then it shows compact, then, in a donut the list has squeezed below 7rem, not at all. A total of a million or more
+ * always shows compact. The donut gives way before anything scrolls sideways.
  */
 for (const [name, subject] of Object.entries(subjects)) {
   for (const comparisonMode of ['diff', 'animated'] as const) {
@@ -66,6 +67,8 @@ for (const [name, subject] of Object.entries(subjects)) {
     }) => {
       const inspector = harnessInspector()
       const sizes: readonly (readonly [number, number])[] = [
+        [530, 600],
+        [548, 600],
         [588, 600],
         [640, 600],
         [700, 560],
@@ -101,7 +104,21 @@ for (const [name, subject] of Object.entries(subjects)) {
             })
         }, hole)
         expect(outside, where).toEqual([])
-        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(1)
+        // Beside the list, the donut gives way to it rather than push the share area wider than its stage. The layout
+        // and the compact total's threshold (7rem) are read from the frame, not assumed.
+        const layout = await stage.frame.locator('.statistics-share').evaluate(share => {
+          const donut = (share.querySelector('.stat-rings, .stat-donut') ?? share).getBoundingClientRect()
+          const list = (share.querySelector('.statistics-values') ?? share).getBoundingClientRect()
+          const root = document.documentElement
+          return {
+            beside: list.left >= donut.right - 1,
+            overflow: Math.max(share.scrollWidth - share.clientWidth, root.scrollWidth - root.clientWidth),
+            holds: donut.width > 7 * Number.parseFloat(getComputedStyle(root).fontSize),
+          }
+        })
+        if (layout.beside) expect(layout.overflow, `${where}: nothing scrolls sideways`).toBeLessThanOrEqual(1)
+        // The total shows once while the hole can hold its compact form; below that the hole is empty.
+        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(layout.holds ? 1 : 0)
       }
     })
   }
