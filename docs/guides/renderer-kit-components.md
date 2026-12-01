@@ -55,10 +55,16 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   `summary` automatically (`rendererSummary`), renderers never draw their own
   summary or statistics row—just name your kinds and provide any domain facts:
   - **Kinds:** pass `nouns` in view `options` or `mountRenderer`
-    (`MountOptions.nouns`: `{kind: {singular, plural}}`, `false` to omit
-    structural kinds like `contains`, or `relationships:kind` for a single
-    collection; listed kinds come first in order, and kinds with identical names
-    merge into one figure). When wording depends on document contents (such as
+    (`MountOptions.nouns`: `{kind: {singular, plural}}`, `false` to hide a
+    kind's count (structural kinds like `contains`), or `relationships:kind` for
+    a single collection; listed kinds come first in order, and kinds with
+    identical names merge into one figure). To count a kind's items by a key, so
+    items that share one count once, give it a `SummaryKindCount`:
+    `{'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}}`
+    counts distinct names on After, with names that arrived (`added`), left
+    (`removed`) or stayed with changed items (`modified`). The host counts kinds
+    itself, so the kit sends such a kind as a fact in its place, filtering to
+    the items it counts. When wording depends on document contents (such as
     workspaces in the dependency graph), call
     `useSummaryNouns(props.declareNouns, nouns)`. Unnamed kinds fall back to
     `humanizeKind`.
