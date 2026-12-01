@@ -1,7 +1,8 @@
 // The checks of a comparison's endpoints: neutral at progress 0 and 1, with no status text.
 import {Skip, progressModes, limit, samples, label, type Checks} from '../support.js'
-import {difference, looks} from './support.js'
+import {acrossRevisions, difference, looks} from './support.js'
 import {statusWords} from './status.js'
+import {scaleFailures} from './scales.js'
 
 export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints'> = {
   async 'neutral-endpoints'(driver, subject, {modes}) {
@@ -33,16 +34,23 @@ export const endpointChecks: Pick<Checks, 'neutral-endpoints' | 'quiet-endpoints
       const unchanged = await driver.compare(extraction, extraction)
       await driver.load({mode: 'comparison', before: extraction, after: extraction, comparison: unchanged}, {progress})
       const neutral = await samples(driver)
+      const scaled: Parameters<typeof scaleFailures>[0][number][] = []
       for (const [key, sample] of shown) {
         const reference = neutral.get(key)
         if (!reference) continue
         compared++
-        if (looks(sample) !== looks(reference)) {
+        if (sample.across || reference.across) {
+          scaled.push({key, shown: sample.across?.scaled ?? [], reference: reference.across?.scaled ?? []})
+        }
+        // Read across revisions: a shared scale (checked below) and the union's order aren't emphasis.
+        const [drawn, plain] = [acrossRevisions(sample), acrossRevisions(reference)]
+        if (looks(drawn) !== looks(plain)) {
           failures.push(
-            `At ${label(progress)}, "${key}" is emphasized: compared with an unchanged comparison, ${difference(reference, {...sample, box: reference.box, opacity: reference.opacity})}.`,
+            `At ${label(progress)}, "${key}" is emphasized: compared with an unchanged comparison, ${difference(plain, {...drawn, box: reference.box, opacity: reference.opacity})}.`,
           )
         }
       }
+      failures.push(...scaleFailures(scaled, label(progress)))
     }
     if (!compared) throw new Skip('No entity is drawn in both the comparison and an unchanged comparison, so there is nothing to compare.')
     return failures
