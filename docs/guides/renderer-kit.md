@@ -117,8 +117,8 @@ via `client.error`), and passes `RendererProps` to your component:
 - `progress`, `highlighting`, and `direction` — Current host playback position
   (single extractions pass 1, 0, 1).
 - `emphasis(row, id?)` — Change emphasis for a row (`stepEmphasis`): 0 until its
-  own step begins, then the host's highlighting (or the host's highlighting
-  directly inside a held pane).
+  step begins, then the host's highlighting (directly, in a held pane); see
+  [change emphasis](change-emphasis.md) for the recipe the checks hold it to.
 - `schedule` — Comparison steps mapped onto the progress axis for the active
   direction.
 - `rendererName` — `init.projection.renderer`, useful when one bundle serves
