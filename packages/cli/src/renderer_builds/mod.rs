@@ -16,7 +16,7 @@ mod run;
 mod sources;
 
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::{HashMap, HashSet, VecDeque},
     path::PathBuf,
     sync::{Arc, Mutex},
     time::SystemTime,
@@ -109,6 +109,8 @@ pub struct RendererBuilds {
     root: PathBuf,
     trust: bool,
     builds: Mutex<HashMap<String, Build>>,
+    /// The projections whose build had failed when it was stopped: showing one again builds it again.
+    failed: Mutex<HashSet<String>>,
     /// The latest output line's sequence number; bumped on every change.
     sequence: watch::Sender<u64>,
 }
@@ -119,6 +121,7 @@ impl RendererBuilds {
             root,
             trust,
             builds: Mutex::new(HashMap::new()),
+            failed: Mutex::new(HashSet::new()),
             sequence: watch::Sender::new(0),
         })
     }
@@ -146,24 +149,29 @@ impl RendererBuilds {
             return Ok(());
         };
         let sources = renderer_sources(definition);
-        let running = {
+        let (running, failed) = {
             let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            builds
-                .get(projection)
-                .map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources))
+            let build = builds.get(projection);
+            (
+                build.map(|build| (build.pid.is_some(), build.state.script.clone(), build.sources)),
+                build.is_some_and(|build| build.run > 0 && build.state.phase == Phase::Failed),
+            )
         };
         match event {
             "closed" => self.stop(projection),
             "opened" => {
+                // Its last build failed, here or before a view stopped it: what failed it (its dependencies, say) may
+                // be fixed now, outside the sources a watcher watches, so it builds again, a failed watcher restarted.
+                let failed = self.failed.lock().unwrap_or_else(|e| e.into_inner()).remove(projection) || failed;
                 if running.is_some_and(|(alive, ..)| alive) {
+                    if failed {
+                        self.restart(projection, definition, &package);
+                    }
                     return Ok(());
                 }
                 // Built while no view showed it: only when its sources are newer than its bundle.
-                let bundle = std::fs::metadata(self.root.join(&package).join("dist").join("index.html"))
-                    .and_then(|metadata| metadata.modified())
-                    .ok();
                 let (newest, _) = fingerprint(&self.root, &sources);
-                if newest > bundle {
+                if failed || newest > bundle_modified(&self.root.join(&package)) {
                     self.start(projection, definition, &package);
                 } else {
                     self.remember(projection, &sources);
@@ -224,11 +232,34 @@ impl RendererBuilds {
         self.bump();
     }
 
-    /// Stops a projection's build and forgets it.
+    /// Stops a running build and starts it again. Its queued rebuild goes with it, in the same lock, so the stopped run's
+    /// end, should it come before `start` takes the run, starts nothing; after, the run is no longer its own.
+    fn restart(self: &Arc<Self>, projection: &str, definition: &Value, package: &str) {
+        let pid = {
+            let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
+            builds.get_mut(projection).and_then(|build| {
+                build.again = false;
+                build.pid.take()
+            })
+        };
+        if let Some(pid) = pid {
+            kill(pid);
+        }
+        self.start(projection, definition, package);
+    }
+
+    /// Stops a projection's build and forgets it, but for whether it had failed.
     pub fn stop(&self, projection: &str) {
         let pid = {
             let mut builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
-            builds.remove(projection).and_then(|build| build.pid)
+            let build = builds.remove(projection);
+            if build
+                .as_ref()
+                .is_some_and(|build| build.run > 0 && build.state.phase == Phase::Failed)
+            {
+                self.failed.lock().unwrap_or_else(|e| e.into_inner()).insert(projection.to_owned());
+            }
+            build.and_then(|build| build.pid)
         };
         if let Some(pid) = pid {
             kill(pid);
@@ -277,6 +308,13 @@ impl RendererBuilds {
         json!({"sequence": sequence, "builds": list})
     }
 
+    /// Whether a projection's renderer package has a bundle to show, whatever its last build did.
+    pub fn bundled(&self, projection: &str) -> bool {
+        self.state(projection)
+            .and_then(|state| state.package)
+            .is_some_and(|package| bundle_modified(&self.root.join(package)).is_some())
+    }
+
     /// One projection's build state, if it has built.
     pub fn state(&self, projection: &str) -> Option<BuildState> {
         let builds = self.builds.lock().unwrap_or_else(|e| e.into_inner());
@@ -285,6 +323,13 @@ impl RendererBuilds {
             .filter(|build| build.run > 0)
             .map(|build| build.state.clone())
     }
+}
+
+/// When a renderer package's bundle was last written, if it has one.
+fn bundle_modified(package: &std::path::Path) -> Option<SystemTime> {
+    std::fs::metadata(package.join("dist").join("index.html"))
+        .and_then(|metadata| metadata.modified())
+        .ok()
 }
 
 impl Drop for RendererBuilds {

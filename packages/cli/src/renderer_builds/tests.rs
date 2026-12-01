@@ -167,3 +167,107 @@ fn with_trust_its_script_runs_and_its_output_says_how_it_went() {
     builds.stop_all();
     assert_eq!(builds.snapshot(0)["builds"], json!([]));
 }
+
+#[test]
+fn a_workspace_s_hoisted_dependencies_count_and_opening_again_retries_a_failed_build() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("renderers/r");
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.log('built in 5ms')\""}}).to_string(),
+    )
+    .unwrap();
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "renderers/r/dist"}});
+    builds.event("map", &definition, "opened").unwrap();
+    let missing = builds.state("map").unwrap();
+    assert_eq!(missing.phase, Phase::Failed);
+    assert!(missing.error.unwrap().contains("dependencies aren't installed"));
+    assert!(!builds.bundled("map"));
+    // Installed at the workspace's root, as npm hoists them, and built by hand since: opening again builds.
+    std::fs::create_dir_all(root.path().join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    builds.event("map", &definition, "opened").unwrap();
+    let done = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(done["phase"], "built", "{done}");
+    assert!(builds.bundled("map"));
+    builds.stop_all();
+}
+
+#[test]
+fn opening_again_restarts_a_failed_watcher_and_a_build_that_failed_before_a_view_stopped_it() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::create_dir_all(package.join("src")).unwrap();
+    std::fs::write(package.join("src/a.ts"), "x").unwrap();
+    let script = |name: &str, script: &str| {
+        std::fs::write(package.join("package.json"), json!({"scripts": {name: script}}).to_string()).unwrap();
+    };
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // A watcher that fails and keeps watching.
+    script(
+        "watch",
+        "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); setInterval(() => {}, 1000)\"",
+    );
+    builds.event("map", &definition, "opened").unwrap();
+    let failed = wait_for(&builds, |build| build["phase"] == "failed");
+    assert_eq!(
+        (failed["run"].as_u64(), failed["running"].as_bool()),
+        (Some(1), Some(true)),
+        "{failed}"
+    );
+    script("watch", "node -e \"console.log('built in 5ms')\"");
+    builds.event("map", &definition, "opened").unwrap();
+    let built = wait_for(&builds, |build| build["run"] == 2 && build["exit"].is_number());
+    assert_eq!(built["phase"], "built", "{built}");
+    // A build that failed, then a view showing another projection, and its bundle newer than its sources.
+    script(
+        "build",
+        "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); process.exit(1)\"",
+    );
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["run"] == 3 && build["exit"].is_number());
+    builds.stop("map");
+    std::fs::create_dir_all(package.join("dist")).unwrap();
+    std::fs::write(package.join("dist/index.html"), "built").unwrap();
+    script("build", "node -e \"console.log('built in 5ms')\"");
+    builds.event("map", &definition, "opened").unwrap();
+    let again = wait_for(&builds, |build| build["exit"].is_number());
+    assert_eq!(again["phase"], "built", "{again}");
+    builds.stop_all();
+}
+
+#[test]
+fn restarting_a_failed_build_drops_its_queued_rebuild() {
+    let root = tempfile::tempdir().unwrap();
+    let package = root.path().join("r");
+    std::fs::create_dir_all(package.join("node_modules")).unwrap();
+    std::fs::write(
+        package.join("package.json"),
+        json!({"scripts": {"build": "node -e \"console.error('/r/src/a.ts:1:2: ERROR: Nope'); setTimeout(() => process.exit(1), 1500)\""}})
+            .to_string(),
+    )
+    .unwrap();
+    let builds = RendererBuilds::new(root.path().to_path_buf(), true);
+    let definition = json!({"renderer": {"bundle": "r/dist"}});
+    // A build that failed and is still running, with a save queued behind it.
+    builds.event("map", &definition, "saved").unwrap();
+    wait_for(&builds, |build| build["phase"] == "failed" && build["running"] == true);
+    builds.event("map", &definition, "saved").unwrap();
+    builds.event("map", &definition, "opened").unwrap();
+    // Its one replacement runs (the run after the stopped one); the stopped run's end starts nothing more.
+    let done = wait_for(&builds, |build| build["exit"].is_number());
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let after = builds.snapshot(0)["builds"][0].clone();
+    assert_eq!(
+        (done["run"].as_u64(), after["run"].as_u64(), after["running"].as_bool()),
+        (Some(2), Some(2), Some(false)),
+        "{after}"
+    );
+    builds.stop_all();
+}
