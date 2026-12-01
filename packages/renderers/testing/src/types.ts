@@ -171,6 +171,14 @@ export interface EntitySample {
    * colour from Before to After.
    */
   categories: Record<string, string>
+  /**
+   * How it reads across revisions, when it has marks sized by a shared scale (`data-projections-scale`) or a list in
+   * the union's order (`data-projections-order`): its paint with those marks' size-bearing lengths taken out, its
+   * text, both with the list's items in a canonical order, and each mark's scale and sizes (its box and the lengths
+   * its paint draws). The endpoint and diff checks compare this, allowing one factor per scale; checks within one
+   * revision compare `paint` and `text` as drawn.
+   */
+  across?: {paint: string; text: string; scaled: {scale: string; size: [number, number]; lengths: number[]}[]}
 }
 
 /** The links a renderer routes between cards (`data-projections-route`): how many, and those that cross cards. */
