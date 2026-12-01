@@ -209,7 +209,7 @@ test('the composition opens fitted to the frame (or at the 8 px text floor), nev
   // The legend is the host's: none in the frame. A runtime resolution draws a plain line (dashes mean removed), so the
   // legend the renderer reports has no entry for it, and the line itself has no dashes.
   await expect(renderer.frame.getByRole('group', {name: /legend/iu})).toHaveCount(0)
-  expect((await renderer.state()).legend?.items.map(item => item.label)).not.toContain('Resolved at runtime')
+  expect((await renderer.state()).legend?.items.map(item => item.label) ?? []).not.toContain('Resolved at runtime')
   // At the end, once the fixture's runtime resolution has arrived and no longer carries its change's emphasis.
   await renderer.seek(1, {highlighting: 0})
   const resolutions = renderer.frame.locator('.graph-edge.resolution')
