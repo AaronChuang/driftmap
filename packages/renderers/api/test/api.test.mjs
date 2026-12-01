@@ -224,6 +224,36 @@ test('a nested declaration is named as code spells it, not by its encoded ID', a
   assert.equal(html.match(/class="semantic-id"/gu).length, 1)
 })
 
+test('a label that spells its container path is not prefixed with it again', () => {
+  const contains = (from, to) => ({id: `${from}>${to}`, kind: 'contains', from, to})
+  const names = qualifiedNames({
+    ...api([
+      {...declaration('cli', 'specify'), label: 'specify'},
+      {...declaration('bundle', 'specify bundle'), label: 'specify bundle'},
+      {...declaration('add', 'specify bundle add'), label: 'specify bundle add'},
+      {...declaration('Response', 'class Response'), label: 'Response'},
+      {...declaration('headers', 'headers: Headers'), label: 'headers'},
+      {...declaration('ResponseInit', 'type ResponseInit'), label: 'ResponseInit'},
+      {...declaration('Wide', 'const Response\u{10400}'), label: 'Response\u{10400}'},
+      {...declaration('Accent', 'const Response\u0301'), label: 'Response\u0301'},
+    ]),
+    relationships: [
+      contains('cli', 'bundle'),
+      contains('bundle', 'add'),
+      contains('Response', 'headers'),
+      contains('Response', 'ResponseInit'),
+      contains('Response', 'Wide'),
+      contains('Response', 'Accent'),
+    ],
+  })
+  assert.equal(names.get('add'), 'specify bundle add')
+  assert.equal(names.get('bundle'), 'specify bundle')
+  assert.equal(names.get('headers'), 'Response.headers')
+  assert.equal(names.get('ResponseInit'), 'Response.ResponseInit', 'a longer identifier is not a path')
+  assert.equal(names.get('Wide'), 'Response.Response\u{10400}', 'nor is one continuing with a supplementary-plane letter')
+  assert.equal(names.get('Accent'), 'Response.Response\u0301', 'or a combining mark')
+})
+
 test('qualified names fall back to the decoded ID where two declarations would share one', () => {
   const names = qualifiedNames(
     api([
