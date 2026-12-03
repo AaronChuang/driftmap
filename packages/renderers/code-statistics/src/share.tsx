@@ -1,4 +1,4 @@
-import {ChangeStatus} from '@githubnext/projections-renderer-kit/react'
+import {ChangeStatus, useSelectControl} from '@githubnext/projections-renderer-kit/react'
 import {DonutCentre} from './centre.js'
 import {donutSlice} from './timeline.js'
 import {Delta} from './marks.js'
@@ -39,6 +39,7 @@ function SliceChange({
 
 /** One series' slice of the donut. */
 function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total: number; patternId: string; p: RowPresentation}) {
+  const selectControl = useSelectControl()
   const {noun, count, value, selectedId} = p
   const delta = item.after - item.before
   const share = total > 0 ? Math.round((value(item) / total) * 100) : 0
@@ -47,7 +48,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
       className={`stat-arc ${selectedId === item.id ? 'selected' : ''} ${item.entity ? 'interactive' : ''}`}
       data-statistics-id={item.id}
       data-entity-id={item.entity ? item.id : undefined}
-      {...sliceSemantics(item, p)}
+      {...sliceSemantics(item, p, selectControl)}
       aria-label={`${item.label}, ${count(value(item))} ${noun}, ${share} percent${p.signedDelta(delta)}${p.described(item)}`}
     >
       <title>{`${item.label}: ${count(value(item))} ${noun}`}</title>
@@ -65,6 +66,7 @@ function Slice({item, arc, total, patternId, p}: {item: Series; arc: Arc; total:
 
 /** The share chart: a donut of the current counts, with each row's count and change beside it. */
 export function ShareChart({shown, total, patternId, p}: {shown: readonly Series[]; total: number; patternId: string; p: RowPresentation}) {
+  const selectControl = useSelectControl()
   const {noun, count, number, value, onSelect} = p
   const outer = ring(shown, value, total)
   const arcs = shown.filter(item => outer.has(item.id)).map(item => ({item, arc: outer.get(item.id)!}))
@@ -105,6 +107,7 @@ export function ShareChart({shown, total, patternId, p}: {shown: readonly Series
                       className="entity-link"
                       tabIndex={item.presence < 0.02 ? -1 : 0}
                       onClick={() => onSelect(item.id)}
+                      {...selectControl(p.selectedId === item.id)}
                     >
                       {item.label}
                     </button>
