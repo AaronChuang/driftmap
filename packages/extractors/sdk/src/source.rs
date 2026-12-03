@@ -108,8 +108,12 @@ impl GitObjects {
             let (record, name) = line.split_once('\t').context("Invalid Git tree entry")?;
             let parts: Vec<_> = record.split_whitespace().collect();
             ensure!(parts.len() == 4, "Invalid Git tree entry");
-            // Submodule gitlinks and other special entries are not files.
-            if parts[1] != "blob" || !["100644", "100755", "120000"].contains(&parts[0]) {
+            // Submodule gitlinks and other special entries are not files. Nor, on
+            // Windows, is a name it can't write: the runner skips those everywhere.
+            if parts[1] != "blob"
+                || !["100644", "100755", "120000"].contains(&parts[0])
+                || (cfg!(windows) && crate::windows_reason(name).is_some())
+            {
                 continue;
             }
             entries.insert(name.to_owned(), (parts[0].to_owned(), parts[2].to_owned(), parts[3].parse()?));
@@ -245,7 +249,8 @@ impl Reader {
 
 /// Normalizes a scope path: repository-relative, `/`-separated, no trailing slash.
 pub(crate) fn scope_path(value: &str) -> Result<String> {
-    let normalized = relative_path(value)?.to_string_lossy().replace('\\', "/");
+    // `relative_path` keeps `\\` as a file-name character except on Windows, where it is the separator.
+    let normalized = relative_path(value)?.to_string_lossy().replace(crate::paths::SEPARATORS, "/");
     ensure!(!normalized.is_empty(), "A scope path must name a file or directory");
     Ok(normalized)
 }
