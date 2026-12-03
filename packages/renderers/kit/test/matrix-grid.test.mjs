@@ -1,0 +1,63 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {MatrixGrid} from '../dist/react.js'
+import {plain} from './markup.mjs'
+
+const grid = props =>
+  renderToStaticMarkup(
+    createElement(MatrixGrid, {
+      label: 'build runs',
+      rows: {name: 'os', code: true, values: [{key: 'windows'}, {key: 'macos', change: 'added'}]},
+      columns: {name: 'compiler', values: [{key: 'Transparent'}, {key: 'Background'}]},
+      cell: (row, column) =>
+        row === 'macos' && column === 'Background' ? null : {title: `${row} · ${column}`, ...(row === 'macos' ? {change: 'added'} : {})},
+      ...props,
+    }),
+  )
+
+test('a matrix names its axes once and marks each cell without repeating its headings', () => {
+  const markup = grid()
+  assert.match(markup, /<th scope="col" class="pk-matrix-corner pk-type-label">os × compiler<\/th>/u)
+  // The table carries the grid's name too, for moving between tables.
+  assert.match(markup, /<table class="pk-matrix-grid" aria-label="build runs">/u)
+  assert.match(
+    markup,
+    /<span class="pk-matrix-cell" data-marked="" title="windows · Transparent"><span class="sr-only">windows · Transparent<\/span><\/span>/u,
+  )
+  // The row that arrives is a change region, said in words; the excluded combination is vacant.
+  assert.match(
+    markup,
+    /<span class="pk-matrix-value pk-region" data-change="added"><span class="pk-label pk-diff-text" data-projections-identifier=""><span class="sr-only">Added: <\/span>macos/u,
+  )
+  assert.match(markup, /<span class="pk-matrix-cell" data-vacant=""><span class="sr-only">None<\/span><\/span>/u)
+  // On screen the cells say nothing their headings say.
+  const visible = plain(markup.replaceAll(/<span class="sr-only">.*?<\/span>/gu, ''))
+  assert.equal(visible, 'os × compilerTransparentBackgroundwindowsmacos')
+})
+
+test('a cell with content of its own shows it, and the grid takes its own emphasis', () => {
+  const markup = grid({emphasis: 0.5, cell: () => ({content: 'node 22'})})
+  assert.match(markup, /^<figure class="pk-matrix" aria-label="build runs" style="--emphasis:0.5">/u)
+  assert.match(markup, /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">node 22<\/span>/u)
+})
+
+test('a cell with nothing to show is marked and said present, and a zero is content', () => {
+  const markup = renderToStaticMarkup(
+    createElement(MatrixGrid, {
+      label: 'flags',
+      rows: {name: 'flag', values: ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(key => ({key}))},
+      cell: row =>
+        ({a: {content: null}, b: {content: ''}, c: {}, d: {content: 0}, e: {content: true}, f: {content: []}, g: {content: [null, false]}})[
+          row
+        ],
+      present: 'On',
+    }),
+  )
+  assert.equal(markup.match(/<span class="pk-matrix-cell" data-marked=""><span class="sr-only">On<\/span><\/span>/gu)?.length, 6)
+  assert.match(
+    markup,
+    /<span class="pk-matrix-cell"><span class="pk-matrix-content pk-diff-text">0<\/span><span class="sr-only"><\/span><\/span>/u,
+  )
+})

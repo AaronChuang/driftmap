@@ -1,0 +1,127 @@
+/*
+ * Matrix grids (`MatrixGrid`): a table of small cells spaced apart, its axes' names in the corner in the label role,
+ * each axis's values once along its edge, centred over their columns. A cell its headings fully name shows a small
+ * mark, drawn as its own background so it centres at any zoom; a vacant one sits on the kit's hatch (a fill, never an
+ * edge). A heading or cell that arrives or leaves is a kit change region; a removed one is dashed, as removals are.
+ */
+.pk .pk-matrix {
+  margin: 0;
+  min-width: 0;
+}
+.pk .pk-matrix + .pk-matrix {
+  margin-top: var(--projections-space-3);
+}
+.pk .pk-matrix-caption {
+  margin: 0 0 var(--projections-space-1);
+}
+.pk .pk-matrix-grid {
+  border-collapse: separate;
+  border-spacing: var(--projections-space-1);
+  margin: calc(-1 * var(--projections-space-1));
+}
+.pk .pk-matrix-grid th {
+  padding: 0 var(--projections-space-2) 0 0;
+  font-weight: var(--projections-font-weight-normal);
+  text-align: start;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.pk .pk-matrix-grid thead th:not(.pk-matrix-corner) {
+  padding: 0 var(--projections-space-2);
+  text-align: center;
+}
+.pk .pk-matrix-grid td {
+  padding: 0;
+  vertical-align: middle;
+}
+.pk .pk-matrix-value {
+  display: inline-flex;
+  border-radius: var(--projections-radius-sm);
+}
+.pk .pk-matrix-value[data-change] {
+  margin: 0 calc(-1 * var(--projections-space-1));
+  padding: 0 var(--projections-space-1);
+}
+.pk .pk-matrix-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--projections-space-8);
+  min-height: var(--projections-control-height-sm);
+  padding: 2px var(--projections-space-2);
+  border-radius: var(--projections-radius-sm);
+  background: var(--raised);
+  box-shadow: inset 0 0 0 var(--stroke) var(--border);
+  white-space: nowrap;
+}
+.pk .pk-matrix-cell[data-marked] {
+  background-image: radial-gradient(circle, var(--subtle) 2.5px, transparent 3px);
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* A changed cell's mark takes the change's hue, fading back to the plain mark as `emphasis` falls to 0. */
+.pk .pk-matrix-cell[data-marked][data-change] {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pk-change-ink) calc(var(--emphasis, 1) * 100%), var(--subtle)) 2.5px,
+    transparent 3px
+  );
+}
+.pk .pk-matrix-cell[data-vacant] {
+  background: var(--pk-vacant);
+  box-shadow: none;
+}
+.pk .pk-matrix .pk-region[data-change='removed'] {
+  box-shadow: none;
+  outline: var(--stroke) dashed color-mix(in srgb, var(--pk-region-edge) calc(var(--emphasis, 1) * 100%), transparent);
+  outline-offset: calc(-1 * var(--stroke));
+}
+/*
+ * A changed cell fades with `emphasis` to an unchanged one: its fill and edge return to the plain cell's, and a removed
+ * cell's solid edge returns as its dashed one fades. A removed heading's or cell's strike and muting fade with it, as
+ * a removed chip's do, so at an endpoint the grid reads plain.
+ */
+.pk .pk-matrix-cell.pk-region[data-change] {
+  background-color: color-mix(in srgb, var(--pk-region-fill) var(--pk-region-amount), var(--raised));
+  box-shadow: inset 0 0 0 var(--stroke) color-mix(in srgb, var(--pk-region-edge) var(--pk-region-amount), var(--border));
+}
+.pk .pk-matrix .pk-matrix-cell.pk-region[data-change='removed'] {
+  box-shadow: inset 0 0 0 var(--stroke) color-mix(in srgb, var(--border) calc((1 - var(--emphasis, 1)) * 100%), transparent);
+}
+.pk .pk-matrix [data-change='removed'] .pk-diff-text {
+  color: color-mix(in srgb, var(--muted) calc(var(--emphasis, 1) * 100%), var(--text));
+  text-decoration: line-through color-mix(in srgb, currentColor calc(var(--emphasis, 1) * 100%), transparent);
+}
+/*
+ * Forced colors drop fills, shadows and gradients, the mark and the hatch among them: an occupied cell keeps an edge in
+ * the system's text color and its mark as a dot of text (silent to assistive technology, which hears the cell's name
+ * and change), and a vacant cell has neither. A changed cell's edge is thicker.
+ */
+@media (forced-colors: active) {
+  .pk .pk-matrix-cell:not([data-vacant]) {
+    outline: var(--stroke) solid CanvasText;
+    outline-offset: calc(-1 * var(--stroke));
+  }
+  /*
+   * A cell that arrives or changes draws a thicker edge, thinning to the plain one as `emphasis` falls to 0 (forced
+   * colors can't mix colors, so the thickness carries it). A removed one stays dashed.
+   */
+  .pk .pk-matrix .pk-matrix-cell[data-change]:not([data-change='removed']) {
+    --pk-matrix-edge: calc(var(--stroke) + 2 * (var(--stroke-strong) - var(--stroke)) * var(--emphasis, 1));
+    outline: var(--pk-matrix-edge) solid CanvasText;
+    outline-offset: calc(-1 * var(--pk-matrix-edge));
+  }
+  /* A heading that arrives or changes is outlined the same way, around it rather than over its text, and not at all at 0. */
+  .pk .pk-matrix .pk-matrix-value[data-change]:not([data-change='removed']) {
+    outline: calc((var(--stroke) + 2 * (var(--stroke-strong) - var(--stroke))) * var(--emphasis, 1)) solid CanvasText;
+    outline-offset: 0;
+  }
+  .pk .pk-matrix-cell[data-marked]::before {
+    content: '●';
+    content: '●' / '';
+    color: CanvasText;
+    font-size: 0.5em;
+    line-height: 1;
+  }
+}
