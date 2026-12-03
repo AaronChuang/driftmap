@@ -312,30 +312,32 @@ accept token scale steps rather than raw lengths or colors—this is how
   select button, `label`, `identifier`, `children`, and worded change status. In
   progress modes, its leading edge picks up the change hue as `emphasis` rises
   while `presence` fades it in or out; in diff mode, `mark={change}` applies
-  standard kit change-region styling.
+  standard kit change-region styling. Its header gives the card one title:
+  `label` uses the `title` role (`titleFont="code"` for code identifiers), with
+  optional muted slots for `kind` above it ("Job", "Service"), a one-line
+  `subtitle` below it ("6 runs · fail-fast off"), and `aside` at the end of the
+  first line (such as a timeout). `Facts` placed directly inside a card align
+  with its title.
 - `RelationshipList` and `RelationshipItem` list a card's relationships, each a
   selectable unit with its own ID, `presence`, and (in diff mode) `mark` and
   `changeText`.
-- `Facts` and `Fact` render a key-value list with muted UI-font labels ("Runs
-  on") in an aligned column. `meta` adds a muted note after a value ("and 8 run
-  steps") instead of a separate row, and `change` marks an added or removed row.
-  `Fields` and `Field` are the same list with `labelFont="code"` for raw data
-  keys.
-- `ValueList` renders a list of values as text, separated by commas (or
-  `separator="dot"`) and wrapping between items, or stacked one per line
-  (`layout="stack"`). Added items appear in the added hue after `+`, removed
-  items are struck through in the removed hue after `−`, and changed items show
-  the old value (`was`) struck through, an arrow, and the new value. Marks fade
-  with `emphasis` (inheriting the surrounding item's when omitted) and are
-  announced in words. Items are unboxed by default; `display="chips"` renders
-  them as chips (`ChangePills`) for small or selectable sets.
-  `ValueChange variant="text"` renders a single value change the same way,
-  without pills.
+- `Facts` and `Fact` (an item's facts as a key-value list) and `ValueList` (a
+  list of values with changes marked inline, not in pills): see
+  [Renderer kit: type and values](renderer-kit-type.md#facts-and-value-lists).
 - `Stack` and `Inline` arrange children in a vertical column or wrapping row
   with `gap={1…8}` steps from the spacing scale.
-- `Text` renders typography using `size` (`xs`, `sm`, `md`, `lg`, `xl`),
-  `weight`, and `tone` (`default`, `muted`, `subtle`, or one of the kit's tones,
-  `quiet` and `flag`; see [Tones](#tones)).
+- `Text` renders text using a [type role](#type-roles) (`variant`), or `size`
+  (`xs`, `sm`, `md`, `lg`, `xl`) and `weight` when no role fits, along with
+  `tone` (`default`, `muted`, `subtle`, or one of the kit's tones, `quiet` and
+  `flag`; see [Tones](#tones)).
+- `Code`, `Slot`, and `Tag` are quiet text pieces; see
+  [Renderer kit: type and values](renderer-kit-type.md).
+
+## Type roles
+
+Text in kit components uses a type role (`title`, `heading`, `kind`, `label`,
+`value`, `code`, `meta`, or `figure`) instead of a raw size; see
+[Renderer kit: type and values](renderer-kit-type.md).
 
 ## Tones
 
