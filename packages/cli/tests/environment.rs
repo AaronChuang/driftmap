@@ -246,6 +246,65 @@ fn a_toolchain_on_another_commit_runs_in_a_prepared_reused_worktree() {
 }
 
 #[test]
+fn stopping_git_in_a_workspace_clears_the_lock_it_held() {
+    let repository = Repository::new(INSTALL, true);
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    // A smudge filter keeps `git checkout` running, holding the index lock, until it's stopped.
+    let started = repository.path().join(".git/smudging");
+    fs::write(repository.path().join(".gitattributes"), "slow.txt filter=slow\n").unwrap();
+    fs::write(repository.path().join("slow.txt"), "slow").unwrap();
+    let second = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "third").unwrap();
+    commit(repository.path());
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    runner.show("probe", &first, None).unwrap();
+    let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
+    let smudge = format!("touch '{}'; sleep 60; cat", started.display());
+    git(repository.path(), &["config", "filter.slow.smudge", &smudge]);
+    let cancel = runner.cancel.clone();
+    let watcher = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !started.exists() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        cancel.store(true, Ordering::SeqCst);
+        started.exists()
+    });
+    let error = runner.show("probe", &second, None).unwrap_err();
+    assert!(watcher.join().unwrap(), "the checkout never reached the smudge filter: {error:#}");
+    assert!(format!("{error:#}").contains("index lock is cleared"), "{error:#}");
+    let lock = git(&root, &["rev-parse", "--path-format=absolute", "--git-path", "index.lock"]);
+    assert!(!Path::new(&lock).exists());
+    runner.cancel.store(false, Ordering::SeqCst);
+    git(repository.path(), &["config", "filter.slow.smudge", "cat"]);
+    runner.show("probe", &second, None).unwrap();
+    assert_eq!(fs::read_to_string(root.join("slow.txt")).unwrap(), "slow");
+}
+
+#[test]
+fn a_git_lock_an_interrupted_run_left_in_a_workspace_is_cleared() {
+    let repository = Repository::new(INSTALL, true);
+    let first = git(repository.path(), &["rev-parse", "HEAD"]);
+    fs::write(repository.path().join("src.txt"), "second").unwrap();
+    let second = commit(repository.path());
+    fs::write(repository.path().join("src.txt"), "third").unwrap();
+    commit(repository.path());
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    runner.show("probe", &first, None).unwrap();
+    let root = PathBuf::from(repository.request()["repository"]["root"].as_str().unwrap());
+    // What a `git checkout` killed at its timeout leaves: the worktree's index locked.
+    let pointer = fs::read_to_string(root.join(".git")).unwrap();
+    let directory = root.join(pointer.trim().strip_prefix("gitdir: ").unwrap());
+    let lock = directory.join("index.lock");
+    fs::write(&lock, "").unwrap();
+    let document = runner.show("probe", &second, None).unwrap();
+    assert!(!lock.exists());
+    assert_eq!(fs::read_to_string(root.join("src.txt")).unwrap(), "second");
+    let limitations = document["provenance"]["limitations"].to_string();
+    assert!(limitations.contains("index.lock"), "{limitations}");
+}
+
+#[test]
 fn a_past_commit_uses_the_environment_of_the_revision_its_definition_comes_from() {
     // The commit has no environment file; the working tree's, not yet committed, has one.
     let repository = Repository::new(INSTALL, false);
