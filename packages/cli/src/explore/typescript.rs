@@ -15,7 +15,7 @@ use super::{EXAMPLES, candidate, slug};
 
 mod entries;
 mod plan;
-mod tsconfig;
+pub(super) mod tsconfig;
 mod versions;
 
 use plan::{Package, plan, timeout};
