@@ -33,7 +33,7 @@ pub use compare::{Compared, DefinitionSource, Sides, changed, parse_range, short
 pub use definitions::invalid_summary;
 pub use diagnostics::{StartFailure, TrustRequired, WorkingTreeChanged, code, diagnostic, diagnostic_code, error_line};
 pub use extract::{definition_scope, determinism, effective_scope, timeout_ms, timeout_text};
-pub(crate) use install::reads_node_packages;
+pub(crate) use install::{LOCKFILES as JAVASCRIPT_LOCKFILES, reads_node_packages};
 pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use process::{ProcessFailure, which, which_in};

@@ -15,6 +15,7 @@ mod aspire;
 mod authored;
 mod azure;
 pub mod cap;
+mod committed;
 mod django;
 mod dotnet;
 mod efcore;
@@ -149,6 +150,8 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
     let files = templates::without(&crate::project::directory(root), files);
     let definitions = authored(runner, root)?;
     let authored: Vec<&Value> = definitions.iter().collect();
+    // What each revision a sweep or comparison reads installs, rather than what the working tree has installed.
+    let committed = committed::Committed::head(runner, root);
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -189,6 +192,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
                 descriptor,
                 &files,
                 &listed,
+                &committed,
                 &authored,
                 pattern,
                 matched.len(),
@@ -220,7 +224,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let mut definition = descriptor["template"].clone();
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
