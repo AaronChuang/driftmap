@@ -233,8 +233,9 @@ fn install_cancellation(runner: &Runner) -> Result<()> {
 fn install_cancellation_for(cancel: Arc<AtomicBool>) -> Result<()> {
     let shutdown = crate::signals::Shutdown::new()?;
     tokio::spawn(async move {
-        if let Err(error) = shutdown.wait().await {
-            eprintln!("projections: shutdown failed: {error:#}");
+        match shutdown.wait().await {
+            Ok(signal) => crate::signals::received(signal),
+            Err(error) => eprintln!("projections: shutdown failed: {error:#}"),
         }
         cancel.store(true, Ordering::SeqCst);
     });
