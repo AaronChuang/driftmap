@@ -24,6 +24,7 @@ mod portable;
 mod process;
 mod revision;
 mod temporary;
+mod unprepared;
 mod upstream;
 mod verify;
 
