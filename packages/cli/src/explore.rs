@@ -22,6 +22,7 @@ mod efcore;
 mod evidence;
 mod go;
 mod ids;
+mod jpa;
 mod lockfiles;
 mod named;
 mod needs;
@@ -178,6 +179,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let (matched, same_api) = openapi::documents(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = aspire::app_hosts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -231,6 +233,7 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
             django::prepare(&mut definition, id, root, &files),
+            jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
             nuget::prepare(&definition, id, root, &files),
