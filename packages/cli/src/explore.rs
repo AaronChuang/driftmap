@@ -202,7 +202,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
                 root,
                 descriptor,
                 &files,
-                &listed,
+                &every,
                 &committed,
                 &authored,
                 pattern,
