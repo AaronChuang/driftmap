@@ -187,6 +187,7 @@ export type ProbeCall =
   | 'paneMarks'
   | 'textBreaks'
   | 'kindLines'
+  | 'changedValues'
   | 'labelLines'
   | 'viewport'
 
@@ -643,6 +644,7 @@ export type CheckId =
   | 'code-font'
   | 'text-breaks'
   | 'kind-lines'
+  | 'changes-shown'
   | 'label-lines'
 
 /**
