@@ -16,11 +16,21 @@
   height: 100%;
   color: var(--text);
 }
+/* The diff's cards, measured and gone before the frame paints (`DiffMeasure`): never seen, never in the way. */
+.gha-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
 .gha-scroll {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   overflow: auto;
+  /* The room the workflow chooses its way by (`useStageWidth`) never changes as a scroll bar comes and goes. */
+  scrollbar-gutter: stable;
   background-color: var(--graph-bg);
 }
 .gha-scroll:focus-visible {
