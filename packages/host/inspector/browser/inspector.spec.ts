@@ -1563,6 +1563,10 @@ test('the command palette input has no focus ring; the active command row is hig
     const palette = page.getByRole('dialog', {name: 'Command palette'})
     const input = palette.getByRole('combobox', {name: 'Command'})
     await expect(input).toBeFocused()
+    // Focus that lands outside the open palette, as the Settings menu returns it to its button a task after closing,
+    // comes back to its input.
+    await page.locator('button[aria-label="Settings"]').first().focus()
+    await expect(input).toBeFocused()
     await page.keyboard.press('ArrowDown')
     expect(await input.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('none')
     const active = palette.locator('[role="option"][aria-selected="true"]')
@@ -1579,6 +1583,19 @@ test('the command palette input has no focus ring; the active command row is hig
     await page.keyboard.press('Escape')
     await expect(palette).toHaveCount(0)
   }
+  // The shortcut while the Settings menu is open closes the menu, and the palette takes focus; closed, it returns
+  // focus to the menu's button.
+  const settings = page.getByRole('toolbar', {name: 'Inspector'}).getByRole('button', {name: 'Settings', exact: true})
+  await settings.click()
+  await expect(page.getByRole('menu')).toBeVisible()
+  await page.keyboard.press(`${mod}+k`)
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  const input = page.getByRole('dialog', {name: 'Command palette'}).getByRole('combobox', {name: 'Command'})
+  await expect(input).toBeFocused()
+  await page.keyboard.type('theme')
+  await expect(input).toHaveValue('theme')
+  await page.keyboard.press('Escape')
+  await expect(settings).toBeFocused()
 })
 
 /** Opens or closes the docked Details panel (a sheet below 1012px), from its title-bar toggle (or More on a phone). */
