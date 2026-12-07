@@ -16,6 +16,7 @@ import {
   paneMarks,
   wordBreaks,
   kindLineCuts,
+  subjectIconPlacements,
   changedValues,
   labelLines,
   hiddenLines,
@@ -93,6 +94,7 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   paneMarks: () => paneMarks(),
   textBreaks: () => wordBreaks(),
   kindLines: () => kindLineCuts(),
+  subjectIcons: () => subjectIconPlacements(),
   changedValues: args => changedValues(Array.isArray(args) ? args.filter((id): id is string => typeof id === 'string') : []),
   labelLines: () => labelLines(),
 }

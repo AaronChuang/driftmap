@@ -14,7 +14,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyView, type DependencyView} from './model.js'
 import {dependencyNouns} from './facts.js'
-import {isCollapseCard, isRootEntity, isTransitiveSummary, summaryOwner} from './kinds.js'
+import {isCollapseCard, isRootEntity, isTransitiveSummary, kindIcon, summaryOwner} from './kinds.js'
 import {declaredRangeKey, shownVersionOf, versionStatus} from './versions.js'
 import {foldedFramework} from './fold.js'
 import {rootChanges} from './project-data.js'
@@ -156,6 +156,7 @@ export function DependencyGraph(props: RendererProps) {
       orientation="horizontal"
       detail={entity => (entity.kind === 'transitive' ? undefined : (shownVersionOf(entity) ?? foldedFramework(entity)))}
       kindLine={kindLine}
+      icon={kindIcon}
       focus={focus}
       describeStatus={node => {
         // A card holding folded changes says how many, in place of a status of its own.
