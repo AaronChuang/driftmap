@@ -244,7 +244,7 @@ Fits a legend to the protocol's bounds: labels are clipped, and past
 ### `boxEdge`
 
 ```ts
-boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>): BoxEdge
+boxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BoxEdge
 ```
 
 An arrow from one card to another, around `obstacles`, ending at the base
@@ -266,6 +266,7 @@ A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route tak
 | Member | Signature | Description |
 |---|---|---|
 | `base` | `base: Point` | The base of the arrowhead, where the path ends. |
+| `corridor` | `corridor?: CorridorRun` | A drafted route's run down a corridor between cards, for `corridorLanes`. |
 | `d` | `d: string` | The SVG path, from `start` to the head's `base`. |
 | `end` | `end: Point` | The head's tip, `outset` outside the target card. |
 | `start` | `start: Point` | Where the arrow leaves its source card. |
@@ -857,6 +858,51 @@ Which relationships `followContext` follows, by kind: to an item's sources (`inc
 |---|---|---|
 | `incoming` | `incoming?: (kind: string) => boolean` | Follow a relationship of this kind from its target back to its source (a dependency to the package that needs it). |
 | `outgoing` | `outgoing?: (kind: string) => boolean` | Follow a relationship of this kind from its source to its target (a probe to the hook it attaches to). |
+
+### `corridorLanes`
+
+```ts
+corridorLanes(runs: Array<CorridorRun | undefined>, spacing?: number): Array<number>
+```
+
+Lanes (`routeBoxEdge`'s `lane`) for drafted routes drawn together, so no
+two runs down one corridor lie on one another: runs that overlap along it
+less than `trackSpacing` apart across are spread `trackSpacing` apart about
+their common middle, moved across as a whole to lie between the corridor's
+sides (`CorridorRun.low` and `high`), so a corridor outside the cards spreads
+them over its open side. Routes leaving one point share a lane, as a trunk.
+Runs entering from the left take the lanes on the left and those from the
+right the lanes on the right, each side's later entries outermost, so a run
+entering lower never crosses one already down the corridor on its way in.
+Returns 0 for a run that shares its corridor with none, and for a route with
+no corridor run.
+
+### `CorridorRun`
+
+```ts
+interface CorridorRun
+```
+
+A drafted route's run down a corridor between cards (`BoxEdge.corridor`), for `corridorLanes`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `bottom` | `bottom: number` | Where the run leaves the corridor: the middle of the S out of it. |
+| `end` | `end: Point` | Where the route ends: the arrowhead's tip. |
+| `high` | `high: number` | The corridor's right side: the farthest right a lane may lie, clear of the card there; `Infinity` when none is. |
+| `low` | `low: number` | The corridor's left side: the farthest left a lane may lie, clear of the card there; `-Infinity` when none is. |
+| `start` | `start: Point` | Where the route starts. |
+| `top` | `top: number` | Where the run starts down the corridor: the middle of the S into it. |
+| `x` | `x: number` | The corridor's middle, across: where the run lies on lane 0. |
+
+### `corridorWidth`
+
+```ts
+corridorWidth(lanes: number, spacing?: number): number
+```
+
+The gap between two cards a corridor needs to hold `lanes` runs a track apart (see `corridorLanes`), each clear of
+the cards on either side.
 
 ### `CountedRow`
 
@@ -3127,7 +3173,7 @@ than a stair-step.
 ### `routeBoxEdge`
 
 ```ts
-routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>): BlockedBoxEdge | BoxEdge
+routeBoxEdge(from: ArrowBox, target: ArrowBox, obstacles?: Array<ArrowBox>, style?: "curved" | "orthogonal", ports?: { end?: Point; start?: Point }, outset?: number, tracks?: Array<number>, lane?: number): BlockedBoxEdge | BoxEdge
 ```
 
 `boxEdge`, with no route around the cards as a result rather than an error: a `BlockedBoxEdge` with the
@@ -3245,7 +3291,11 @@ axis overlap are spread `trackSpacing` apart about their common middle,
 ordered so they cross as little as possible (of two routes heading the same
 way, the one leaving later turns first, clear of the other's first leg).
 Routes leaving one point the same way share their first stretch, as a
-trunk. Returns 0 for a run that shares its place with none.
+trunk. A run that shares its place with none turns as early as its band
+allows when it leaves within `trackSpacing` of where another run in its gap
+arrives, so its first leg ends before the other's last begins, and as late
+as it allows when it arrives beside where another leaves; otherwise it
+takes 0.
 
 ### `rowIcons`
 
