@@ -43,6 +43,7 @@ export function CommandPalette({
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const input = useRef<HTMLInputElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<Element | null>(null)
   const id = useId()
   const shown = useMemo(() => commands.filter(command => !command.disabled && matches(command, query)), [commands, query])
@@ -58,9 +59,29 @@ export function CommandPalette({
   }
   useEffect(() => {
     if (!open) return undefined
-    returnFocus.current = document.activeElement
-    requestAnimationFrame(() => input.current?.focus())
+    // Opened over a menu (the shortcut while Settings is open), the palette closes it first, as Escape would: two
+    // modals would each take focus back from the other. Closed, the palette returns focus to the menu's button.
+    let trigger: Element | null = null
+    for (const menu of document.querySelectorAll('[role="menu"][data-state="open"]')) {
+      if (menu.contains(document.activeElement)) trigger = document.getElementById(menu.getAttribute('aria-labelledby') ?? '')
+      menu.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', cancelable: true}))
+    }
+    returnFocus.current = trigger ?? document.activeElement
+    const focusInput = () => input.current?.focus()
+    requestAnimationFrame(focusInput)
+    // A modal keeps focus while it is open. A menu that closed just before it opened returns focus to its button a task
+    // after it unmounts, which can be after the palette took focus. Never from inside its own focus: whatever else
+    // holds focus as firmly wins, rather than the two taking it back from each other without end.
+    let taking = false
+    const keep = (event: FocusEvent) => {
+      if (taking || (event.target instanceof Node && dialog.current?.contains(event.target))) return
+      taking = true
+      focusInput()
+      taking = false
+    }
+    document.addEventListener('focusin', keep)
     return () => {
+      document.removeEventListener('focusin', keep)
       ;(returnFocus.current as HTMLElement | null)?.focus()
     }
   }, [open])
@@ -85,6 +106,7 @@ export function CommandPalette({
         }}
       >
         <div
+          ref={dialog}
           role="dialog"
           aria-modal="true"
           aria-label="Command palette"
