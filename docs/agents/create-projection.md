@@ -975,6 +975,16 @@ tokens, but they can't tell whether it reads well:
   word like "Job" or "Service") above it and at most one muted line below.
   Everything else in the card is quieter. A count or note belongs beside a
   label, never alone on a line.
+- **An icon says what kind of thing, and only that.** A projection is mostly
+  text, so a small icon lets the eye land on what kind of thing changed before
+  reading. Use the SDK's subjects (`subjectIconNames`: `route`, `command`,
+  `package`, `table`, `schema`, `event`, `job`, `host` for a service, and the
+  rest) in two places only: before a group's title (`Group` `icon`) or before
+  a card's kind word (`EntityCard` `icon`), muted and beside the word, never in
+  place of it. Rows, values, chips, table cells and statuses get none, and a
+  card has at most one. When every card of a view is one kind, put the icon on
+  its group's title rather than on each card. Pick a subject only for a kind
+  you know; never guess one from a data field's name.
 - **Density.** Group related facts, separated by space rather than rules. Line
   values up in a column. Prefer fewer, fuller lines to many short ones.
 - **Built-ins that read well:** `database` (names and types, no pills), the
@@ -996,10 +1006,11 @@ width and in dark mode, and check:
 7. In the diff, is change color only on what changed?
 8. In the diff, does every modified item show its old and new value, not only
    that it changed?
+9. Is every icon before a group's title or a card's kind word, never in a row?
 
 Fix what fails, redraw and check again before showing the person.
 `projections check` catches some of these: `touching`, `repeated-headers`,
-`status-bands`, `unchecked-surfaces` and `changes-shown` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
+`status-bands`, `unchecked-surfaces`, `changes-shown` and `subject-icons` fail, and `chip-density`, `mixed-treatments` and `code-font` (code such as a path, `Class@method`, a `--flag`, a `snake_case` or dotted name, a `key:value` expression or a version in the sans font, or several words of prose in monospace) report craft notes as warnings. Fix each note, or tell the person why you kept it.
 
 ### Comparator
 
