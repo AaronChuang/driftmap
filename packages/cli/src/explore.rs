@@ -34,6 +34,7 @@ mod python;
 mod rust;
 mod scip;
 mod spring;
+mod steps;
 mod templates;
 mod terraform;
 mod tetragon;
@@ -298,7 +299,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     named::recount(&mut specific, &definitions);
     django::prefer_migrations(&mut specific, ids, &subjects);
     needs::toolchains(root, &mut specific);
-    needs::prepare_trust(root, &mut specific);
+    steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     Ok(specific)
 }
