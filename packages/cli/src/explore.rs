@@ -22,6 +22,7 @@ mod efcore;
 mod elixir;
 mod evidence;
 mod go;
+mod hints;
 mod ids;
 mod jpa;
 mod lockfiles;
@@ -301,6 +302,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     needs::toolchains(root, &mut specific);
     steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
+    hints::hint(&mut specific);
     Ok(specific)
 }
 

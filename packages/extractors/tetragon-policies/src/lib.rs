@@ -59,6 +59,30 @@ pub fn requires_trust(inputs: &Value) -> bool {
         .any(|tool| inputs.get(*tool).is_some_and(|value| !value.is_null()))
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    // Policy and workload paths are globs; the rest name files.
+    let mut hints = globs(inputs, &["paths", "workloadPaths"]);
+    hints.extend(named(
+        inputs,
+        &["renderedManifestsPath", "crdPath", "agentValuesPath", "kernelProfilesPath"],
+    ));
+    let rendered = ["helm", "kustomize"]
+        .iter()
+        .filter_map(|tool| path(&inputs[*tool], if *tool == "helm" { "chart" } else { "path" }))
+        .collect::<Vec<_>>();
+    if inputs.get("paths").is_none() && inputs.get("renderedManifestsPath").is_none() && rendered.is_empty() {
+        hints.extend(under(".", &["**/*.yaml", "**/*.yml"]));
+    }
+    hints.extend(rendered);
+    // The values files a Helm chart is rendered with.
+    hints.extend(named(&inputs["helm"], &["values"]));
+    hints
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     // Already rendered manifests are read instead, whatever would render them.

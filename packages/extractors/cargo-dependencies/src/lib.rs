@@ -33,6 +33,15 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("metadataPath").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let manifest = parent(&path(inputs, "manifestPath").unwrap_or_else(|| "Cargo.toml".to_owned()));
+    named_or(inputs, &["metadataPath"], under(&manifest, &["**/Cargo.toml", "Cargo.lock"]))
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
     if inputs.get("metadataPath").is_some() {

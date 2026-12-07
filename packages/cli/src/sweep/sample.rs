@@ -4,12 +4,14 @@
 //! how often changes touch it (its touch rate) with how often its sampled changes changed it.
 //!
 //! What a projection reads ([`footprint`]): the paths its definition's `execution.scope` names, which are all its
-//! extractor is given; else, for an extractor that reads only what its inputs name, those: one workflow
-//! (`github-actions-jobs`) or one Go module (`go-dependencies`). Anything
-//! else may read anywhere in the repository (an API that re-exports another project's, say), so every change touches
-//! it. A candidate's project (`basis.project`) only ranks it for [`crate::explore::cap`] ([`touches`]): it isn't all
-//! an extractor may read.
+//! extractor is given; else its relevance hints, the globs its definition's `relevance` names or, without them, its
+//! built-in extractor's default for its inputs. Hints are soft: they never limit what an extractor reads, so a
+//! projection sampled by them also sweeps a few of the changes that touch none of them ([`outside`]), and a hint too
+//! narrow shows when one of those changes it. A projection with neither (a custom extractor, or a built-in that may
+//! read any file) may read anywhere, so every change touches it. A candidate's project (`basis.project`) only ranks it
+//! for [`crate::explore::cap`] ([`touches`]): it isn't all an extractor may read.
 
+use super::footprint::{Footprint, footprint};
 use super::{Change, MAX_LAST, Window, spread, window};
 use crate::runtime::Runner;
 use anyhow::Result;
@@ -190,66 +192,20 @@ pub fn touches(candidates: &[Value], changed: &[Vec<String>]) -> HashMap<String,
     touched
 }
 
-/// The paths, relative to the repository, a projection of `definition` reads when it reads only part of the
-/// repository: its `execution.scope`, else what the inputs of an extractor that reads only those name ([`inputs_read`]).
-/// `None` when it may read anywhere: Python dependencies, say, follow a requirements file's `-r` includes out of its
-/// project, and an extractor that discovers its files reads wherever they are.
-pub fn footprint(definition: &Value) -> Option<Vec<String>> {
-    let relative = match crate::runtime::definition_scope(definition) {
-        Some(scope) => scope,
-        None => inputs_read(definition["extractor"].as_str()?, &definition["inputs"])?,
-    };
-    relative.iter().map(|path| crate::project::resolve(path).ok()).collect()
-}
-
-/// What a built-in extractor reads, by the project-relative paths its `inputs` name, when it reads nothing else: a
-/// workflow; a Go module's `go.mod`, a Mix project's (or umbrella's) directory, a Bundler lockfile; an OpenAPI document
-/// (it doesn't follow `$ref`s into other files); declared Prisma schema files or folders; and a Rails application's
-/// directory, around its declared schema or routes (it reads their inflections and configuration beside them).
-fn inputs_read(extractor: &str, inputs: &Value) -> Option<Vec<String>> {
-    let text = |name: &str| inputs[name].as_str().map(str::to_owned);
-    let texts = |names: &[&str]| -> Vec<String> {
-        names
-            .iter()
-            .flat_map(|name| match &inputs[*name] {
-                Value::String(path) => vec![path.clone()],
-                Value::Array(paths) => paths.iter().filter_map(|path| path.as_str().map(str::to_owned)).collect(),
-                _ => Vec::new(),
-            })
-            .collect()
-    };
-    // The application directory a Rails file in `config/` or `db/` belongs to.
-    let application = |path: String| {
-        let mut parts: Vec<&str> = path.trim_end_matches('/').split('/').collect();
-        parts.truncate(parts.len().saturating_sub(2));
-        if parts.is_empty() { ".".to_owned() } else { parts.join("/") }
-    };
-    let paths = match extractor {
-        "github-actions-jobs" => vec![text("workflowPath")?],
-        "go-dependencies" => vec![text("module").unwrap_or_else(|| ".".to_owned())],
-        "mix-dependencies" => vec![text("root").unwrap_or_else(|| ".".to_owned())],
-        "bundler-dependencies" => {
-            text("lockfile").map_or_else(|| vec!["Gemfile.lock".to_owned(), "gems.locked".to_owned()], |path| vec![path])
-        }
-        "openapi-spec" => vec![text("document")?],
-        "prisma-schema" => texts(&["schema", "schemas", "snapshot"]),
-        "rails-schema" | "rails-routes" => {
-            let declared = texts(&[if extractor == "rails-schema" { "schema" } else { "routes" }]);
-            if declared.is_empty() {
-                return None;
-            }
-            declared.into_iter().map(application).chain(texts(&["inflections"])).collect()
-        }
-        _ => return None,
-    };
-    // Without them, it discovers its files, wherever they are.
-    (!paths.is_empty()).then_some(paths)
+/// Which changes of a pool touch a projection, and whether they were told by its relevance hints.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Touched {
+    /// Whether each change of the pool touches it, in the pool's order.
+    pub hits: Vec<bool>,
+    /// Whether its relevance hints told them ([`Footprint::Hints`]), so its sample also takes a few changes that
+    /// touch none of them ([`outside`]).
+    pub hinted: bool,
 }
 
 /// Which changes of `pool` touch what each of `ids` reads ([`footprint`]), by the working tree's definition of it
 /// among `definitions`, else the definition its candidate among `candidates` would write. One that may read anywhere
 /// is touched by every change.
-pub fn touching(pool: &Pool, ids: &[String], candidates: &[Value], definitions: &[Value]) -> HashMap<String, Vec<bool>> {
+pub fn touching(pool: &Pool, ids: &[String], candidates: &[Value], definitions: &[Value]) -> HashMap<String, Touched> {
     ids.iter()
         .map(|id| {
             let definition = definitions.iter().find(|definition| definition["id"] == id.as_str()).or_else(|| {
@@ -258,24 +214,41 @@ pub fn touching(pool: &Pool, ids: &[String], candidates: &[Value], definitions: 
                     .find(|candidate| candidate["id"] == id.as_str())
                     .map(|candidate| &candidate["definition"])
             });
-            let hits = match definition.and_then(footprint) {
-                Some(paths) => pool
-                    .files
-                    .iter()
-                    .map(|files| files.iter().any(|file| paths.iter().any(|path| within(file, path))))
-                    .collect(),
-                None => vec![true; pool.commits.len()],
+            let footprint = definition.map_or(Footprint::Anywhere, footprint);
+            let touched = Touched {
+                hits: pool.files.iter().map(|files| footprint.touched(files)).collect(),
+                hinted: matches!(footprint, Footprint::Hints(_)),
             };
-            (id.clone(), hits)
+            (id.clone(), touched)
         })
         .collect()
 }
+
+/// How many of the changes that touch none of a projection's relevance hints it samples, given that it samples
+/// `sampled` of those that touch them: one for every ten, at least one. Few enough to cost little, enough that a hint
+/// too narrow shows.
+pub fn outside(sampled: usize) -> usize {
+    sampled.div_ceil(10).max(1)
+}
+
+/// The most changes one projection samples: `--last` of those that touch it, and [`outside`] of those that touch
+/// none of its relevance hints.
+pub const MAX_SAMPLE: usize = MAX_LAST + MAX_LAST.div_ceil(10);
 
 /// One projection's sample: the changes it sweeps (their commits, newest first) and how many of the pool's touch it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Sample {
     pub commits: Vec<String>,
     pub touching: usize,
+    /// For a projection sampled by its relevance hints, the commits of `commits` that touch none of them ([`outside`]).
+    pub outside: Option<Vec<String>>,
+}
+
+impl Sample {
+    /// How many of its changes touch what it reads.
+    pub fn sampled(&self) -> usize {
+        self.commits.len().saturating_sub(self.outside.as_ref().map_or(0, Vec::len))
+    }
 }
 
 /// Each projection's sample of a sweep's pool, and how many changes that pool holds.
@@ -294,21 +267,38 @@ pub struct Touch {
 }
 
 impl Sampling {
-    /// Samples `last` of the changes of `pool` that touch each projection (`touched`, by ID), spread across them.
-    pub fn new(pool: &Pool, touched: &HashMap<String, Vec<bool>>, last: usize) -> Self {
+    /// Samples `last` of the changes of `pool` that touch each projection (`touched`, by ID), spread across them; and,
+    /// for one its relevance hints told, [`outside`] of those that touch none of them for as many as it sampled,
+    /// spread across those.
+    pub fn new(pool: &Pool, touched: &HashMap<String, Touched>, last: usize) -> Self {
         let samples = touched
             .iter()
-            .map(|(id, hits)| {
-                let touching: Vec<String> = pool
-                    .commits
-                    .iter()
-                    .zip(hits)
-                    .filter(|(_, hit)| **hit)
-                    .map(|(commit, _)| commit.clone())
-                    .collect();
+            .map(|(id, touched)| {
+                let (mut touching, mut untouched) = (Vec::new(), Vec::new());
+                for (commit, hit) in pool.commits.iter().zip(touched.hits.iter().copied()) {
+                    if hit { &mut touching } else { &mut untouched }.push(commit);
+                }
                 let count = touching.len();
-                let commits = if count == 0 { Vec::new() } else { spread(touching, last) };
-                (id.clone(), Sample { commits, touching: count })
+                let commits = |changes: Vec<&String>, most: usize| -> Vec<String> {
+                    if changes.is_empty() {
+                        return Vec::new();
+                    }
+                    spread(changes.into_iter().cloned().collect(), most)
+                };
+                let mut sampled = commits(touching, last);
+                let outside = touched.hinted.then(|| commits(untouched, outside(sampled.len())));
+                if let Some(outside) = &outside {
+                    sampled.extend(outside.iter().cloned());
+                    // Newest first, the pool's order.
+                    let order: HashMap<&String, usize> = pool.commits.iter().enumerate().map(|(index, commit)| (commit, index)).collect();
+                    sampled.sort_by_key(|commit| order.get(commit).copied().unwrap_or(usize::MAX));
+                }
+                let sample = Sample {
+                    commits: sampled,
+                    touching: count,
+                    outside,
+                };
+                (id.clone(), sample)
             })
             .collect();
         Self {
@@ -330,9 +320,34 @@ impl Sampling {
             .is_none_or(|sample| sample.commits.iter().any(|commit| commit == after))
     }
 
-    /// How many changes `id` samples, given the sweep's `changes`.
+    /// How many changes `id` samples, given the sweep's `changes`: those outside its relevance hints too.
     pub fn sampled(&self, id: &str, changes: &[Change]) -> usize {
         self.samples.get(id).map_or(changes.len(), |sample| sample.commits.len())
+    }
+
+    /// Whether `id` sampled the change into `after` though it touches none of its relevance hints.
+    pub fn outside_hints(&self, id: &str, after: &str) -> bool {
+        self.samples
+            .get(id)
+            .and_then(|sample| sample.outside.as_ref())
+            .is_some_and(|outside| outside.iter().any(|commit| commit == after))
+    }
+
+    /// `cell` marked `outsideHints` when its projection sampled its change though it touches none of its relevance
+    /// hints; unmarked otherwise, whatever an earlier sweep's kept cell said.
+    pub fn mark(&self, mut cell: Value) -> Value {
+        let outside = self.outside_hints(
+            cell["projection"].as_str().unwrap_or_default(),
+            cell["after"].as_str().unwrap_or_default(),
+        );
+        if let Some(object) = cell.as_object_mut() {
+            if outside {
+                object.insert("outsideHints".to_owned(), json!(true));
+            } else {
+                object.remove("outsideHints");
+            }
+        }
+        cell
     }
 
     pub fn touch(&self, id: &str) -> Option<Touch> {
@@ -342,11 +357,15 @@ impl Sampling {
         })
     }
 
-    /// `row` with how many changes its projection `sampled` of those `touching` its files, when it has a sample.
+    /// `row` with how many changes its projection `sampled` of those `touching` its files, when it has a sample; and,
+    /// sampled by its relevance hints, how many it sampled that touch none of them (`outsideHints`).
     pub fn annotate(&self, mut row: Value) -> Value {
         if let Some(sample) = row["projection"].as_str().and_then(|id| self.samples.get(id)) {
-            row["sampled"] = json!(sample.commits.len());
+            row["sampled"] = json!(sample.sampled());
             row["touching"] = json!(sample.touching);
+            if let Some(outside) = &sample.outside {
+                row["outsideHints"] = json!(outside.len());
+            }
         }
         row
     }
@@ -354,13 +373,30 @@ impl Sampling {
 
 impl Sampling {
     /// The changes `id` sampled from the changes `pool` describes ([`describe`]), in words: the pool itself, `the 20
-    /// changes sampled from` it, or `the 5 changes sampled from the 49 of` it `that touched its files`.
+    /// changes sampled from` it, or `the 5 changes sampled from the 49 of` it `that touched its files`, and `and 2 of
+    /// the rest` for those it sampled outside its relevance hints (`the 1 change of` it `sampled outside its relevance
+    /// hints` when it sampled only those).
     pub fn span(&self, id: &str, pool: &str) -> String {
         let plural = |count: usize| if count == 1 { "change" } else { "changes" };
         let Some(sample) = self.samples.get(id) else {
             return pool.to_owned();
         };
-        let sampled = sample.commits.len();
+        let sampled = sample.sampled();
+        if let Some(outside) = sample.outside.as_ref().filter(|outside| !outside.is_empty() && sampled == 0) {
+            return format!(
+                "the {} {} of {pool} sampled outside its relevance hints",
+                outside.len(),
+                plural(outside.len())
+            );
+        }
+        if let Some(outside) = sample.outside.as_ref().filter(|outside| !outside.is_empty()) {
+            return format!(
+                "the {sampled} {} sampled from the {} of {pool} that touched its files, and {} of the rest",
+                plural(sampled),
+                sample.touching,
+                outside.len()
+            );
+        }
         if sample.touching < self.window {
             format!(
                 "the {sampled} {} sampled from the {} of {pool} that touched its files",
@@ -392,10 +428,16 @@ pub fn describe(pool: &Pool, window: Option<&Window>) -> String {
     }
 }
 
-/// `sampled N of M touching`, said of a row that has a sample.
+/// `sampled N of M touching`, said of a row that has a sample, and `, 2 outside its relevance hints` of one sampled
+/// by them.
 pub fn sampled_text(row: &Value) -> Option<String> {
+    let outside = row["outsideHints"]
+        .as_u64()
+        .filter(|outside| *outside > 0)
+        .map(|outside| format!(", {outside} outside its relevance hints"))
+        .unwrap_or_default();
     Some(format!(
-        "sampled {} of {} touching",
+        "sampled {} of {} touching{outside}",
         row["sampled"].as_u64()?,
         row["touching"].as_u64()?
     ))

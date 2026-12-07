@@ -47,6 +47,43 @@ pub fn requires_trust(inputs: &Value) -> bool {
     projections_extractor_dotnet_support::requires_trust(inputs)
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let snapshot = named(inputs, &["snapshot"]);
+    if !snapshot.is_empty() {
+        return snapshot;
+    }
+    // Without a project to build, it reads the assembly the inputs name.
+    if inputs.get("project").is_none() {
+        let assembly = named(inputs, &["assembly"]);
+        if !assembly.is_empty() {
+            return assembly;
+        }
+    }
+    // Its model is the context's, built from entities that often live in other projects than the application's, so
+    // the hints follow EF Core's conventions across the project rather than the application's directory.
+    under(
+        ".",
+        &[
+            "**/Migrations/**",
+            "**/*DbContext*.cs",
+            "**/*Context.cs",
+            "**/*Configuration.cs",
+            "**/*Configurations/**",
+            "**/Entities/**",
+            "**/Models/**",
+            "**/Domain/**",
+            "**/Data/**",
+            "**/*.csproj",
+            "**/Directory.Build.props",
+            "**/Directory.Packages.props",
+        ],
+    )
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_dotnet_support::collect(cx, &CONTRACT)
 }
