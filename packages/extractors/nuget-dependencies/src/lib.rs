@@ -79,6 +79,27 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("assetsPaths").is_none()
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let mut hints = named_or(inputs, &["projects"], under(".", &["**/*.csproj", "**/*.fsproj", "**/*.vbproj"]));
+    hints.extend(under(
+        ".",
+        &[
+            "**/Directory.Packages.props",
+            "**/Directory.Build.props",
+            "**/Directory.Build.targets",
+            "**/packages.lock.json",
+            "**/NuGet.config",
+            "**/nuget.config",
+            "global.json",
+        ],
+    ));
+    named_or(inputs, &["assetsPaths"], hints)
+}
+
 pub fn collect(cx: &Context) -> Result<Value> {
     let d = cx.definition();
     let restore = d["inputs"].get("assetsPaths").is_none();

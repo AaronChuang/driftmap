@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 use super::{
     FieldError, default_comparator_options, fields, identifier, object, parse,
     presentation::presentation_defaults,
-    text,
+    relevance_hints, text,
     values::{repository_path, reproducibility, safe_positive_integer, strings},
 };
 
@@ -93,6 +93,7 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
             "inputs",
             "correspondence",
             "execution",
+            "relevance",
             "presentation",
         ],
         "Projection definition",
@@ -119,6 +120,9 @@ pub fn validate_definition(value: &Value) -> Result<Value> {
     }
     if let Some(execution) = value.get("execution") {
         result["execution"] = normalized_execution(execution)?;
+    }
+    if let Some(relevance) = value.get("relevance") {
+        result["relevance"] = relevance_hints(relevance)?;
     }
     if let Some(presentation) = value.get("presentation") {
         result["presentation"] = presentation_defaults(presentation)?;

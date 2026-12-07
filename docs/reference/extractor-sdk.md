@@ -312,6 +312,80 @@ pub fn relationship(kind: &str, from: &str, to: &str) -> Value
 pub fn relative_path(relative: &str) -> Result<PathBuf>
 ```
 
+### `relevance::glob`
+
+```rust
+pub fn glob(pattern: &str) -> String
+```
+
+An SDK glob (`crate::paths::glob`) as a hint matching the same paths: `[]{}`, literal there, escaped.
+
+### `relevance::globs`
+
+```rust
+pub fn globs(inputs: &Value, names: &[&str]) -> Vec<String>
+```
+
+The globs `inputs` names under `names` (`crate::paths::glob`), as hints matching the same paths (`glob`).
+
+### `relevance::literal`
+
+```rust
+pub fn literal(path: &str) -> String
+```
+
+`path` as a hint naming exactly it: each of `*?[]{}` in a one-character class.
+
+### `relevance::named`
+
+```rust
+pub fn named(inputs: &Value, names: &[&str]) -> Vec<String>
+```
+
+The paths `inputs` names under `names`, in order, each a string or an array of strings, as hints naming exactly
+them (`literal`).
+
+### `relevance::named_or`
+
+```rust
+pub fn named_or(inputs: &Value, names: &[&str], otherwise: Vec<String>) -> Vec<String>
+```
+
+The paths `inputs` names under `names` (`named`), else `otherwise` when it names none.
+
+### `relevance::parent`
+
+```rust
+pub fn parent(path: &str) -> String
+```
+
+The directory holding `path`, relative to the project: `.` for a file at its root.
+
+### `relevance::path`
+
+```rust
+pub fn path(inputs: &Value, name: &str) -> Option<String>
+```
+
+The path the input `name` names, as a hint naming exactly it (`literal`).
+
+### `relevance::under`
+
+```rust
+pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>
+```
+
+`patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`,
+`parent` of either): the patterns themselves for the project (`.` or empty).
+
+### `relevance::under_input`
+
+```rust
+pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>
+```
+
+`patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it.
+
 ### `repository_files`
 
 ```rust
@@ -467,6 +541,37 @@ pub fn without_bom(text: &str) -> &str
 parser ignore and some editors write. `read_json` and
 `crate::Context::read_json` drop it already; use this for JSON (a lockfile,
 a package manifest) read another way.
+
+## Other items
+
+### `relevance`
+
+```rust
+pub mod relevance
+```
+
+Relevance hints: globs, relative to the definition's project, naming the files whose changes may change what an
+extractor shows (`*` within a path segment, `**` across them; a pattern naming a directory holds everything in it).
+They are soft. They never limit what an extractor reads, and an extraction never fails because they are wrong:
+`projections explore --sweep` samples the changes that touch them, and a few that don't, so a hint that misses
+files the extractor reads shows. Each built-in declares its own default from its inputs, beside its descriptor, and a
+definition's `relevance` replaces it.
+
+A path an input names is a literal, and an input's globs are the SDK's (`crate::paths::glob`: only `*`, `**` and
+`?` are special), while hints are globs where ``, ``, `{` and `}` are special too: `named`, `path` and
+`under_input` escape what an input names (`literal`), and `globs` what it matches (`glob`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `glob` | `pub fn glob(pattern: &str) -> String` | An SDK glob (`crate::paths::glob`) as a hint matching the same paths: `[]{}`, literal there, escaped. |
+| `globs` | `pub fn globs(inputs: &Value, names: &[&str]) -> Vec<String>` | The globs `inputs` names under `names` (`crate::paths::glob`), as hints matching the same paths (`glob`). |
+| `literal` | `pub fn literal(path: &str) -> String` | `path` as a hint naming exactly it: each of `*?[]{}` in a one-character class. |
+| `named` | `pub fn named(inputs: &Value, names: &[&str]) -> Vec<String>` | The paths `inputs` names under `names`, in order, each a string or an array of strings, as hints naming exactly them (`literal`). |
+| `named_or` | `pub fn named_or(inputs: &Value, names: &[&str], otherwise: Vec<String>) -> Vec<String>` | The paths `inputs` names under `names` (`named`), else `otherwise` when it names none. |
+| `parent` | `pub fn parent(path: &str) -> String` | The directory holding `path`, relative to the project: `.` for a file at its root. |
+| `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
+| `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
+| `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
 
 ## Types
 

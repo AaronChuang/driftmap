@@ -58,6 +58,33 @@ pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
+/// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
+/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+pub fn relevance(inputs: &Value) -> Vec<String> {
+    use projections_extractor_sdk::relevance::*;
+
+    let root = path(inputs, "root").unwrap_or_default();
+    let mut hints = under(
+        &root,
+        &[
+            "**/pyproject.toml",
+            "uv.lock",
+            "poetry.lock",
+            "pdm.lock",
+            "requirements*.txt",
+            "requirements/**",
+            "setup.py",
+            "setup.cfg",
+            "Pipfile",
+            "Pipfile.lock",
+        ],
+    );
+    for requirements in globs(inputs, &["requirements"]) {
+        hints.extend(under(&root, &[&requirements]));
+    }
+    hints
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Manager {
     Uv,

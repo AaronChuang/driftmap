@@ -1363,10 +1363,11 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         files: vec![Vec::new(); 10],
         held: 10,
     };
+    let touched = |hits: Vec<bool>| super::sample::Touched { hits, hinted: false };
     let touched = std::collections::HashMap::from([
-        ("busy".to_owned(), vec![true; 10]),
-        ("some".to_owned(), (0..10).map(|index| index % 3 == 0).collect()),
-        ("none".to_owned(), vec![false; 10]),
+        ("busy".to_owned(), touched(vec![true; 10])),
+        ("some".to_owned(), touched((0..10).map(|index| index % 3 == 0).collect())),
+        ("none".to_owned(), touched(vec![false; 10])),
     ]);
     let sampling = Sampling::new(&pool, &touched, 2);
     // Spread across the changes that touch each: the newest and the oldest of them.
@@ -1417,76 +1418,410 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
 }
 
 #[test]
-fn a_projection_reads_its_scope_or_what_its_inputs_name_else_anywhere() {
-    use super::sample::footprint;
+fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
+    use super::footprint::{Footprint, footprint};
     let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
-    // What `execution.scope` names is all the extractor is given, whatever extractor it is.
+    let builtin = |extractor: &str, inputs: serde_json::Value| definition(json!(extractor), inputs);
+    // Which of `files` a change to each alone touches.
+    let touching = |definition: &serde_json::Value, files: &[&str]| -> Vec<String> {
+        let footprint = footprint(definition);
+        files
+            .iter()
+            .filter(|file| footprint.touched(&[(**file).to_owned()]))
+            .map(|file| (*file).to_owned())
+            .collect()
+    };
+    // What `execution.scope` names is all the extractor is given, whatever extractor it is: exact, not a hint.
     let mut custom = definition(json!({"command": ["./extract"]}), json!({}));
     custom["execution"] = json!({"scope": ["./modules/caddyhttp", "go.mod"]});
-    assert_eq!(footprint(&custom), Some(vec!["modules/caddyhttp".to_owned(), "go.mod".to_owned()]));
-    // Extractors that read only what their inputs name.
+    assert!(matches!(footprint(&custom), Footprint::Scope(ref paths) if paths == &["modules/caddyhttp", "go.mod"]));
     assert_eq!(
-        footprint(&definition(
-            json!("github-actions-jobs"),
-            json!({"workflowPath": ".github/workflows/ci.yml"})
-        )),
-        Some(vec![".github/workflows/ci.yml".to_owned()])
+        touching(&custom, &["modules/caddyhttp/app.go", "go.mod", "README.md"]),
+        ["modules/caddyhttp/app.go", "go.mod"]
     );
-    // Paths are resolved as any definition's: `.` segments dropped.
+    // A custom extractor without them may read anywhere, as may a built-in that reads every file.
+    assert!(matches!(
+        footprint(&definition(json!({"command": ["./extract"]}), json!({}))),
+        Footprint::Anywhere
+    ));
+    assert!(matches!(footprint(&builtin("repository-map", json!({}))), Footprint::Anywhere));
+    assert!(matches!(footprint(&builtin("code-statistics", json!({}))), Footprint::Anywhere));
+
+    // Built-ins' default hints, for applications at the repository's root, where a projection used to read it all.
+    // Rails: the schema and routes, and the configuration beside them, not the application's code or anything else.
+    let rails = [
+        "db/schema.rb",
+        "config/routes.rb",
+        "config/routes/admin.rb",
+        "config/initializers/inflections.rb",
+        "app/models/user.rb",
+        "README.md",
+    ];
     assert_eq!(
-        footprint(&definition(json!("go-dependencies"), json!({"module": "services/./api/"}))),
-        Some(vec!["services/api".to_owned()])
+        touching(&builtin("rails-schema", json!({"schema": "db/schema.rb"})), &rails),
+        ["db/schema.rb", "config/initializers/inflections.rb"]
     );
-    // A module at the root reads the whole repository.
     assert_eq!(
-        footprint(&definition(json!("go-dependencies"), json!({}))),
-        Some(vec![String::new()])
+        touching(&builtin("rails-routes", json!({})), &rails),
+        ["config/routes.rb", "config/routes/admin.rb", "config/initializers/inflections.rb"]
     );
+    // Elixir: the Mix projects and lockfile; Ecto's schema modules and migrations.
+    let elixir = [
+        "mix.exs",
+        "mix.lock",
+        "apps/web/mix.exs",
+        "lib/shop/order.ex",
+        "priv/repo/migrations/1_orders.exs",
+        "assets/app.js",
+    ];
+    assert_eq!(
+        touching(&builtin("mix-dependencies", json!({})), &elixir),
+        ["mix.exs", "mix.lock", "apps/web/mix.exs"]
+    );
+    assert_eq!(
+        touching(&builtin("ecto-schema", json!({})), &elixir),
+        ["lib/shop/order.ex", "priv/repo/migrations/1_orders.exs"]
+    );
+    // Asked to discover its migrations, as when the input is omitted.
+    assert_eq!(
+        touching(&builtin("ecto-schema", json!({"migrations": true})), &elixir),
+        ["lib/shop/order.ex", "priv/repo/migrations/1_orders.exs"]
+    );
+    // JPA: its entities' sources, or a pre-exported snapshot it reads instead.
+    let jpa = ["src/main/java/shop/Order.java", "build/schema.json", "README.md"];
+    assert_eq!(touching(&builtin("jpa-schema", json!({})), &jpa), ["src/main/java/shop/Order.java"]);
+    assert_eq!(
+        touching(&builtin("jpa-schema", json!({"snapshot": "build/schema.json"})), &jpa),
+        ["build/schema.json"]
+    );
+    // Go: the module's go.mod for its dependencies, its Go files for its API.
+    let go = ["go.mod", "cmd/server/main.go", "web/index.html"];
+    assert_eq!(touching(&builtin("go-dependencies", json!({})), &go), ["go.mod"]);
+    assert_eq!(
+        touching(&builtin("go-public-api", json!({})), &go),
+        ["go.mod", "cmd/server/main.go"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("go-dependencies", json!({"module": "services/./api/"})),
+            &["services/api/go.mod", "go.mod"]
+        ),
+        ["services/api/go.mod"]
+    );
+    // .NET with EF Core: migrations, contexts, entities and project files, not controllers or static files.
+    let dotnet = [
+        "Migrations/20240101_Init.cs",
+        "Data/ShopContext.cs",
+        "Models/Order.cs",
+        "Shop.csproj",
+        "Directory.Packages.props",
+        "Controllers/HomeController.cs",
+        "wwwroot/site.css",
+    ];
+    assert_eq!(
+        touching(&builtin("efcore-schema", json!({"project": "Shop.csproj"})), &dotnet),
+        [
+            "Migrations/20240101_Init.cs",
+            "Data/ShopContext.cs",
+            "Models/Order.cs",
+            "Shop.csproj",
+            "Directory.Packages.props"
+        ]
+    );
+    assert_eq!(
+        touching(&builtin("nuget-dependencies", json!({})), &dotnet),
+        ["Shop.csproj", "Directory.Packages.props"]
+    );
+    // A TypeScript monorepo: manifests and lockfile for its dependencies, one package's sources for its API.
+    let typescript = [
+        "package.json",
+        "pnpm-lock.yaml",
+        "packages/a/package.json",
+        "packages/a/src/index.ts",
+        "packages/b/src/index.ts",
+        "website/guide.md",
+    ];
+    assert_eq!(
+        touching(&builtin("workspace-dependencies", json!({})), &typescript),
+        ["package.json", "pnpm-lock.yaml", "packages/a/package.json"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("typescript-public-api", json!({"tsconfig": "packages/a/tsconfig.json"})),
+            &typescript
+        ),
+        ["packages/a/package.json", "packages/a/src/index.ts"]
+    );
+    // Python: its project files, lockfiles and requirements; Django's migrations.
+    let python = [
+        "pyproject.toml",
+        "uv.lock",
+        "requirements/dev.txt",
+        "shop/migrations/0001_initial.py",
+        "shop/views.py",
+    ];
+    assert_eq!(
+        touching(&builtin("python-dependencies", json!({})), &python),
+        ["pyproject.toml", "uv.lock", "requirements/dev.txt"]
+    );
+    assert_eq!(
+        touching(&builtin("django-migrations", json!({})), &python),
+        ["shop/migrations/0001_initial.py"]
+    );
+    // What the inputs name: one workflow, one document, a lockfile's default.
+    assert_eq!(
+        touching(
+            &builtin("github-actions-jobs", json!({"workflowPath": ".github/workflows/ci.yml"})),
+            &[".github/workflows/ci.yml", ".github/workflows/release.yml"]
+        ),
+        [".github/workflows/ci.yml"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("bundler-dependencies", json!({})),
+            &["Gemfile.lock", "Gemfile", "gems.locked"]
+        ),
+        ["Gemfile.lock", "gems.locked"]
+    );
+
+    // A definition's own `relevance` replaces the default; a directory holds everything in it.
+    let mut schema = builtin("rails-schema", json!({"schema": "db/schema.rb"}));
+    schema["relevance"] = json!(["db", "app/models/*.rb"]);
+    assert_eq!(touching(&schema, &rails), ["db/schema.rb", "app/models/user.rb"]);
+    // Scope still wins over hints.
+    schema["execution"] = json!({"scope": ["db/schema.rb"]});
+    assert!(matches!(footprint(&schema), Footprint::Scope(_)));
+    // Hints that all leave the repository still hint, and no change in it touches them.
+    let mut beyond = builtin("go-dependencies", json!({}));
+    beyond["relevance"] = json!(["../shared/**"]);
+    assert!(matches!(footprint(&beyond), Footprint::Hints(_)));
+    assert!(touching(&beyond, &["go.mod", "shared/a.go"]).is_empty());
+    // What inputs name is matched as they mean it: a literal `[id]` directory, an SDK glob's `[` and `{`.
+    let routes = ["src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/{a}/x.rs"];
+    assert_eq!(
+        touching(
+            &builtin("code-statistics", json!({"include": ["src/app/[id]/**", "lib/{a}/*.rs"]})),
+            &routes
+        ),
+        ["src/app/[id]/page.tsx", "lib/{a}/x.rs"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("efcore-schema", json!({"snapshot": "src/[db]/model.json"})),
+            &["src/[db]/model.json", "src/d/model.json"]
+        ),
+        ["src/[db]/model.json"]
+    );
+    // Inputs that are SDK globs stay globs: Django apps, requirements files, Tetragon policies.
+    assert_eq!(
+        touching(
+            &builtin("django-migrations", json!({"apps": ["wagtail/*"]})),
+            &["wagtail/images/migrations/0001_initial.py", "shop/migrations/0001_initial.py"]
+        ),
+        ["wagtail/images/migrations/0001_initial.py"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("python-dependencies", json!({"requirements": ["deps/*.txt"]})),
+            &["deps/prod.txt", "deps/notes.md"]
+        ),
+        ["deps/prod.txt"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("tetragon-policies", json!({"paths": ["policies/*.yaml"]})),
+            &["policies/a.yaml", "other/b.yaml"]
+        ),
+        ["policies/a.yaml"]
+    );
+    // Inputs that change what an extractor reads: an assembly read without a project, an agentic workflow's lock
+    // file, a TypeScript configuration of any name, a Helm chart's values.
+    assert_eq!(
+        touching(
+            &builtin("dotnet-di", json!({"assembly": "artifacts/App.dll"})),
+            &["artifacts/App.dll", "src/App.cs"]
+        ),
+        ["artifacts/App.dll"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("efcore-schema", json!({"assembly": "artifacts/App.dll"})),
+            &["artifacts/App.dll", "Data/AppContext.cs"]
+        ),
+        ["artifacts/App.dll"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("github-agentic-workflows", json!({})),
+            &[
+                ".github/workflows/triage.md",
+                ".github/workflows/triage.lock.yml",
+                ".github/workflows/ci.yml"
+            ]
+        ),
+        [".github/workflows/triage.md", ".github/workflows/triage.lock.yml"]
+    );
+    assert_eq!(
+        touching(
+            &builtin("typescript-public-api", json!({"tsconfig": "config/build.json"})),
+            &["config/build.json", "config/other.json"]
+        ),
+        ["config/build.json"]
+    );
+    assert_eq!(
+        touching(
+            &builtin(
+                "tetragon-policies",
+                json!({"helm": {"chart": "charts/policies", "values": ["environments/prod.yaml"]}})
+            ),
+            &["charts/policies/values.yaml", "environments/prod.yaml", "environments/dev.yaml"]
+        ),
+        ["charts/policies/values.yaml", "environments/prod.yaml"]
+    );
+    // Hints that hold every file are none.
+    let mut everything = builtin("go-dependencies", json!({}));
+    everything["relevance"] = json!(["**"]);
+    assert!(matches!(footprint(&everything), Footprint::Anywhere));
     assert!(super::sample::within("cmd/main.go", ""));
-    // Lockfiles and documents the inputs name, or their defaults; a Rails application around its schema or routes.
+}
+
+#[test]
+fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_them() {
+    use super::sample::{Pool, Sampling, Touch, Touched};
+    use super::signal::{Signal, tally};
+    let commits: Vec<String> = (0..30).map(|index| format!("{index:040}")).collect();
+    let pool = Pool {
+        commits: commits.clone(),
+        files: vec![Vec::new(); 30],
+        held: 30,
+    };
+    let hits: Vec<bool> = (0..30).map(|index| index % 3 == 0).collect();
+    let touched = std::collections::HashMap::from([
+        (
+            "hinted".to_owned(),
+            Touched {
+                hits: hits.clone(),
+                hinted: true,
+            },
+        ),
+        ("scoped".to_owned(), Touched { hits, hinted: false }),
+        (
+            "missed".to_owned(),
+            Touched {
+                hits: vec![false; 30],
+                hinted: true,
+            },
+        ),
+    ]);
+    let sampling = Sampling::new(&pool, &touched, 5);
+    // 5 of the 10 changes that touch its hints, and one of the 20 that don't (one for every ten, at least one).
+    let hinted = &sampling.samples["hinted"];
+    assert_eq!((hinted.touching, hinted.sampled(), hinted.commits.len()), (10, 5, 6));
+    let outside = hinted.outside.clone().unwrap();
+    assert_eq!(outside.len(), 1);
+    assert!(
+        hinted.commits.windows(2).all(|pair| pair[0] < pair[1]),
+        "newest first, the pool's order"
+    );
+    assert_eq!(super::sample::outside(20), 2);
+    assert_eq!(super::sample::outside(1), 1);
+    // Scoped, nothing outside its scope can change it, so it samples nothing there.
+    assert_eq!(sampling.samples["scoped"].outside, None);
+    assert_eq!(sampling.samples["scoped"].commits.len(), 5);
+    // Touching no change, a hinted projection still checks its hints on some.
+    assert_eq!(sampling.samples["missed"].commits.len(), 1);
+    // The changes outside its hints are one for every ten it sampled, not for every ten it might have: with --last
+    // 100, the 10 that touch it take one, and the one that touches none of them still one.
+    let wide = Sampling::new(&pool, &touched, 100);
+    assert_eq!(wide.samples["hinted"].outside.as_ref().map(Vec::len), Some(1));
+    assert_eq!(wide.samples["missed"].outside.as_ref().map(Vec::len), Some(1));
+    // A sweep's recorded samples keep them all for adopt: --last's, and those outside the hints.
+    let full: Vec<String> = (0..super::sample::MAX_SAMPLE).map(|index| format!("{index:040x}")).collect();
+    let recorded = super::Range::from_json(&json!({"last": 100, "samples": {"hinted": full}})).unwrap();
+    assert_eq!(recorded.samples["hinted"].len(), 110);
+    // Rows and cells say which changes were outside its hints.
+    let row = sampling.annotate(json!({"projection": "hinted", "status": "ready"}));
+    assert_eq!((row["sampled"].clone(), row["outsideHints"].clone()), (json!(5), json!(1)));
     assert_eq!(
-        footprint(&definition(json!("mix-dependencies"), json!({"root": "apps/web"}))),
-        Some(vec!["apps/web".to_owned()])
+        super::sample::sampled_text(&row).as_deref(),
+        Some("sampled 5 of 10 touching, 1 outside its relevance hints")
+    );
+    assert!(sampling.annotate(json!({"projection": "scoped"})).get("outsideHints").is_none());
+    let marked = sampling.mark(json!({"projection": "hinted", "after": outside[0]}));
+    assert_eq!(marked["outsideHints"], true);
+    let unmarked = sampling.mark(json!({"projection": "hinted", "after": commits[0], "outsideHints": true}));
+    assert!(
+        unmarked.get("outsideHints").is_none(),
+        "a kept cell is marked as this sweep sampled it"
     );
     assert_eq!(
-        footprint(&definition(json!("bundler-dependencies"), json!({}))),
-        Some(vec!["Gemfile.lock".to_owned(), "gems.locked".to_owned()])
+        sampling.span("hinted", "the last 30 changes"),
+        "the 5 changes sampled from the 10 of the last 30 changes that touched its files, and 1 of the rest"
     );
+
+    // Its changes outside its hints judge nothing: the rate is the hinted changes', and the misses are counted apart.
+    let mut cells: Vec<serde_json::Value> = (0..5)
+        .map(|index| json!({"projection": "p", "status": if index == 0 { "changed" } else { "unchanged" }}))
+        .collect();
+    cells.push(json!({"projection": "p", "status": "changed", "outsideHints": true}));
+    cells.push(json!({"projection": "p", "status": "failed", "outsideHints": true}));
+    let touch = Some(Touch { touching: 10, window: 30 });
+    let judged = tally("p", &cells, touch);
+    assert_eq!((judged.changed, judged.judged, judged.failed), (1, 5, 0));
     assert_eq!(
-        footprint(&definition(json!("openapi-spec"), json!({"document": "api/openapi.yaml"}))),
-        Some(vec!["api/openapi.yaml".to_owned()])
+        (judged.beyond_hints, judged.changed_beyond_hints, judged.failed_beyond_hints),
+        (1, 1, 1)
     );
-    assert_eq!(
-        footprint(&definition(json!("prisma-schema"), json!({"schemas": ["db/a.prisma", "db/b"]}))),
-        Some(vec!["db/a.prisma".to_owned(), "db/b".to_owned()])
+    assert_eq!(judged.signal, Signal::Rare);
+    // Touching no change, and unchanged on those outside its hints: quiet, and said so.
+    let quiet = tally(
+        "p",
+        &[json!({"projection": "p", "status": "unchanged", "outsideHints": true})],
+        Some(Touch { touching: 0, window: 30 }),
     );
+    assert_eq!(quiet.signal, Signal::Quiet);
     assert_eq!(
-        footprint(&definition(
-            json!("rails-routes"),
-            json!({"routes": "services/web/config/routes.rb"})
-        )),
-        Some(vec!["services/web".to_owned()])
+        super::signal::note(&quiet).unwrap(),
+        "none of these 30 changes touched its relevance hints, and it didn't change on the 1 sampled outside them: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
     );
-    assert_eq!(
-        footprint(&definition(json!("rails-schema"), json!({"schema": "db/schema.rb"}))),
-        Some(vec![String::new()])
+    // Changing only on a change outside them, it is still quiet, but says to widen them rather than that it never
+    // changed, and the closing advice says so too.
+    let missed = tally(
+        "p",
+        &[json!({"projection": "p", "status": "changed", "outsideHints": true})],
+        Some(Touch { touching: 0, window: 30 }),
     );
-    // Discovering their files, they read wherever those are.
-    assert_eq!(footprint(&definition(json!("prisma-schema"), json!({}))), None);
-    assert_eq!(footprint(&definition(json!("rails-schema"), json!({"inflections": "x.rb"}))), None);
-    // Anything else may read anywhere: an API can re-export another project's.
-    assert_eq!(footprint(&definition(json!("rust-public-api"), json!({"package": "facade"}))), None);
-    // Python dependencies follow a requirements file's `-r` includes out of their project.
-    assert_eq!(
-        footprint(&definition(json!("python-dependencies"), json!({"root": "backend"}))),
-        None
+    assert_eq!((missed.signal, missed.changed_beyond_hints), (Signal::Quiet, 1));
+    assert!(
+        super::signal::note(&missed)
+            .unwrap()
+            .starts_with("changed only on changes outside its relevance hints"),
+        "{:?}",
+        super::signal::note(&missed)
     );
+    let row = json!({"projection": "p"});
+    let advice = super::wording::advice(&[(&row, Some(missed))]);
+    assert!(
+        advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
+        "{advice}"
+    );
+    // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
+    let failed = tally(
+        "p",
+        &[json!({"projection": "p", "status": "failed", "outsideHints": true})],
+        Some(Touch { touching: 0, window: 30 }),
+    );
+    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Quiet));
     assert_eq!(
-        footprint(&definition(
-            json!("typescript-public-api"),
-            json!({"tsconfig": "api/tsconfig.json"})
-        )),
-        None
+        super::signal::note(&failed).unwrap(),
+        "none of these 30 changes touched its relevance hints, and it failed on 1 sampled outside them, which checked nothing: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
+    );
+    // A span of only changes outside its hints says so.
+    let missed = &sampling.samples["missed"];
+    assert_eq!((missed.sampled(), missed.touching), (0, 0));
+    assert_eq!(
+        sampling.span("missed", "the last 30 changes"),
+        "the 1 change of the last 30 changes sampled outside its relevance hints"
     );
 }
 
@@ -1629,5 +1964,6 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     let pool = super::sample::pool(&runner, &root, 4, None).unwrap();
     let touched = super::sample::touching(&pool, &["aspire-app-model".to_owned()], &candidates, &[]);
     // Newest first: only the changes to the AppHost's project touch it.
-    assert_eq!(touched["aspire-app-model"], [false, true, false, true]);
+    assert_eq!(touched["aspire-app-model"].hits, [false, true, false, true]);
+    assert!(!touched["aspire-app-model"].hinted, "its scope is exact");
 }

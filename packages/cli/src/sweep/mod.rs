@@ -26,6 +26,7 @@ use std::{
 };
 
 pub mod bots;
+pub mod footprint;
 mod lines;
 mod log;
 pub mod presence;
@@ -285,7 +286,11 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
         .filter(|_| tally.touch.is_some_and(|touch| touch.touching < touch.window))
         .map(|sampled| format!(" ({sampled})"))
         .unwrap_or_default();
-    let mine: Vec<&Value> = cells.iter().filter(|cell| cell["projection"] == id).collect();
+    // Changes outside its relevance hints only check them, said apart below.
+    let (beyond, mine): (Vec<&Value>, Vec<&Value>) = cells
+        .iter()
+        .filter(|cell| cell["projection"] == id)
+        .partition(|cell| cell["outsideHints"] == true);
     let changed: Vec<String> = changes
         .iter()
         .filter_map(|change| {
@@ -346,7 +351,11 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
     if let Some(note) = signal::note(tally) {
         text.push_str(&format!("    {note}\n"));
     }
-    if let Some(cell) = mine.iter().find(|cell| cell["status"] == "failed") {
+    if let Some(note) = wording::beyond_hints(&beyond, changes) {
+        text.push_str(&format!("    {note}\n"));
+    }
+    // Why it failed, on a change outside its relevance hints when it failed on no other.
+    if let Some(cell) = mine.iter().chain(&beyond).find(|cell| cell["status"] == "failed") {
         for line in context(cell, &failure_reason(cell)) {
             text.push_str(&format!("      {line}\n"));
         }

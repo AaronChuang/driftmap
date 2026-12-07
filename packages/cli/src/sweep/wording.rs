@@ -1,6 +1,7 @@
 //! What a sweep's signals mean, in words: a projection's note under its row ([`note`]), and the closing advice
 //! ([`advice`]).
 
+use super::Change;
 use super::signal::{Signal, Tally, of_row};
 use serde_json::Value;
 
@@ -25,6 +26,17 @@ pub fn note(tally: &Tally) -> Option<String> {
             tally.judged,
             touched_text(tally)
         )),
+        Signal::Quiet if tally.changed_beyond_hints > 0 => Some(
+            "changed only on changes outside its relevance hints, which don't count toward its signal: widen its definition's `relevance` (below) and sweep again"
+                .to_owned(),
+        ),
+        Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) && tally.beyond_hints + tally.failed_beyond_hints > 0 => {
+            Some(format!(
+                "none of these {} changes touched its relevance hints{}: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
+                tally.touch.map_or(0, |touch| touch.window),
+                checked_outside(tally)
+            ))
+        }
         Signal::Quiet if tally.touch.is_some_and(|touch| touch.touching == 0) => Some(format!(
             "none of these {} changes touched its files, so it wasn't extracted: nothing to show unless older or other changes touch what it reads (--since sweeps more)",
             tally.touch.map_or(0, |touch| touch.window)
@@ -96,7 +108,9 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
         ranked
             .iter()
             .filter(|(_, tally)| {
-                tally.is_some_and(|tally| tally.signal == Signal::Quiet && tally.bots == 0 && (tally.versions > 0) == bumped)
+                tally.is_some_and(|tally| {
+                    tally.signal == Signal::Quiet && tally.bots == 0 && tally.changed_beyond_hints == 0 && (tally.versions > 0) == bumped
+                })
             })
             .filter_map(|(row, _)| row["projection"].as_str())
             .collect()
@@ -111,6 +125,15 @@ pub fn advice(ranked: &[(&Value, Option<Tally>)]) -> String {
     let botted = names_where(ranked, |tally| tally.signal == Signal::Quiet && tally.bots > 0);
     if !botted.is_empty() {
         lines.push(format!("Changed only on bot updates: {}.", botted.join(", ")));
+    }
+    let missed = names_where(ranked, |tally| {
+        tally.signal == Signal::Quiet && tally.bots == 0 && tally.changed_beyond_hints > 0
+    });
+    if !missed.is_empty() {
+        lines.push(format!(
+            "Changed only outside their relevance hints (widen them and sweep again): {}.",
+            missed.join(", ")
+        ));
     }
     let quiet = quiet(false);
     if !quiet.is_empty() {
@@ -155,4 +178,47 @@ fn names_where<'a>(ranked: &[(&'a Value, Option<Tally>)], wanted: impl Fn(&Tally
         .filter(|(_, tally)| tally.as_ref().is_some_and(&wanted))
         .filter_map(|(row, _)| row["projection"].as_str())
         .collect()
+}
+
+/// How the changes a quiet projection sampled outside its relevance hints went, when none changed it (that is said
+/// first): `, and it didn't
+/// change on the 1 sampled outside them`, and `, and it failed on 1 sampled outside them, which checked nothing`.
+fn checked_outside(tally: &Tally) -> String {
+    let mut text = String::new();
+    if tally.beyond_hints > 0 {
+        text.push_str(&format!(
+            ", and it didn't change on the {} sampled outside them",
+            tally.beyond_hints
+        ));
+    }
+    if tally.failed_beyond_hints > 0 {
+        text.push_str(&format!(
+            ", and it failed on {} sampled outside them, which checked nothing",
+            tally.failed_beyond_hints
+        ));
+    }
+    text
+}
+
+/// What the changes a projection sampled outside its relevance hints (`beyond`, its `outsideHints` cells) say, when one
+/// changed it: its hints miss files it reads.
+pub fn beyond_hints(beyond: &[&Value], changes: &[Change]) -> Option<String> {
+    let changed: Vec<String> = changes
+        .iter()
+        .filter(|change| {
+            beyond
+                .iter()
+                .any(|cell| cell["after"] == change.after.as_str() && cell["status"] == "changed")
+        })
+        .map(Change::label)
+        .collect();
+    if changed.is_empty() {
+        return None;
+    }
+    let swept = beyond.iter().filter(|cell| cell["status"] != "failed").count();
+    Some(format!(
+        "changed on {} of the {swept} changes sampled outside its relevance hints ({}): they miss files it reads, so it changes more often than this says. Add them to its definition's `relevance`",
+        changed.len(),
+        changed.join(", ")
+    ))
 }
