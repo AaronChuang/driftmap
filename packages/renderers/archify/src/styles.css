@@ -570,3 +570,26 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The parts the feature model couldn't extract, above the diagram list. */
+.ad-failed {
+  margin-block-end: var(--projections-space-3);
+  padding: var(--projections-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  font-size: 12px;
+}
+.ad-failed summary {
+  cursor: pointer;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-failed ul {
+  margin: var(--projections-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-failed pre {
+  margin: var(--projections-space-1) 0 var(--projections-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}

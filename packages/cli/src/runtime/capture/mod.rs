@@ -1,5 +1,6 @@
 //! Locating revisions in Git and reading or materializing their files.
 
+mod ignored;
 mod locate;
 mod materialize;
 mod read;

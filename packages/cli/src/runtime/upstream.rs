@@ -5,6 +5,8 @@
 use anyhow::{Context, Result, ensure};
 use serde_json::{Map, Value, json};
 
+use std::path::Path;
+
 use super::{Runner, revision::Revision};
 
 impl Runner {
@@ -34,12 +36,25 @@ impl Runner {
             if granted {
                 super::composed::grant(&mut upstream, definition);
             }
-            let document = self.extract(examined, &upstream, program).with_context(|| {
+            let result = self.extract(examined, &upstream, program).with_context(|| {
                 format!(
                     "The upstream extraction {name} ({}) failed",
                     upstream["extractor"].as_str().unwrap_or_default()
                 )
-            })?;
+            });
+            let document = match result {
+                Ok(document) => document,
+                Err(error) if granted => {
+                    // The composed extraction is partial, so it is never cached as if it were whole.
+                    runs.push(json!({"fidelity": "approximate"}));
+                    let mut roots = vec![self.repo.clone()];
+                    roots.extend(self.repository_root().ok());
+                    roots.extend(examined.directory().map(Path::to_path_buf));
+                    extractions.insert(name.clone(), super::composed::failed(&error, &roots));
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             runs.push(document["provenance"]["execution"].clone());
             extractions.insert(name.clone(), document["extraction"].clone());
         }

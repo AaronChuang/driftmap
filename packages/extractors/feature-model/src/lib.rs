@@ -91,10 +91,16 @@ pub fn collect(cx: &Context) -> Result<Value> {
 pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
     let mut model = Model::default();
     let mut parts = Vec::new();
+    let mut failed = Vec::new();
     for (name, entry) in upstream(inputs) {
         let part = cx
             .upstream(&name)
             .with_context(|| format!("The runner supplied no `{name}` extraction; {ID} joins its parts as upstream extractions"))?;
+        // A part the runner couldn't extract is left out, and said so, so the others still show.
+        if let Some(error) = part["failed"].as_str() {
+            failed.push(json!({"name": name, "extractor": entry["extractor"], "error": error}));
+            continue;
+        }
         match entry["extractor"].as_str() {
             Some("dotnet-code-model") => model.code(part, entry["inputs"]["project"].as_str().unwrap_or_default()),
             Some("typescript-code-model") => model.code(part, entry["inputs"]["tsconfig"].as_str().unwrap_or_default()),
@@ -104,7 +110,11 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
         }
         parts.push(json!({"name": name, "extractor": entry["extractor"], "inputs": entry["inputs"]}));
     }
-    Ok(model.finish(parts))
+    let mut extraction = model.finish(parts);
+    if !failed.is_empty() {
+        extraction["metadata"]["failedParts"] = json!(failed);
+    }
+    Ok(extraction)
 }
 
 #[derive(Default)]

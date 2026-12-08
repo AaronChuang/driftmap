@@ -12,6 +12,7 @@ import {
   renderSequenceDiagram,
 } from './archify/render.js'
 import {DiagramPane} from './pane.js'
+import {FailedParts, failedParts} from './failed.js'
 import {TableDetail, TypeDetail} from './detail.js'
 import {buildDatabaseModel, erdDiagram, tablesOf, type Table} from './database.js'
 import {dataflowDiagram, entriesWriting, movementsOf, type DrawnDataflow} from './dataflow.js'
@@ -329,6 +330,7 @@ function DiagramNav({
 
 export function ArchifyView(props: RendererProps<typeof accepts>) {
   const {model, comparing, viewport} = props
+  const failed = useMemo(() => failedParts(props.init), [props.init])
   const sizing = useFrameSizing()
   const height = sizing === 'content' ? (viewport ? `${viewport.height}px` : '80vh') : '100vh'
   const rows = useMemo(
@@ -683,12 +685,14 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     return (
       <div className="ad-empty" data-projections-content="">
         這份抽取結果沒有型別：類別圖和循序圖需要 code model（code-model/v0）。
+        <FailedParts parts={failed} />
       </div>
     )
   }
   return (
     <div className="ad-view" style={{height}} data-detail={detail ? '' : undefined}>
       <aside className="ad-side">
+        <FailedParts parts={failed} />
         <DiagramNav tab={tab} setTab={setTab} changes={changes} database={database.tables.size > 0} />
         {tab === 'class' ? (
           <nav className="ad-types" aria-label="型別">
