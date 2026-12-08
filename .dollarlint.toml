@@ -46,6 +46,10 @@ exclude = [
   # and dist (`dist plan`, in CI's release-config job).
   ".considered.yaml",
   "dist-workspace.toml",
+  # The desktop app's Tauri configuration and capabilities, which Tauri validates when it builds the app
+  # (their schemas are generated into src-tauri/gen, which isn't committed).
+  "apps/desktop/src-tauri/tauri.conf.json",
+  "apps/desktop/src-tauri/capabilities/*.json",
   # Generated, and checked byte for byte against their generators: the rules language manifest
   # (tools/cli/src/lib/generated.ts) and the engine's data rules (`npm run generate --workspace
   # @githubnext/projections-schemas -- --check`). The verification fixtures, also generated (the

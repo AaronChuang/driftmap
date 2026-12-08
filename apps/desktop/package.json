@@ -1,0 +1,17 @@
+{
+  "name": "driftmap-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Driftmap's desktop app",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "sidecar": "node scripts/sidecar.mjs",
+    "dev": "node scripts/sidecar.mjs && tauri dev",
+    "build": "node scripts/sidecar.mjs && tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
