@@ -1,0 +1,38 @@
+---
+description: "Driftmap's desktop app: the Projections viewer for a repository chosen on screen, with the CLI bundled"
+---
+
+# Driftmap desktop app
+
+A [Tauri](https://tauri.app) app that bundles the `projections` CLI as a
+sidecar. Opening a repository:
+
+1. asks once whether to trust it, since extracting builds its projects with
+   their own toolchains;
+2. when it defines no projections, writes Driftmap's two to `.projections/`
+   (architecture diagrams and feature slices of one feature model, from its C#
+   projects and TypeScript programs) and adds `.projections/` to the
+   repository's `info/exclude`;
+3. starts `projections view --trust` in it and shows the viewer in the window.
+
+**File → Open Repository…** (Cmd/Ctrl+O) opens another; **File → Start Page**
+returns to the list of recent ones.
+
+## Build
+
+From the repository's root, build the CLI, then the app:
+
+```bash
+npm install && npm run build
+cd apps/desktop
+npm install
+npm run build   # or npm run dev
+```
+
+`npm run build` copies the CLI to `src-tauri/binaries/` (`npm run sidecar`) and
+bundles the app into `src-tauri/target/release/bundle/`: a `.dmg` on macOS, an
+NSIS installer on Windows.
+
+The app is unsigned. On macOS, open it the first time from the Finder with
+Control-click → Open (or allow it in System Settings → Privacy & Security); on
+Windows, choose More info → Run anyway in the SmartScreen prompt.
