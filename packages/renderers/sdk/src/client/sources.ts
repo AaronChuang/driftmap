@@ -1,8 +1,6 @@
 // A renderer's requests for lines of repository files (`source-request`), and the host's answers (`source`).
 import {rendererLimits, type HostMessage, type RendererMessage} from '../protocol.js'
 
-type Answer = Extract<HostMessage, {type: 'source'}>
-
 /** Which lines of which file at which side's revision. */
 export interface SourceRange {
   /** The revision to read: the comparison's before or after side, or the one extraction's. */
@@ -47,8 +45,12 @@ export function sourceRequests(view: Window, post: (message: RendererMessage) =>
       post({type: 'source-request', key, ...range})
       return promise
     },
-    answer(message: Answer): void {
-      pending.get(message.key)?.(message.text ?? error(message.error))
+    /** `deliver`, after answering `source` messages, which go no further. */
+    first(deliver: (message: HostMessage) => void): (message: HostMessage) => void {
+      return message => {
+        if (message.type === 'source') pending.get(message.key)?.(message.text ?? error(message.error))
+        else deliver(message)
+      }
     },
     dispose(): void {
       for (const settle of [...pending.values()]) settle(error('The renderer was disposed'))

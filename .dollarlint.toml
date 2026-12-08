@@ -122,6 +122,10 @@ file = "packages/extractors/dotnet-di/tests/fixtures/di.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
+file = "packages/extractors/dotnet-code-model/tests/fixtures/code.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
 file = "packages/extractors/dotnet-public-api/tests/fixtures/api.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 

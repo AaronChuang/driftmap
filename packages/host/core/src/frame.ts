@@ -20,7 +20,7 @@ import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} f
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
-import {pageRendererSources} from './frame/sources.js'
+import {answerSourceRequest} from './frame/sources.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 import type {RendererDocuments} from './registry.js'
 
@@ -293,26 +293,13 @@ export class RendererFrame {
         this.supply(message.renderer)
         return
       case 'source-request':
-        this.read(message)
+        answerSourceRequest(message, answer => this.send(answer))
         return
       case 'error':
         this.onEvent(message)
         // A renderer that reports an error has handled the host's messages; show its state rather than a loading one.
         this.lifecycle.reveal()
     }
-  }
-
-  /** Answers a `source-request`: the lines the page's reader returns, or why it gives none. */
-  private read(message: Extract<RendererMessage, {type: 'source-request'}>): void {
-    const {key, side, path, from, to} = message
-    const reader = pageRendererSources()
-    const refuse = (error: unknown) =>
-      this.send({type: 'source', key, error: (error instanceof Error ? error.message : String(error)).slice(0, rendererLimits.textLength)})
-    if (!reader) {
-      refuse("This host doesn't read repository files")
-      return
-    }
-    reader({side, path, from, to}).then(text => this.send({type: 'source', key, text: text.slice(0, rendererLimits.sourceLength)}), refuse)
   }
 
   /** Answers a `document-request`: the built-in renderer's document, or why the host won't supply it. */

@@ -14,8 +14,9 @@ line `render-dataflow.mjs` and `README.md`), `renderers/architecture` (without
 its command line `render-architecture.mjs` and the `architecture-repairs.mjs`
 only that uses), `renderers/shared/node-card-style.mjs`, `renderers/shared`,
 `renderers/erd/grid.mjs`, `renderers/architecture/routing*.mjs`, `explainer`,
-`scripts/check-render-output.mjs`, `story/vendor/html-parser.mjs`, `locales`,
-and `viewer/css/14-canvas.css` (the diagram's classes).
+`scripts/check-render-output.mjs`, `story/vendor/html-parser.mjs`, `locales`
+(without `README.md`, which links to authoring references not vendored), and
+`viewer/css/14-canvas.css` (the diagram's classes).
 
 ## Changes
 

@@ -1,3 +1,7 @@
+---
+description: "Architecture, class, sequence, ERD and data-flow diagrams of a code model, drawn with Archify (archify)"
+---
+
 # Archify renderer
 
 Presents a code model (`code-model/v0`) as architecture, class, sequence, ERD

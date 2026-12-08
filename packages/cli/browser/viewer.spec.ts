@@ -645,7 +645,8 @@ test("a one-revision view says what it shows once, at the header's end, and its 
   const header = page.locator('.pi-viewer-header')
   await expect(header.locator('.pi-viewer-compared')).toHaveText('Current state')
   await expect(page.getByText('Current state', {exact: true})).toHaveCount(1)
-  const [end, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compared').boundingBox()])
+  // What is compared sits in the button that opens the comparison picker, which ends at the header's end.
+  const [end, compared] = await Promise.all([header.boundingBox(), header.locator('.pi-viewer-compare').boundingBox()])
   expect(end!.x + end!.width - (compared!.x + compared!.width)).toBeCloseTo(12, 0)
   const toolbar = page.getByRole('group', {name: 'Projection toolbar'})
   await expect(toolbar.locator('.pi-viewer-shown')).toHaveCount(0)

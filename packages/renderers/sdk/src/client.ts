@@ -206,13 +206,9 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   const documents = documentRequests(view, post, message => new RendererConnectionError(message))
   const sources = sourceRequests(view, post, message => new RendererConnectionError(message))
   const subscribers = new Set<(message: HostMessage) => void>()
-  const deliver = (message: HostMessage) => {
+  const deliver = sources.first((message: HostMessage) => {
     if (message.type === 'document') {
       documents.answer(message)
-      return
-    }
-    if (message.type === 'source') {
-      sources.answer(message)
       return
     }
     if (message.type === 'select') rings?.controller.set({selected: message.id})
@@ -221,7 +217,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     markSelectable(view, message)
     dispatch(handlers, message)
     for (const subscriber of subscribers) subscriber(message)
-  }
+  })
   const listener = (event: MessageEvent) => {
     if (event.source !== parent || (target !== '*' && event.origin !== target)) return
     const message = parseHostMessage(event.data, channel)

@@ -8,6 +8,7 @@ import type {InspectorDefinitionList, InspectorRevision} from '../types.js'
 import type {Artifact} from './artifacts.js'
 import type {Marks} from './pairs.js'
 import {historyRows, overriddenDocument, presentedSides, type HeldPair} from './presented-pair.js'
+import {useSourceReader} from './use-source-reader.js'
 import {choiceLabel, type RevisionRow} from './revisions.js'
 import type {Rows} from './use-extractions.js'
 
@@ -100,6 +101,7 @@ export function usePresentedPair({
   if (showing === 'live' && !switching && after && (held?.projection !== projection || held.before !== before || held.after !== after)) {
     setHeld({projection, before, after})
   }
+  useSourceReader(api, choices, before, after)
   return {revisionRows, projectionRows, showing, choices, before, after, switching}
 }
 
