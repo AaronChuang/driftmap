@@ -4,9 +4,18 @@ import type {InspectorApi} from '../client/api.js'
 
 /** The revision a document was extracted from, as the runner reads files at it: a commit, or `working-tree`. */
 export function documentRevision(document: unknown): string | undefined {
-  const revision = (document as {provenance?: {revision?: {kind?: unknown; commit?: unknown}}} | null | undefined)?.provenance?.revision
-  if (revision?.kind === 'working-tree') return 'working-tree'
-  return revision?.kind === 'commit' && typeof revision.commit === 'string' ? revision.commit : undefined
+  const revision = field(field(document, 'provenance'), 'revision')
+  const kind = field(revision, 'kind')
+  const commit = field(revision, 'commit')
+  if (kind === 'working-tree') return 'working-tree'
+  return kind === 'commit' && typeof commit === 'string' ? commit : undefined
+}
+
+/** `value[key]` when `value` is an object that has it. */
+function field(value: unknown, key: string): unknown {
+  if (typeof value !== 'object' || value === null) return undefined
+  const found: unknown = Reflect.get(value, key)
+  return found
 }
 
 /**
@@ -23,14 +32,18 @@ export function useSourceReader(
   const after = choices.find(choice => choice.key === afterKey)?.document
   useEffect(() => {
     const read = api?.source
-    if (!read) return
     const revisions = {before: documentRevision(before), after: documentRevision(after)}
-    setRendererSources(range => {
-      const revision = revisions[range.side]
-      return revision
-        ? read(revision, range.path, range.from, range.to)
-        : Promise.reject(new Error(`The ${range.side} side was not extracted from this repository`))
-    })
-    return () => setRendererSources(undefined)
+    setRendererSources(
+      read &&
+        (range => {
+          const revision = revisions[range.side]
+          return revision === undefined
+            ? Promise.reject(new Error(`The ${range.side} side was not extracted from this repository`))
+            : read(revision, range.path, range.from, range.to)
+        }),
+    )
+    return () => {
+      setRendererSources(undefined)
+    }
   }, [api, before, after])
 }

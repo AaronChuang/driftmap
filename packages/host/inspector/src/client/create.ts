@@ -70,8 +70,8 @@ export function createInspectorClient({transport}: {transport: InspectorTranspor
     async source(revision, path, from, to, signal) {
       const query = new URLSearchParams({revision, path, from: String(from), to: String(to)})
       const value = await request(`/api/source?${query}`, signal)
-      const text = (value as {text?: unknown} | null)?.text
-      if (typeof text !== 'string') throw new Error('The local runner returned no source text')
+      const text: unknown = typeof value === 'object' && value !== null && 'text' in value ? value.text : undefined
+      if (typeof text !== 'string') throw new TypeError('The local runner returned no source text')
       return text
     },
     async comparator(projectionId, ref, signal) {

@@ -14,6 +14,18 @@ allow:
   - path: packages/extractors/typescript-support/src/typescript.ts
     rule: posix-path-module
     reason: The tsconfig input is a repository path, '/'-separated on every platform; startDirectory resolves the result natively.
+  - path: packages/extractors/typescript-support/src/codemodel.ts
+    rule: posix-path-module
+    reason: The tsconfig input is a repository path, '/'-separated on every platform; startDirectory resolves the result natively.
+  - path: packages/extractors/typescript-support/src/codemodel/model.ts
+    rule: posix-path-module
+    reason: Model.file slashes each source file into a repository path, which it names and joins with a component's templateUrl, '/'-separated on every platform; readSource reads repository paths.
+  - path: packages/renderers/archify/src/archify/shims/path.js
+    rule: posix-path-module
+    reason: Stands in for node:path in the browser bundle, where Archify's layout code only joins '/'-separated virtual paths and never sees a native one.
+  - path: packages/renderers/archify/src/archify/shims/path.js
+    rule: native-path-slash
+    reason: Stands in for node:path in the browser bundle, where Archify's layout code only joins '/'-separated virtual paths and never sees a native one.
   - path: packages/integrations/vscode/scripts/docs.mjs
     rule: posix-path-module
     reason: Resolves Markdown link targets between documentation pages, which are URLs with '/' on every platform.

@@ -109,6 +109,13 @@ export function CompareMenu({
   )
 }
 
+/** The pair `shown`, as marks on the timeline once it lists both; none until then. */
+function shownMarks(revisions: readonly InspectorRevision[] | null | undefined, shown: ViewerState): string[] {
+  const before = revisions ? find(revisions, shown.before) : undefined
+  const after = revisions ? find(revisions, shown.after ?? workingTree) : undefined
+  return before && after ? [before.ref, after.ref] : []
+}
+
 /**
  * The comparison picker: the choices that apply (the current state, your changes, the last commit, this branch, the
  * last release, bookmarks), then a timeline of the branch's latest commits and the working tree, where the person
@@ -135,10 +142,13 @@ function ComparePicker({
 }) {
   const [pairs, setPairs] = useState<InspectorPairs | null | undefined>()
   const [branch, setBranch] = useState<string | undefined>()
-  const [revisions, setRevisions] = useState<readonly InspectorRevision[] | null | undefined>()
-  // The marked revisions by ref: the first marked, then the second; Before is whichever is older.
-  const [marks, setMarks] = useState<string[]>([])
-  const marked = useRef(false)
+  // The listed branch's history once it loads (null when it can't), so another branch shows nothing until its own does.
+  const [loaded, setLoaded] = useState<{branch: string | undefined; revisions: readonly InspectorRevision[] | null}>()
+  const revisions = loaded === undefined || loaded.branch !== branch ? undefined : loaded.revisions
+  // The marked revisions by ref: the first marked, then the second; Before is whichever is older. Until the person
+  // marks one, the pair shown is marked, once the timeline lists it.
+  const [chosen, setMarks] = useState<string[]>()
+  const marks = chosen ?? shownMarks(revisions, shown)
   useEffect(() => {
     const abort = new AbortController()
     api.pairs(projection, abort.signal).then(setPairs, () => {
@@ -148,32 +158,22 @@ function ComparePicker({
   }, [api, projection])
   useEffect(() => {
     const abort = new AbortController()
-    setRevisions(undefined)
     api.revisions(abort.signal, timelineLength, branch).then(
-      list => setRevisions(list.revisions),
+      list => setLoaded({branch, revisions: list.revisions}),
       () => {
-        if (!abort.signal.aborted) setRevisions(null)
+        if (!abort.signal.aborted) setLoaded({branch, revisions: null})
       },
     )
     return () => abort.abort()
   }, [api, branch])
-  // The pair shown starts marked, once the timeline lists it.
-  useEffect(() => {
-    if (marked.current || !revisions) return
-    marked.current = true
-    const before = find(revisions, shown.before)
-    const after = find(revisions, shown.after ?? workingTree)
-    if (before && after) setMarks([before.ref, after.ref])
-  }, [revisions, shown.before, shown.after])
-
   // Oldest first, as a timeline reads; the working tree last.
-  const timeline = useMemo(() => (revisions ? [...revisions].reverse() : []), [revisions])
+  const timeline = useMemo(() => (revisions ? revisions.toReversed() : []), [revisions])
   const position = (ref: string) => timeline.findIndex(item => item.ref === ref)
-  const ordered = [...marks].sort((a, b) => position(a) - position(b))
+  const ordered = marks.toSorted((a, b) => position(a) - position(b))
   const before = ordered.length === 2 ? find(timeline, ordered[0]) : undefined
   const after = find(timeline, ordered.at(-1))
   const mark = (ref: string) =>
-    setMarks(current => (current.includes(ref) ? current.filter(item => item !== ref) : current.length >= 2 ? [ref] : [...current, ref]))
+    setMarks(marks.includes(ref) ? marks.filter(item => item !== ref) : marks.length >= 2 ? [ref] : [...marks, ref])
 
   const rail = useRef<HTMLOListElement>(null)
   useLayoutEffect(() => {
@@ -182,6 +182,7 @@ function ComparePicker({
   const [anchor, setAnchor] = useState<{top: number; end: number} | undefined>()
   useLayoutEffect(() => {
     const box = trigger.current?.getBoundingClientRect()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the picker sits under its button, whose place only layout knows.
     if (box) setAnchor({top: box.bottom + 4, end: innerWidth - box.right})
   }, [trigger])
   const dialog = useRef<HTMLDivElement>(null)
@@ -297,12 +298,12 @@ function ComparePicker({
                         <span className="pj:font-mono pj:text-xs">{shortName(revision)}</span>
                         <span className="pj:text-[11px] pj:text-muted-foreground">
                           {revision.ref === workingTree
-                            ? revision.changedFiles
+                            ? (revision.changedFiles ?? 0) > 0
                               ? `${revision.changedFiles} changed`
                               : 'no changes'
                             : day(revision.date)}
                         </span>
-                        {revision.tags?.length ? <span className="pi-compare-tag">{revision.tags[0]}</span> : null}
+                        {revision.tags?.[0] === undefined ? null : <span className="pi-compare-tag">{revision.tags[0]}</span>}
                       </button>
                     </li>
                   )

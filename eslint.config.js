@@ -62,6 +62,15 @@ export default defineConfig(
       'packages/extractors/typescript-support/.runtime-*/**',
       'tools/storybook/screenshots/**',
       ...vendored,
+      // Archify, vendored as published (packages/renderers/archify/VENDOR.md).
+      'packages/renderers/archify/vendor/**',
+      // Driftmap's code-model extractor and diagram renderers: not yet held to these rules. They are brought up to them
+      // as the language packs rework them (as in .considered.yaml).
+      'packages/extractors/typescript-support/src/codemodel/**',
+      'packages/renderers/archify/{src,test}/**',
+      'packages/renderers/feature-slice/{src,test}/**',
+      // Local work files, never committed.
+      'ai-work/**',
     ],
   },
   js.configs.recommended,
