@@ -1,0 +1,24 @@
+/*
+ * Colors that name a kind, not a change: Archify's component and arrow kinds (a back end, a database, a security
+ * line), a note that something was left out, and a key column's badge.
+ */
+.ad-canvas {
+  --arrow-security: var(--red-strong);
+  --backend-stroke: var(--green-strong);
+  --backend-fill: var(--green-soft);
+  --database-stroke: var(--violet-strong);
+  --database-fill: var(--violet-soft);
+  --messagebus-stroke: var(--amber-strong);
+  --messagebus-fill: var(--amber-soft);
+  --cloud-stroke: var(--amber-strong);
+  --cloud-fill: var(--amber-soft);
+  --security-stroke: var(--red-strong);
+  --security-fill: var(--red-soft);
+}
+.ad-note {
+  color: var(--amber-strong);
+}
+.ad-key {
+  border-color: var(--amber-border);
+  color: var(--amber-strong);
+}

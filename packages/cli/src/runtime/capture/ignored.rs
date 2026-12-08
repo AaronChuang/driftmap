@@ -13,7 +13,15 @@ impl Runner {
     /// (`--` and the paths a capture is limited to; empty for the whole tree).
     pub(super) fn ignored_definitions(&self, repository: &Path, pathspec: &[&str]) -> Result<Vec<u8>> {
         let directories = definition_directories();
-        let mut arguments = vec!["--literal-pathspecs", "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--"];
+        let mut arguments = vec![
+            "--literal-pathspecs",
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--",
+        ];
         arguments.extend(directories.iter().map(String::as_str));
         let listed = self.git(repository, &arguments, None, 16 * 1024 * 1024)?;
         let limits: Vec<&str> = pathspec.iter().copied().filter(|path| *path != "--").collect();

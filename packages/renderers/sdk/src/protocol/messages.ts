@@ -209,10 +209,15 @@ export type RendererDocument = {renderer: string} & ({html: string; error?: neve
  * base64 `data` of at most `rendererLimits.fileChunkLength` characters. Every part of one file carries its `key`.
  */
 export interface FileChunk {
+  /** Which file the part belongs to: the same for every part of one file, and new for each file. */
   key: string
+  /** The file's name: a `.png` or `.svg` file name, without a directory. */
   name: string
+  /** The part's place, from 0. */
   index: number
+  /** How many parts the file has. */
   total: number
+  /** The part's bytes as base64. */
   data: string
 }
 

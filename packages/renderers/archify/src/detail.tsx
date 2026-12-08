@@ -267,7 +267,7 @@ function MemberSource({member, comparing, requestSource}: {member: Member; compa
               ? lineDiff(current.before, current.after)
               : (current.after ?? '').split('\n').map(text => ({kind: 'same' as const, text}))
             ).map((line, index) => (
-              <span key={index} className="ad-code-line" data-line={line.kind}>
+              <span key={index} className="ad-code-line" data-change-hue={line.kind === 'same' ? undefined : line.kind}>
                 {comparing ? (line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  ') : ''}
                 {line.text}
                 {'\n'}

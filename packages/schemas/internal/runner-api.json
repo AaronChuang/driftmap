@@ -527,6 +527,17 @@
             "additionalProperties": true,
             "description": "Why the projection's structural rules couldn't be enforced: an invalid rules file, say."
           }
+        },
+        "progress": {
+          "type": "object",
+          "required": ["step", "steps", "extractor", "subject"],
+          "properties": {
+            "step": {"type": "integer", "minimum": 1},
+            "steps": {"type": "integer", "minimum": 1},
+            "extractor": {"type": "string"},
+            "subject": {"type": "string"}
+          },
+          "description": "While a composed extraction (a feature model) runs: which of its parts it extracts, `step` of `steps`, with that part's extractor and what it reads (a project, a tsconfig or a database context)."
         }
       }
     }
