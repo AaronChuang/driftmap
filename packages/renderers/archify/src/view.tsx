@@ -463,7 +463,11 @@ function DiagramNav({
           <button key={each.tab} type="button" role="tab" aria-selected={tab === each.tab} onClick={() => setTab(each.tab)}>
             <span className="ad-nav-label">{each.label}</span>
             {changes ? (
-              <span className="ad-nav-count" data-none={changes[each.tab] === noChanges() ? '' : undefined}>
+              <span
+                className="ad-nav-count"
+                data-none={changes[each.tab] === noChanges() ? '' : undefined}
+                data-change-hue={changes[each.tab] === noChanges() ? undefined : 'modified'}
+              >
                 {changes[each.tab]}
               </span>
             ) : null}

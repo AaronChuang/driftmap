@@ -29,7 +29,10 @@ pub(super) fn grant(part: &mut Value, definition: &Value) {
 /// program's tsconfig or a database context), for a client to show while the extraction runs.
 pub(super) fn report(progress: &Mutex<Option<Value>>, index: usize, steps: usize, entry: &Value) {
     let inputs = &entry["inputs"];
-    let subject = ["context", "project", "tsconfig"].iter().find_map(|key| inputs[*key].as_str()).unwrap_or_default();
+    let subject = ["context", "project", "tsconfig"]
+        .iter()
+        .find_map(|key| inputs[*key].as_str())
+        .unwrap_or_default();
     *progress.lock().unwrap_or_else(|error| error.into_inner()) =
         Some(json!({"step": index + 1, "steps": steps, "extractor": entry["extractor"], "subject": subject}));
 }
