@@ -90,7 +90,8 @@ impl Runner {
             }
             listing.add(filename, mode, None);
         }
-        let untracked = list(&["--others", "--exclude-standard"])?;
+        let mut untracked = list(&["--others", "--exclude-standard"])?;
+        untracked.extend(self.ignored_definitions(repository, pathspec)?);
         // Directories already checked to be real directories, or missing.
         let mut directories = HashMap::new();
         for filename in names(&untracked)? {

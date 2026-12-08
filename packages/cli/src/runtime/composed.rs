@@ -2,7 +2,9 @@
 //! name from their inputs, which run like a command's `extractor.upstream` but with the toolchain variables the
 //! composing built-in is granted, since its parts run the toolchain it doesn't.
 
-use serde_json::{Map, Value};
+use std::path::PathBuf;
+
+use serde_json::{Map, Value, json};
 
 /// The upstream entries `definition` names: a command's `extractor.upstream`, or those a composing built-in names
 /// from its inputs. The flag says whether they are a composing built-in's parts.
@@ -22,10 +24,29 @@ pub(super) fn grant(part: &mut Value, definition: &Value) {
     }
 }
 
+/// What a composing built-in receives for a part that failed, in the part's place: the failure, so it can join the
+/// other parts and say what it left out, rather than fail whole because one project's build or startup did. The
+/// host directories in `roots` are written as `.`, since an extraction may name none (see `ensure_portable`).
+pub(super) fn failed(error: &anyhow::Error, roots: &[PathBuf]) -> Value {
+    let mut text = format!("{error:#}");
+    let mut spellings: Vec<String> = roots
+        .iter()
+        .flat_map(|root| [Some(root.clone()), projections_extractor_sdk::canonical(root).ok()])
+        .flatten()
+        .filter(|root| root.parent().is_some())
+        .filter_map(|root| root.to_str().map(str::to_owned))
+        .collect();
+    // The longest first, so a root inside another is replaced whole.
+    spellings.sort_by_key(|root| std::cmp::Reverse(root.len()));
+    for root in spellings {
+        text = text.replace(&root, ".");
+    }
+    json!({"failed": text})
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn a_command_names_its_own_upstream_and_gets_no_variables() {
@@ -51,5 +72,14 @@ mod tests {
         let mut bare = json!({"id": "features.code-2"});
         grant(&mut bare, &definition);
         assert_eq!(bare["execution"], json!({"environment": ["HOME", "NUGET_PACKAGES"]}));
+    }
+
+    #[test]
+    fn a_failed_part_is_its_failure() {
+        let error = anyhow::anyhow!("dotnet exited in /work/repo/src").context("The upstream extraction di (dotnet-di) failed");
+        assert_eq!(
+            failed(&error, &[PathBuf::from("/work/repo")]),
+            json!({"failed": "The upstream extraction di (dotnet-di) failed: dotnet exited in ./src"})
+        );
     }
 }
