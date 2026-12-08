@@ -2,5 +2,5 @@
   "identifier": "default",
   "description": "The start page: open a repository and list the recent ones",
   "windows": ["main"],
-  "permissions": ["core:default", "allow-choose-repository", "allow-open-repository", "allow-recent-repositories"]
+  "permissions": ["core:default", "allow-choose-repository", "allow-open-repository", "allow-recent-repositories", "allow-current-language"]
 }

@@ -2,6 +2,7 @@ import {useEffect, useMemo, useState, type CSSProperties} from 'react'
 import {useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {lineDiff} from './diff.js'
+import {speak, t} from './words.js'
 import {
   buildGraph,
   changedMembers,
@@ -26,7 +27,7 @@ function byType(graph: Graph, ids: readonly string[]) {
     const node = graph.nodes.get(id)
     if (!node) continue
     const type = (graph.incoming.get(id) ?? []).find(edge => edge.kind === 'contains')?.from ?? ''
-    const group = groups.get(type) ?? {label: graph.nodes.get(type)?.label ?? '其他', members: []}
+    const group = groups.get(type) ?? {label: graph.nodes.get(type)?.label ?? t('其他', 'Other'), members: []}
     group.members.push(node)
     groups.set(type, group)
   }
@@ -67,12 +68,19 @@ function rowsOf(rows: readonly Presented[], ends: {before: ReadonlyMap<string, s
 
 const changeOf = (status: string) => (status === 'unchanged' ? undefined : status)
 
-const categoryWords: Record<string, string> = {http: 'HTTP', mail: '郵件', package: '套件'}
+const categoryWords = (): Record<string, string> => ({http: 'HTTP', mail: t('郵件', 'Mail'), package: t('套件', 'Package')})
 
-const statusWords: Record<string, string> = {added: '新增', removed: '移除', modified: '修改'}
+const statusWords = (): Record<string, string> => ({
+  added: t('新增', 'Added'),
+  removed: t('移除', 'Removed'),
+  modified: t('修改', 'Modified'),
+})
+
+/** What an entry's note says when it reaches only shared changes. */
+const onlyShared = () => t('只走到共用變更', 'Reaches only shared changes')
 
 function Badge({status}: {status: string}) {
-  const word = statusWords[status]
+  const word = statusWords()[status]
   return word ? (
     <span className="fs-badge" data-change-hue={status}>
       {word}
@@ -81,6 +89,7 @@ function Badge({status}: {status: string}) {
 }
 
 export function FeatureSliceView(props: RendererProps<typeof accepts>) {
+  speak(props.environment.locale)
   const {model, comparing, selectedId, viewport} = props
   const sizing = useFrameSizing()
   // Each column scrolls on its own, so the view has a fixed height: the frame's, or the window's when the host sizes
@@ -113,12 +122,15 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             const entry = item.entry ? graph.nodes.get(item.entry) : undefined
             return {
               key: item.entry ?? item.kind,
-              kind: entry ? entryKind(entry) : item.kind === 'shared' ? '共用' : '其他',
+              kind: entry ? entryKind(entry) : item.kind === 'shared' ? t('共用', 'Shared') : t('其他', 'Other'),
               label: entry
                 ? entry.name
                 : item.kind === 'shared'
-                  ? `共用變更（${item.reachers?.length ?? item.entries} 個入口會走到）`
-                  : '未連到入口的變更',
+                  ? t(
+                      `共用變更（${item.reachers?.length ?? item.entries} 個入口會走到）`,
+                      `Shared changes (${item.reachers?.length ?? item.entries} entries reach them)`,
+                    )
+                  : t('未連到入口的變更', 'Changes no entry reaches'),
               detail: entryDetail(entry),
               count: item.changed.size + item.data.length,
               slice: item,
@@ -142,9 +154,7 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             .filter(id => !own.has(id))
             .flatMap(id => {
               const entry = graph.nodes.get(id)
-              return entry
-                ? [{key: id, kind: entryKind(entry), label: entry.name, detail: '只走到共用變更', count: undefined, entry: id}]
-                : []
+              return entry ? [{key: id, kind: entryKind(entry), label: entry.name, detail: onlyShared(), count: undefined, entry: id}] : []
             })
         : []
     return [...listed, ...hidden].filter(item => `${item.label} ${item.detail ?? ''}`.toLowerCase().includes(words))
@@ -192,9 +202,15 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
 
   const empty = comparing
     ? changed.size
-      ? '這次的變更沒有落在任何流程上。'
-      : '這兩個版本的 .NET 程式模型沒有差異：這次的修改可能只在前端、設定檔或註解。'
-    : '找不到入口：沒有 Controller action、背景服務或畫面事件。'
+      ? t('這次的變更沒有落在任何流程上。', 'No flow passes through these changes.')
+      : t(
+          '這兩個版本的 .NET 程式模型沒有差異：這次的修改可能只在前端、設定檔或註解。',
+          "The two revisions' .NET code models are the same: the change may be only in the front end, configuration or comments.",
+        )
+    : t(
+        '找不到入口：沒有 Controller action、背景服務或畫面事件。',
+        'No entries found: no controller actions, background services or UI events.',
+      )
   if (!entries.length && !all.length) {
     return (
       <div className="fs-empty" data-projections-content="">
@@ -205,24 +221,26 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
 
   return (
     <div className="fs-view" style={{height}}>
-      <nav className="fs-entries" aria-label="入口">
+      <nav className="fs-entries" aria-label={t('入口', 'Entries')}>
         <div className="fs-heading">
           {comparing ? (
-            <div className="fs-scope" role="group" aria-label="列出哪些入口">
+            <div className="fs-scope" role="group" aria-label={t('列出哪些入口', 'Which entries to list')}>
               <button type="button" aria-pressed={scope === 'affected'} onClick={() => setScope('affected')}>
-                受影響（{all.filter(each => each.kind === 'entry').length}）
+                {t('受影響', 'Affected')} ({all.filter(each => each.kind === 'entry').length})
               </button>
               <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-                全部（{entries.length}）
+                {t('全部', 'All')} ({entries.length})
               </button>
             </div>
           ) : (
-            <p>入口（{entries.length}）</p>
+            <p>
+              {t('入口', 'Entries')} ({entries.length})
+            </p>
           )}
           <input
             className="fs-search"
             type="search"
-            placeholder="搜尋入口"
+            placeholder={t('搜尋入口', 'Search entries')}
             value={query}
             onChange={event => setQuery(event.target.value)}
           />
@@ -245,7 +263,7 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                   <span className="fs-entry-kind">{each.kind}</span>
                   <span className="fs-entry-name">
                     {each.label}
-                    {each.detail === '只走到共用變更' ? <span className="fs-entry-note">只走到共用變更</span> : null}
+                    {each.detail === onlyShared() ? <span className="fs-entry-note">{onlyShared()}</span> : null}
                   </span>
                   {comparing && each.count ? <span className="fs-entry-count">{each.count}</span> : null}
                 </button>
@@ -253,17 +271,19 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             ))}
           </ul>
         ) : (
-          <p className="fs-none">{query ? '沒有符合的入口。' : empty}</p>
+          <p className="fs-none">{query ? t('沒有符合的入口。', 'No entries match.') : empty}</p>
         )}
       </nav>
 
       {slice ? (
         <div className="fs-columns" data-projections-content="">
-          <section className="fs-column" aria-label="流程">
-            <p className="fs-heading">流程</p>
+          <section className="fs-column" aria-label={t('流程', 'Flow')}>
+            <p className="fs-heading">{t('流程', 'Flow')}</p>
             {slice.reachers?.length ? (
               <details className="fs-reachers">
-                <summary>{slice.reachers.length} 個入口會走到這些變更</summary>
+                <summary>
+                  {t(`${slice.reachers.length} 個入口會走到這些變更`, `${slice.reachers.length} entries reach these changes`)}
+                </summary>
                 <ul>
                   {slice.reachers.map(id => (
                     <li key={id}>
@@ -300,21 +320,21 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                     data-lit={lit(step.id) ? '' : undefined}
                   >
                     {step.via === 'dispatches' ? (
-                      <span className="fs-via">實作</span>
+                      <span className="fs-via">{t('實作', 'implements')}</span>
                     ) : step.via === 'requests' ? (
                       <span className="fs-via">HTTP</span>
                     ) : step.via === 'reads' ? (
-                      <span className="fs-via">讀取</span>
+                      <span className="fs-via">{t('讀取', 'reads')}</span>
                     ) : null}
                     <span className="fs-name" title={typeof node.data.signature === 'string' ? node.data.signature : node.name}>
                       {node.name}
                     </span>
                     {step.count > 1 ? <span className="fs-count">×{step.count}</span> : null}
-                    {step.repeat ? <span className="fs-repeat">（同上）</span> : null}
+                    {step.repeat ? <span className="fs-repeat">{t('（同上）', '(as above)')}</span> : null}
                     <Badge status={node.status} />
                     {step.via !== 'root' && step.edgeStatus !== 'unchanged' && node.status === 'unchanged' ? (
                       <span className="fs-badge" data-change-hue={step.edgeStatus}>
-                        {step.edgeStatus === 'added' ? '新呼叫' : '移除的呼叫'}
+                        {step.edgeStatus === 'added' ? t('新呼叫', 'New call') : t('移除的呼叫', 'Removed call')}
                       </span>
                     ) : null}
                   </li>
@@ -323,8 +343,13 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             </ol>
             {slice.data.length ? (
               <div className="fs-unused">
-                <p className="fs-heading">只改了資料成員</p>
-                <p className="fs-none">這些欄位、屬性沒有被任何入口流程上的方法用到，例如只由設定檔或序列化填值。</p>
+                <p className="fs-heading">{t('只改了資料成員', 'Only data members changed')}</p>
+                <p className="fs-none">
+                  {t(
+                    '這些欄位、屬性沒有被任何入口流程上的方法用到，例如只由設定檔或序列化填值。',
+                    "No method on an entry's flow uses these fields and properties: configuration or serialization may fill them.",
+                  )}
+                </p>
                 {byType(graph, slice.data).map(group => (
                   <p key={group.label} className="fs-data-group">
                     <span className="fs-name">{group.label}</span>
@@ -339,8 +364,8 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             ) : null}
           </section>
 
-          <section className="fs-column" aria-label="資料對應">
-            <p className="fs-heading">資料對應</p>
+          <section className="fs-column" aria-label={t('資料對應', 'Data mapping')}>
+            <p className="fs-heading">{t('資料對應', 'Data mapping')}</p>
             {groups.length ? (
               groups.map(group => (
                 <div
@@ -351,7 +376,11 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                 >
                   <p className="fs-table-name">
                     {group.label}
-                    {group.tables.length ? <span className="fs-where-inline">→ 表 {group.tables.join('、')}</span> : null}
+                    {group.tables.length ? (
+                      <span className="fs-where-inline">
+                        → {t('表', 'tables')} {group.tables.join(t('、', ', '))}
+                      </span>
+                    ) : null}
                   </p>
                   <ul className="fs-list">
                     {group.lines.map(({flow, member}) => (
@@ -376,12 +405,12 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                 </div>
               ))
             ) : (
-              <p className="fs-none">這條流程沒有成員之間的賦值。</p>
+              <p className="fs-none">{t('這條流程沒有成員之間的賦值。', 'This flow assigns no member to another.')}</p>
             )}
           </section>
 
-          <section className="fs-column" aria-label="資料庫與外部服務">
-            <p className="fs-heading">資料庫與外部服務</p>
+          <section className="fs-column" aria-label={t('資料庫與外部服務', 'Database and outside services')}>
+            <p className="fs-heading">{t('資料庫與外部服務', 'Database and outside services')}</p>
             {written.tables.map(table => (
               <div
                 key={table.table}
@@ -401,7 +430,7 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                         key={`${operation.name}-${operation.by}`}
                         className="fs-operation"
                         data-change-hue={changeOf(operation.status)}
-                        title={`在 ${name(operation.by)}`}
+                        title={t(`在 ${name(operation.by)}`, `In ${name(operation.by)}`)}
                       >
                         {operation.name}
                       </span>
@@ -417,7 +446,10 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                       data-change={changeOf(column.status)}
                       data-lit={lit(column.id) ? '' : undefined}
                     >
-                      <span className="fs-name" title={`寫入者：${column.by.map(name).join('、')}`}>
+                      <span
+                        className="fs-name"
+                        title={t(`寫入者：${column.by.map(name).join('、')}`, `Written by ${column.by.map(name).join(', ')}`)}
+                      >
                         {column.label}
                       </span>
                       <Badge status={column.status} />
@@ -428,7 +460,7 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             ))}
             {written.statements.length ? (
               <div className="fs-table">
-                <p className="fs-table-name">原生 SQL</p>
+                <p className="fs-table-name">{t('原生 SQL', 'Raw SQL')}</p>
                 <ul className="fs-list">
                   {written.statements.map(statement => (
                     <li
@@ -439,11 +471,11 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                       data-lit={lit(statement.id) ? '' : undefined}
                     >
                       <span className="fs-name" title={statement.label}>
-                        {statement.tables.length ? statement.tables.join('、') : '（表名未知）'}
+                        {statement.tables.length ? statement.tables.join(t('、', ', ')) : t('（表名未知）', '(table unknown)')}
                       </span>
-                      {statement.candidate ? <span className="fs-via">其中之一</span> : null}
+                      {statement.candidate ? <span className="fs-via">{t('其中之一', 'one of these')}</span> : null}
                       <Badge status={statement.status} />
-                      <span className="fs-where">在 {name(statement.by)}</span>
+                      <span className="fs-where">{t(`在 ${name(statement.by)}`, `In ${name(statement.by)}`)}</span>
                     </li>
                   ))}
                 </ul>
@@ -451,7 +483,7 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
             ) : null}
             {written.externals.length ? (
               <div className="fs-table">
-                <p className="fs-table-name">外部呼叫</p>
+                <p className="fs-table-name">{t('外部呼叫', 'Outside calls')}</p>
                 <ul className="fs-list">
                   {written.externals.map(external => (
                     <li
@@ -461,19 +493,21 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
                       data-change={changeOf(external.status)}
                       data-lit={lit(external.id) ? '' : undefined}
                     >
-                      <span className="fs-entry-kind">{categoryWords[external.category] ?? external.category}</span>
+                      <span className="fs-entry-kind">{categoryWords()[external.category] ?? external.category}</span>
                       <span className="fs-name" title={external.label}>
                         {external.label}
                       </span>
                       <Badge status={external.status} />
-                      <span className="fs-where">在 {name(external.by)}</span>
+                      <span className="fs-where">{t(`在 ${name(external.by)}`, `In ${name(external.by)}`)}</span>
                     </li>
                   ))}
                 </ul>
               </div>
             ) : null}
             {!written.tables.length && !written.statements.length && !written.externals.length ? (
-              <p className="fs-none">這條流程沒有寫入資料庫，也沒有呼叫外部服務。</p>
+              <p className="fs-none">
+                {t('這條流程沒有寫入資料庫，也沒有呼叫外部服務。', 'This flow writes no data and calls no outside service.')}
+              </p>
             ) : null}
           </section>
           {selected ? <SourcePanel node={selected} requestSource={props.requestSource} /> : null}
@@ -500,15 +534,15 @@ interface ListItem {
   entry?: string
 }
 
-const entryKinds: Record<string, string> = {http: 'HTTP', background: '背景', ui: '畫面'}
-const entryKind = (entry: Node) => entryKinds[String(entry.data.entry)] ?? String(entry.data.entry)
+const entryKinds = (): Record<string, string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
+const entryKind = (entry: Node) => entryKinds()[String(entry.data.entry)] ?? String(entry.data.entry)
 
 /** What starts a UI entry (`(click) <button>`, `ngOnInit`), for its tooltip and the search. */
 const entryDetail = (entry: Node | undefined) =>
-  Array.isArray(entry?.data.triggers) ? entry.data.triggers.filter(trigger => typeof trigger === 'string').join('、') : undefined
+  Array.isArray(entry?.data.triggers) ? entry.data.triggers.filter(trigger => typeof trigger === 'string').join(t('、', ', ')) : undefined
 
 /** `Type.Member` of a constant or enum value: the member is enough beside the target it is set to. */
-const shortValue = (value: string | null) => (value ? (value.split('.').pop() ?? value) : '常數')
+const shortValue = (value: string | null) => (value ? (value.split('.').pop() ?? value) : t('常數', 'constant'))
 
 /** The selected member's declaration, as a line diff when the versions differ; a statement's SQL; a call's target. */
 function SourcePanel({node, requestSource}: {node: Node; requestSource: RendererProps<typeof accepts>['requestSource']}) {
@@ -518,13 +552,20 @@ function SourcePanel({node, requestSource}: {node: Node; requestSource: Renderer
       node.kind === 'sql'
         ? typeof node.data.text === 'string'
           ? node.data.text
-          : '這段 SQL 的文字在編譯期無法得知（例如由執行期的值組成）。'
-        : [node.label, typeof node.data.assembly === 'string' ? `套件：${node.data.assembly}` : ''].filter(Boolean).join('\n')
+          : t(
+              '這段 SQL 的文字在編譯期無法得知（例如由執行期的值組成）。',
+              "This SQL's text isn't known before it runs (values at run time make it up, for example).",
+            )
+        : [node.label, typeof node.data.assembly === 'string' ? t(`套件：${node.data.assembly}`, `Package: ${node.data.assembly}`) : '']
+            .filter(Boolean)
+            .join('\n')
     return (
-      <section className="fs-source" aria-label="程式碼">
+      <section className="fs-source" aria-label={t('程式碼', 'Code')}>
         <p className="fs-heading">
-          {node.kind === 'sql' ? '原生 SQL' : '外部呼叫'}
-          {node.data.candidate === true ? '（其中之一：實際執行哪一段，要看執行時的值）' : ''}
+          {node.kind === 'sql' ? t('原生 SQL', 'Raw SQL') : t('外部呼叫', 'Outside call')}
+          {node.data.candidate === true
+            ? t('（其中之一：實際執行哪一段，要看執行時的值）', ' (one of these: which one runs depends on values at run time)')
+            : ''}
         </p>
         <pre className="fs-code">{text}</pre>
       </section>
@@ -532,40 +573,56 @@ function SourcePanel({node, requestSource}: {node: Node; requestSource: Renderer
   }
   if (!text) {
     return (
-      <section className="fs-source" aria-label="程式碼">
+      <section className="fs-source" aria-label={t('程式碼', 'Code')}>
         <p className="fs-heading">{node.name}</p>
-        <p className="fs-none">讀取程式碼中…</p>
+        <p className="fs-none">{t('讀取程式碼中…', 'Reading the code…')}</p>
       </section>
     )
   }
   const {before, after} = text
   if (text.error) {
     return (
-      <section className="fs-source" aria-label="程式碼">
+      <section className="fs-source" aria-label={t('程式碼', 'Code')}>
         <p className="fs-heading">{node.name}</p>
-        <p className="fs-none">讀不到程式碼：{text.error}</p>
+        <p className="fs-none">{t(`讀不到程式碼：${text.error}`, `The code couldn't be read: ${text.error}`)}</p>
       </section>
     )
   }
   if (before === null && after === null) {
     return (
-      <section className="fs-source" aria-label="程式碼">
+      <section className="fs-source" aria-label={t('程式碼', 'Code')}>
         <p className="fs-heading">{node.name}</p>
         <p className="fs-none">
-          {node.kind === 'member' ? '這個成員沒有可顯示的程式碼（欄位、或來自其他專案）。' : '選取流程裡的方法，這裡會顯示它的程式碼。'}
+          {node.kind === 'member'
+            ? t(
+                '這個成員沒有可顯示的程式碼（欄位、或來自其他專案）。',
+                'This member has no code to show (a field, or one from another project).',
+              )
+            : t('選取流程裡的方法，這裡會顯示它的程式碼。', 'Select a method in the flow to show its code here.')}
         </p>
       </section>
     )
   }
   const lines = lineDiff(before, after)
   return (
-    <section className="fs-source" aria-label="程式碼">
+    <section className="fs-source" aria-label={t('程式碼', 'Code')}>
       <p className="fs-heading">
         {node.name}
-        {before === after ? '' : before === null ? '（新增）' : after === null ? '（移除）' : '（前後差異）'}
+        {before === after
+          ? ''
+          : before === null
+            ? t('（新增）', ' (added)')
+            : after === null
+              ? t('（移除）', ' (removed)')
+              : t('（前後差異）', ' (before and after)')}
       </p>
       {before === after && node.status === 'modified' ? (
-        <p className="fs-none">程式碼文字沒有變；改變的是它讀取或呼叫的對象，例如讀取的欄位改成了屬性。</p>
+        <p className="fs-none">
+          {t(
+            '程式碼文字沒有變；改變的是它讀取或呼叫的對象，例如讀取的欄位改成了屬性。',
+            'The code reads the same; what it reads or calls changed (a field it reads became a property, for example).',
+          )}
+        </p>
       ) : null}
       <pre className="fs-code">
         {lines.map((line, index) => (

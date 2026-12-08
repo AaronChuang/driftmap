@@ -10,18 +10,15 @@
   <body>
     <main>
       <h1>Driftmap</h1>
-      <p class="lede">Review code changes through architecture diagrams.</p>
-      <button id="open" type="button">Open Repository…</button>
+      <p class="lede" data-text="lede"></p>
+      <button id="open" type="button" data-text="open"></button>
       <p id="status" role="status"></p>
       <p id="error" role="alert"></p>
       <section id="recent" hidden>
-        <h2>Recent</h2>
+        <h2 data-text="recent"></h2>
         <ul></ul>
       </section>
-      <p class="note">
-        Driftmap builds a repository's C# and TypeScript projects with their own .NET and Node.js toolchains, so they need to be installed.
-        It writes its projections to the repository's <code>.projections</code> folder, which Git is told to ignore.
-      </p>
+      <p class="note" data-text="note"></p>
     </main>
   </body>
 </html>

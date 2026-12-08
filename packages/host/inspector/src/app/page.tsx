@@ -288,7 +288,9 @@ export function EmptyState({
       className="pi-empty"
       label={viewer ? 'Extracting…' : active ? `Extracting ${refName(active.ref)}…` : 'Extractor is running…'}
       description={
-        viewer ? <ExtractionProgress progress={progress} /> : (
+        viewer ? (
+          <ExtractionProgress progress={progress} />
+        ) : (
           <span className="pj:flex pj:flex-col pj:items-center pj:gap-2">
             {/* A bare view (an editor tab) has no panel. */}
             {!bare && 'Raw output and diagnostics appear in the panel as the job completes.'}

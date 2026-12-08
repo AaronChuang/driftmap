@@ -5,7 +5,10 @@ import type {ProjectionOptions} from './types.js'
 
 const noop = () => undefined
 
+/** The locale renderers are given: the one the page that embeds the viewer chose (`driftmapLocale`), else the browser's. */
 export function locale(): string {
+  const chosen: unknown = Reflect.get(globalThis, 'driftmapLocale')
+  if (typeof chosen === 'string' && chosen) return chosen
   return typeof navigator === 'undefined' ? 'en' : navigator.language || 'en'
 }
 

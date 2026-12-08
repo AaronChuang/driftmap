@@ -25,6 +25,7 @@ import {pageView} from './page-view.js'
 import {statusText, type MountedViewer, type MountViewerOptions, type ViewerState} from './state.js'
 import {markStatusBar, viewerTheme} from './theme.js'
 import {noop} from '../noop.js'
+import {translatePage} from '../words/index.js'
 
 /** Waits `ms`, or until `signal` aborts. */
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -86,6 +87,7 @@ function reportBody(
 
 /** Mounts the viewer into `element`, served by `projections view` (or relayed to it by the host's `transport`). */
 export function mountViewer(element: HTMLElement, options: MountViewerOptions = {}): MountedViewer {
+  translatePage(document.body)
   const base = new URL(options.base ?? new URL('./', document.baseURI))
   const at = (path: string) => new URL(path.replace(/^\//u, ''), base)
   const transport = options.transport ?? fetchTransport(base, at)

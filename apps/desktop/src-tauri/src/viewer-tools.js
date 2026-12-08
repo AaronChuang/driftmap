@@ -1,7 +1,19 @@
 // What the desktop app adds to each viewer page: a button back to the repositories, and the saver the diagram's
 // "Save PNG" hands its image to (host/core's file saver), which asks where to save it and says how that went.
 if (location.hostname === '127.0.0.1') {
-  const chinese = navigator.language.toLowerCase().startsWith('zh')
+  // The language the app speaks: given in the page's address when the app opens it, and kept for the pages after
+  // (a reload, the viewer's own navigation). Projections' host reads it as the locale it gives renderers.
+  const asked = new URLSearchParams(location.search).get('driftmap-locale')
+  let locale = asked
+  try {
+    if (asked) localStorage.setItem('driftmap-locale', asked)
+    else locale = localStorage.getItem('driftmap-locale')
+  } catch {
+    // Without storage, only the address says the language.
+    locale = asked
+  }
+  globalThis.driftmapLocale = locale ?? navigator.language
+  const chinese = globalThis.driftmapLocale.toLowerCase().startsWith('zh')
   const words = chinese
     ? {repositories: '專案', repositoriesTitle: '回到專案清單', saved: '已儲存', failed: '儲存失敗'}
     : {repositories: 'Repositories', repositoriesTitle: 'Back to the repositories', saved: 'Saved', failed: 'Could not save'}

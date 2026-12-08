@@ -2,6 +2,7 @@
 // types of one namespace, each with what it calls outside it, the database and outside services, and how often.
 
 import type {Row} from './model.js'
+import {drawingLocale, t} from './words.js'
 
 /** What an architecture diagram shows: all projects, one project's namespaces, or one namespace's types. */
 export type Scope = {level: 'projects'} | {level: 'project'; project: string} | {level: 'namespace'; project: string; namespace: string}
@@ -54,7 +55,9 @@ export function buildArchitectureModel(entities: readonly Row[], relationships: 
     else if (row.kind === 'contacts' && !requested.has(to)) {
       const external = byId.get(to)
       const name =
-        external?.data.category === 'package' && typeof external.data.assembly === 'string' ? external.data.assembly : '外部 HTTP'
+        external?.data.category === 'package' && typeof external.data.assembly === 'string'
+          ? external.data.assembly
+          : t('外部 HTTP', 'Outside HTTP')
       links.push({from, to: `external:${name}`, kind: 'external', status: row.status})
     }
   }
@@ -198,7 +201,7 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
     components.set(elsewhereKey, {
       key: elsewhereKey,
       type: 'external',
-      label: `其他 ${elsewhere.size} 處`,
+      label: t(`其他 ${elsewhere.size} 處`, `${elsewhere.size} elsewhere`),
       inner: false,
       changed: false,
       size: 0,
@@ -208,7 +211,10 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
     components.set(restKey, {
       key: restKey,
       type: inner[0]!.type,
-      label: `其他 ${rest.length} 個${scope.level === 'projects' ? '專案' : scope.level === 'project' ? '命名空間' : '型別'}`,
+      label: t(
+        `其他 ${rest.length} 個${scope.level === 'projects' ? '專案' : scope.level === 'project' ? '命名空間' : '型別'}`,
+        `${rest.length} other ${scope.level === 'projects' ? 'projects' : scope.level === 'project' ? 'namespaces' : 'types'}`,
+      ),
       inner: true,
       changed: rest.some(each => each.changed),
       size: rest.reduce((sum, each) => sum + each.size, 0),
@@ -251,12 +257,13 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
     connections.map(each => ({from: ids.get(each.from)!, to: ids.get(each.to)!})),
     spacing,
   )
-  const title = scope.level === 'projects' ? '專案' : scope.level === 'project' ? projectLabel(scope.project) : scope.namespace
+  const title =
+    scope.level === 'projects' ? t('專案', 'Projects') : scope.level === 'project' ? projectLabel(scope.project) : scope.namespace
   return {
     diagram: {
       schema_version: 1,
       diagram_type: 'architecture',
-      meta: {title, output: 'architecture.html', locale: 'zh-TW', legend: {mode: 'hidden'}},
+      meta: {title, output: 'architecture.html', locale: drawingLocale(), legend: {mode: 'hidden'}},
       components: shown.map(each => ({
         id: ids.get(each.key)!,
         type: each.type,
@@ -264,7 +271,7 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
         ...(each.sublabel
           ? {sublabel: each.sublabel}
           : each.inner && each.size && !each.key.startsWith('type:')
-            ? {sublabel: `${each.size} 個型別`}
+            ? {sublabel: t(`${each.size} 個型別`, `${each.size} types`)}
             : {}),
         ...(comparing && each.changed ? {change: 'modified'} : {}),
         ...placed.get(ids.get(each.key)!)!,
@@ -314,7 +321,7 @@ const layerWidth = 6
 
 /** A component's box, wide enough for its name and its sublabel. */
 function boxWidth(component: Component): number {
-  const sublabel = component.sublabel ?? (component.size ? `${component.size} 個型別` : '')
+  const sublabel = component.sublabel ?? (component.size ? t(`${component.size} 個型別`, `${component.size} types`) : '')
   return Math.max(150, Math.ceil(Math.max(component.label.length * 7.4, sublabel.length * 5.5) + 48))
 }
 
@@ -432,7 +439,7 @@ function namespaceLabel(namespace: string): string {
 }
 
 function describe(model: ArchitectureModel, scope: Scope, key: string, type?: string): Omit<Component, 'changed' | 'size'> {
-  if (key === 'database') return {key, type: 'database', label: '資料庫', inner: false}
+  if (key === 'database') return {key, type: 'database', label: t('資料庫', 'Database'), inner: false}
   if (key.startsWith('external:')) return {key, type: 'external', label: key.slice('external:'.length), inner: false}
   const inner = isInner(scope, key)
   if (key.startsWith('project:')) {
@@ -570,7 +577,7 @@ export function childrenOf(model: ArchitectureModel, scope: Scope, comparing: bo
 
 /** The scopes from all projects down to `scope`, for a breadcrumb, each with its label. */
 export function trailOf(scope: Scope): {scope: Scope; label: string}[] {
-  const trail: {scope: Scope; label: string}[] = [{scope: {level: 'projects'}, label: '全部專案'}]
+  const trail: {scope: Scope; label: string}[] = [{scope: {level: 'projects'}, label: t('全部專案', 'All projects')}]
   if (scope.level !== 'projects') trail.push({scope: {level: 'project', project: scope.project}, label: projectLabel(scope.project)})
   if (scope.level === 'namespace') trail.push({scope, label: namespaceLabel(scope.namespace)})
   return trail

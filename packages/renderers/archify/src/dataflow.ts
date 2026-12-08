@@ -1,6 +1,7 @@
 import type {DatabaseModel} from './database.js'
 import type {Row} from './model.js'
 import {reached, type SequenceModel} from './sequence.js'
+import {drawingLocale, t} from './words.js'
 
 /** Where data moves in a flow: between members (`assigns`), into a column (`writes`) or as an ORM write (`persists`). */
 export interface Movement {
@@ -57,7 +58,8 @@ export interface DrawnDataflow {
   backward: number
 }
 
-const stages = ['來源', '處理', '實體', '資料表'] as const
+/** The stages' names, from where data comes in to the tables it lands in. */
+const stages = () => [t('來源', 'Source'), t('處理', 'Processing'), t('實體', 'Entities'), t('資料表', 'Tables')]
 /** Archify places at most five rows in a stage. */
 const rowLimit = 5
 
@@ -99,7 +101,7 @@ export function dataflowDiagram(
         }
       } else {
         for (const table of database.tablesOfType.get(movement.to) ?? []) {
-          add(movement.to, table, movement.operation ?? '寫入', movement.status, 'emphasis')
+          add(movement.to, table, movement.operation ?? t('寫入', 'write'), movement.status, 'emphasis')
         }
       }
     }
@@ -134,7 +136,7 @@ export function dataflowDiagram(
   const nodes: DataflowDiagram['nodes'] = []
   const subjectOf = new Map<string, string>()
   let folded = 0
-  const used = stages.map((_, stage) => [...weight.keys()].filter(subject => stageOf(subject) === stage))
+  const used = stages().map((_, stage) => [...weight.keys()].filter(subject => stageOf(subject) === stage))
   const kept = used.map(list =>
     list.sort(
       (a, b) =>
@@ -170,7 +172,13 @@ export function dataflowDiagram(
       const rest = list.slice(shown.length)
       folded += rest.length
       for (const subject of rest) nodeOf.set(subject, id)
-      nodes.push({id, type: stage === 3 ? 'database' : 'backend', ...fitted(`其他 ${rest.length} 個`), stage: column, row: shown.length})
+      nodes.push({
+        id,
+        type: stage === 3 ? 'database' : 'backend',
+        ...fitted(t(`其他 ${rest.length} 個`, `${rest.length} others`)),
+        stage: column,
+        row: shown.length,
+      })
     }
   }
   // Edges between the same two nodes (folded ones) join.
@@ -190,8 +198,8 @@ export function dataflowDiagram(
   const diagram: DataflowDiagram = {
     schema_version: 1,
     diagram_type: 'dataflow',
-    meta: {title: labels(entry), output: 'dataflow.html', locale: 'zh-TW', legend: {mode: 'hidden'}},
-    stages: present.map(stage => ({label: stages[stage]!})),
+    meta: {title: labels(entry), output: 'dataflow.html', locale: drawingLocale(), legend: {mode: 'hidden'}},
+    stages: present.map(stage => ({label: stages()[stage]!})),
     nodes,
     flows: [...joined.values()].map((edge, index) => ({
       id: `f${index}`,
@@ -226,11 +234,11 @@ function fitted(label: string): {label: string; width: number} {
  * left out. Throws what is left when nothing more can be left out.
  */
 export function fitDataflow(diagram: DataflowDiagram, render: (diagram: DataflowDiagram) => string): {svg: string; omitted: number} {
-  const count = (label: string) => /等 (\d+) 個$/u.exec(label)?.[1] ?? '1'
+  const counted = (label: string) => t(`${countOf(label)} 項`, `${countOf(label)} fields`)
   const attempts: ((label: string) => string)[] = [
     label => label,
-    label => (/ 等 \d+ 個$/u.test(label) || textWidth(label) > 84 ? `${count(label)} 項` : label),
-    label => `${count(label)} 項`,
+    label => (many.test(label) || textWidth(label) > 84 ? counted(label) : label),
+    counted,
   ]
   let last: unknown
   for (const relabel of attempts) {
@@ -241,7 +249,7 @@ export function fitDataflow(diagram: DataflowDiagram, render: (diagram: Dataflow
       last = error
     }
   }
-  const current = {...diagram, flows: diagram.flows.map(flow => ({...flow, label: `${count(flow.label)} 項`}))}
+  const current = {...diagram, flows: diagram.flows.map(flow => ({...flow, label: counted(flow.label)}))}
   for (let omitted = 1; omitted <= 10; omitted++) {
     const messages = ((last as {archifyDiagnostics?: {message?: string}[]}).archifyDiagnostics ?? []).map(each => each.message ?? '')
     const crossing = messages.map(message => /id "([^"]+)" "[^"]+" -> "[^"]+" crosses node/u.exec(message)?.[1]).find(Boolean)
@@ -266,7 +274,18 @@ export function fitDataflow(diagram: DataflowDiagram, render: (diagram: Dataflow
 /** What moves along a flow, in a few words: one name, or the first and how many in all. */
 function named(names: string[]): string {
   const sorted = names.sort((a, b) => a.localeCompare(b))
-  return sorted.length === 1 ? sorted[0]! : `${sorted[0]} 等 ${sorted.length} 個`
+  return sorted.length === 1 ? sorted[0]! : t(`${sorted[0]} 等 ${sorted.length} 個`, `${sorted[0]} and ${sorted.length - 1} more`)
+}
+
+/** A label `named` wrote for several names. */
+const many = / 等 \d+ 個$| and \d+ more$/u
+
+/** How many names a flow's label stands for. */
+function countOf(label: string): number {
+  const chinese = /等 (\d+) 個$/u.exec(label)?.[1]
+  if (chinese) return Number(chinese)
+  const english = / and (\d+) more$/u.exec(label)?.[1]
+  return english ? Number(english) + 1 : 1
 }
 
 /**

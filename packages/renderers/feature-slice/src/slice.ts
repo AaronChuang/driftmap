@@ -1,3 +1,5 @@
+import {t} from './words.js'
+
 /**
  * Feature slices of a joined feature model (`feature-model`): from an entry point, the calls that reach what
  * changed and what it leads to, the data copied between members on the way, and the columns it writes. Pure functions
@@ -203,7 +205,7 @@ export function declarationText(lines: string, column: number): string {
 
 function memberName(type: string, member: string) {
   if (member === '.ctor') return `new ${type}`
-  if (member === '.cctor') return `${type}（靜態初始化）`
+  if (member === '.cctor') return t(`${type}（靜態初始化）`, `${type} (static initializer)`)
   return `${type}.${member}`
 }
 
@@ -607,7 +609,7 @@ export function dataGroups(graph: Graph, slice: Slice): DataGroup[] {
     const key = type ?? ''
     let group = groups.get(key)
     if (!group) {
-      group = {type, label: type ? (graph.nodes.get(type)?.label ?? type) : '其他', tables: [], changed: false, lines: []}
+      group = {type, label: type ? (graph.nodes.get(type)?.label ?? type) : t('其他', 'Other'), tables: [], changed: false, lines: []}
       groups.set(key, group)
     }
     for (const map of graph.out.get(flow.target) ?? []) {

@@ -10,6 +10,7 @@ use tauri::AppHandle;
 use tauri_plugin_shell::ShellExt;
 
 use crate::environment;
+use crate::language::{self, text};
 
 /// Where the CLI reads definitions from, relative to the repository's root.
 const DEFINITION_DIRECTORIES: [&str; 2] = [".github/projections", ".projections"];
@@ -19,7 +20,7 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     if DEFINITION_DIRECTORIES.iter().any(|directory| root.join(directory).is_dir()) {
         return Ok(());
     }
-    status("Looking for C# and TypeScript projects…");
+    status(text("正在尋找 C# 與 TypeScript 專案…", "Looking for C# and TypeScript projects…"));
     let dotnet = dotnet_parts(app, root).await?;
     let typescript = typescript_projects(&repository_files(root)?);
     let mut inputs = json!({});
@@ -30,18 +31,22 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
         inputs["typescript"] = json!({"projects": typescript});
     }
     if inputs.as_object().is_some_and(serde_json::Map::is_empty) {
-        return Err("Driftmap found no C# project (.csproj) or TypeScript program (tsconfig.json) in this repository.".into());
+        return Err(text(
+            "這個 repository 裡找不到 C# 專案（.csproj）或 TypeScript 程式（tsconfig.json）。",
+            "Driftmap found no C# project (.csproj) or TypeScript program (tsconfig.json) in this repository.",
+        )
+        .into());
     }
-    status("Writing the repository's projections…");
+    status(text("正在寫入專案的 projections…", "Writing the repository's projections…"));
     let directory = root.join(".projections");
     std::fs::create_dir_all(&directory).map_err(|error| format!("{} could not be created: {error}", directory.display()))?;
     for (id, title, renderer) in [
-        ("architecture", "Architecture", "archify"),
-        ("feature-slices", "Feature slices", "feature-slice"),
+        ("architecture", text("架構", "Architecture"), "archify"),
+        ("feature-slices", text("功能切片", "Feature slices"), "feature-slice"),
     ] {
         let path = directory.join(format!("{id}.json"));
-        let text = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
-        std::fs::write(&path, text + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+        let content = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
+        std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
     }
     exclude(root, ".projections/")
 }
@@ -92,12 +97,20 @@ async fn dotnet_parts(app: &AppHandle, root: &Path) -> Result<Option<Value>, Str
         .envs(environment::login())
         .output()
         .await
-        .map_err(|error| format!("The projections CLI could not run: {error}"))?;
+        .map_err(|error| {
+            if language::chinese() {
+                format!("projections CLI 無法執行：{error}")
+            } else {
+                format!("The projections CLI could not run: {error}")
+            }
+        })?;
     if !output.status.success() {
-        return Err(format!(
-            "The projections CLI could not list this repository's candidates:\n{}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        let reason = String::from_utf8_lossy(&output.stderr);
+        return Err(if language::chinese() {
+            format!("projections CLI 無法列出這個專案可畫的內容：\n{}", reason.trim())
+        } else {
+            format!("The projections CLI could not list this repository's candidates:\n{}", reason.trim())
+        });
     }
     let listed: Value = serde_json::from_slice(&output.stdout).map_err(|error| format!("The candidates are not JSON: {error}"))?;
     Ok(listed["candidates"]
