@@ -4730,7 +4730,8 @@ word. Its element (`pk-breakable`) turns off breaking anywhere else, and a long 
 (`pk-unbreakable`): where a line is too narrow for it, it ends in an ellipsis and its title has the whole text. Text
 that is one run of a longer value (a changed run of a signature) ends in a break opportunity when the value may
 break after it: pass the text that follows it in `next` (or the rest of the value from there), so the break follows
-the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside a cut last segment. A line
+the same rules across runs. A `suffix` (a list's separator) stays on its last line, inside its last segment, which is
+set whole and cut short where the line is too narrow for both. A line
 break is its own break opportunity, with none drawn after it (`endsInLineBreak`), so it reads as a space where text
 collapses white space and still ends the line where text keeps it.
 
@@ -4938,7 +4939,7 @@ One column of a `DataTable`: its heading, what its cells show and how it sorts.
 | `render` | `render?: (item: T) => ReactNode` | A cell's content for one version of a row; the formatted `value` by default. |
 | `sort` | `sort?: ColumnSort<T>` | How the column orders rows (see `ColumnSort`). |
 | `value` | `value?: (item: T) => TableValue` | The cell's value in one version of a row: what the column sorts by, and shows unless the column renders its own. |
-| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. |
+| `width` | `width?: "fill" \| "fit"` | `fill` takes the width the table has to spare (the first column's default); `fit` (the others') fits the content, up to `--pk-table-fit-max` (24rem), past which its cells wrap between their words. When every column fits, the spare width is left blank before the Change column (`tableTracks`), so the table still fills its frame. |
 
 ### `DataTableProps`
 
@@ -5064,7 +5065,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `presence` | `presence?: number` | Presence 0..1 while an entity is added or removed by the playing step (`timeline.presence`); 1 by default. |
 | `selected` | `selected: boolean` | Whether the entity is the host's selection (`props.selectedId === id`): the card's button is pressed. |
 | `subtitle` | `subtitle?: ReactNode` | One muted line under the name (the `meta` role): its most telling secondary facts ("6 runs · fail-fast off"). |
-| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace; `text` (the default) for secondary facts in words. |
+| `subtitleFont` | `subtitleFont?: TextFont` | The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words. |
 | `titleFont` | `titleFont?: TextFont` | The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. |
 
 ### `Fact`
@@ -5568,8 +5569,9 @@ RelationshipItem({ id, selected, onSelect, font, presence, mark, emphasis, chang
 
 A relationship as a row: an item of its own, marked with its ID, selectable and focusable. In the progress modes it
 grows in or shrinks out by `presence`; in diff mode `mark` fills it in its change's hue and `changeText` says the
-change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression);
-for a label that mixes words and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
+change to assistive technology. `font="code"` sets its label as code (a route, a handler, a middleware expression),
+its text breaking only between its words, as an `Identifier` does (`inFont`); for a label that mixes words
+and code, leave it in the UI font and wrap the code in `Identifier` or `Code`.
 
 ### `RelationshipList`
 
