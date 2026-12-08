@@ -8,11 +8,12 @@ import type {InspectorApi} from '../client/api.js'
 import type {ControllerStore} from '../details.js'
 import type {InspectorRunning} from '../control.js'
 import {iconButton, shortcutLabel} from '../shell/controls.js'
-import type {InspectorPolicy} from '../types.js'
+import type {InspectorJobProgress, InspectorPolicy} from '../types.js'
 import type {Artifact} from './artifacts.js'
 import {TrustPrompt} from './cards.js'
 import {partPath} from './definitions.js'
 import {refName} from './revisions.js'
+import {ExtractionProgress} from './extraction-progress.js'
 import {keyed, presenceLabel, type SubjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 
 const pathStart = /(?:^|[\s("'\x60])(?:\/|~\/|\.{1,2}\/|[A-Za-z]:\\)/u
@@ -258,8 +259,11 @@ export function EmptyState({
   rendererPolicy,
   ownDefinition,
   failedSides,
+  progress,
 }: {
   Loading: ComponentType<LoadingStatusProps>
+  /** The running job's place in a composed extraction, shown on the viewer's page. */
+  progress?: InspectorJobProgress | undefined
   api: InspectorApi | undefined
   projection: string
   /** The projection a host opened this Inspector on. */
@@ -284,7 +288,7 @@ export function EmptyState({
       className="pi-empty"
       label={viewer ? 'Extracting…' : active ? `Extracting ${refName(active.ref)}…` : 'Extractor is running…'}
       description={
-        viewer ? undefined : (
+        viewer ? <ExtractionProgress progress={progress} /> : (
           <span className="pj:flex pj:flex-col pj:items-center pj:gap-2">
             {/* A bare view (an editor tab) has no panel. */}
             {!bare && 'Raw output and diagnostics appear in the panel as the job completes.'}

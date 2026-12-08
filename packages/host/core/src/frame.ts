@@ -20,7 +20,7 @@ import {fillStyle, frameElement, frameUrl, nonce, observeViewport, viewportOf} f
 import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
-import {answerSourceRequest} from './frame/sources.js'
+import {handleRequest} from './frame/requests.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 import type {RendererDocuments} from './registry.js'
 
@@ -266,6 +266,8 @@ export class RendererFrame {
       this.onEvent(message)
       return
     }
+    handleRequest(message, answer => this.send(answer))
+    // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- handleRequest answers source-request and file-chunk.
     switch (message.type) {
       case 'rendered':
         this.renderedProgress = message.progress
@@ -291,9 +293,6 @@ export class RendererFrame {
         return
       case 'document-request':
         this.supply(message.renderer)
-        return
-      case 'source-request':
-        answerSourceRequest(message, answer => this.send(answer))
         return
       case 'error':
         this.onEvent(message)

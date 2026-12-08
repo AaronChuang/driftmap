@@ -265,7 +265,9 @@ service tests validate these responses against it
   `{"id", "status", "outputs", "diagnostics", "notices", "extraction" or "comparison"}`.
   An extraction whose projection has a rules file in the revision whose
   definition extracted it also has its `verification`, or, when the rules
-  couldn't be enforced, `verificationDiagnostics` saying why.
+  couldn't be enforced, `verificationDiagnostics` saying why. While a composed
+  extraction (a feature model) runs, `progress` says which of its parts it
+  extracts: `{"step", "steps", "extractor", "subject"}`.
 - `GET /api/explore` (repository mode) returns `{"session", "candidates"}`,
   matching `projections explore --list --json` (`session` indicates whether this
   is an explore session).

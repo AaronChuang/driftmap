@@ -31,10 +31,11 @@ impl Runner {
         );
         let mut extractions = Map::new();
         let mut runs = Vec::new();
-        for (name, entry) in &entries {
+        for (index, (name, entry)) in entries.iter().enumerate() {
             let mut upstream = upstream_definition(definition, name, entry)?;
             if granted {
                 super::composed::grant(&mut upstream, definition);
+                super::composed::report(&self.progress, index, entries.len(), entry);
             }
             let result = self.extract(examined, &upstream, program).with_context(|| {
                 format!(
@@ -57,6 +58,9 @@ impl Runner {
             };
             runs.push(document["provenance"]["execution"].clone());
             extractions.insert(name.clone(), document["extraction"].clone());
+        }
+        if granted {
+            super::composed::report_done(&self.progress);
         }
         // The nested extractions set the current revision to the same one.
         *self.current.lock().expect("revision lock") = examined.repository.clone();

@@ -35,6 +35,11 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("github-agentic-workflows", json!({}), "absent"),
         ("tetragon-policies", json!({}), "absent"),
         ("dotnet-public-api", json!({"snapshot": "api.json"}), "absent"),
+        ("dotnet-code-model", json!({"snapshot": "code.json"}), "absent"),
+        ("typescript-code-model", json!({"tsconfig": "tsconfig.json"}), "absent"),
+        // A feature model is the repository's, joining whatever parts it has (here none).
+        ("feature-model", json!({}), "present"),
+        ("dotnet-feature-model", json!({}), "present"),
         ("dotnet-di", json!({"snapshot": "di.json"}), "absent"),
         ("nestjs-di", json!({"entry": "src/main.ts"}), "absent"),
         ("spring-di", json!({"project": "services/api"}), "absent"),

@@ -13,6 +13,7 @@ import {
 } from './archify/render.js'
 import {DiagramPane} from './pane.js'
 import {FailedParts, failedParts} from './failed.js'
+import {SavingContext} from './export.js'
 import {TableDetail, TypeDetail} from './detail.js'
 import {buildDatabaseModel, erdDiagram, tablesOf, type Table} from './database.js'
 import {dataflowDiagram, entriesWriting, movementsOf, type DrawnDataflow} from './dataflow.js'
@@ -689,7 +690,13 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       </div>
     )
   }
+  const diagramName = diagrams.find(item => item.tab === tab)?.label ?? tab
+  const saving = useMemo(
+    () => ({save: props.saveFile, name: `${props.init.projection.title} - ${diagramName}`}),
+    [props.saveFile, props.init.projection.title, diagramName],
+  )
   return (
+    <SavingContext value={saving}>
     <div className="ad-view" style={{height}} data-detail={detail ? '' : undefined}>
       <aside className="ad-side">
         <FailedParts parts={failed} />
@@ -1104,5 +1111,6 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       </section>
       {detail}
     </div>
+    </SavingContext>
   )
 }

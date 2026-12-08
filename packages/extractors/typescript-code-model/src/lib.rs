@@ -23,7 +23,7 @@ pub fn descriptor() -> Descriptor {
         determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"tsconfig": "The tsconfig whose program is modeled, such as an Angular application's tsconfig.app.json"}),
         template_inputs: Some(json!({"tsconfig": "tsconfig.app.json"})),
-        template_execution: Some(json!({"timeoutMs": 120000})),
+        template_execution: Some(json!({"timeoutMs": 180000})),
         detects: &[],
     }
 }

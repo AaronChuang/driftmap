@@ -14,6 +14,7 @@
   "packages/host/inspector/src/shell/palette.tsx": 1,
   "packages/host/inspector/src/shell/switcher.tsx": 1,
   "packages/host/inspector/src/sweep/thumbnails.tsx": 2,
+  "packages/host/inspector/src/viewer/compare.tsx": 4,
   "packages/host/vscode-ui/src/loading.tsx": 2,
   "packages/host/vscode-ui/src/stage-notice.tsx": 1
 }

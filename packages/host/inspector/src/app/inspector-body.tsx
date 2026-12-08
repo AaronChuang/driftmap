@@ -124,7 +124,9 @@ export function InspectorBody(props: InspectorBodyProps) {
       {status !== 'failed' && pair.subject && document ? (
         <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={banner} />
       ) : (
-        (!chosen || (status !== 'computing' && status !== 'failed')) && <EmptyState {...empty} />
+        (!chosen || (status !== 'computing' && status !== 'failed')) && (
+          <EmptyState {...empty} progress={failures.jobs.find(job => job.id === empty.active?.id)?.progress} />
+        )
       )}
     </>
   )

@@ -29,7 +29,19 @@ function field(value: unknown, key: string): unknown {
   return found
 }
 
-/** Says which parts the diagrams leave out, with each one's failure behind a disclosure. */
+/**
+ * The reason a failure gives, shortly: the message of the first exception it names (`System.ArgumentException: …`),
+ * else the last clause of its first line, since the runner wraps the cause in what it was doing.
+ */
+export function reasonOf(error: string): string {
+  const first = error.split('\n', 1)[0] ?? error
+  const exception = /\b[\w.]*Exception: (.+)$/mu.exec(error)
+  if (exception?.[1]) return exception[1].trim()
+  const clauses = first.split(': ').map(clause => clause.trim()).filter(Boolean)
+  return clauses.at(-1) ?? first
+}
+
+/** Says which parts the diagrams leave out: each one's reason, and its whole failure behind a second disclosure. */
 export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
   if (parts.length === 0) return null
   return (
@@ -40,7 +52,11 @@ export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
           <li key={part.name}>
             <code>{part.name}</code>
             {part.extractor ? `（${part.extractor}）` : ''}
-            <pre>{part.error}</pre>
+            <p>{reasonOf(part.error)}</p>
+            <details>
+              <summary>完整訊息</summary>
+              <pre>{part.error}</pre>
+            </details>
           </li>
         ))}
       </ul>

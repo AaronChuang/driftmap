@@ -204,6 +204,18 @@ export type HostMessage =
  */
 export type RendererDocument = {renderer: string} & ({html: string; error?: never} | {error: string; html?: never})
 
+/**
+ * Part `index` of `total` (at most `rendererLimits.fileChunks`) of the file `name` (a `.png` or `.svg` file name), as
+ * base64 `data` of at most `rendererLimits.fileChunkLength` characters. Every part of one file carries its `key`.
+ */
+export interface FileChunk {
+  key: string
+  name: string
+  index: number
+  total: number
+  data: string
+}
+
 /** Lines of a file as the host supplies them (`source`), or why it can't. Exactly one of `text` and `error`. */
 export type RendererSource = {key: string} & ({text: string; error?: never} | {error: string; text?: never})
 
@@ -415,6 +427,11 @@ export type RendererMessage =
    * reads no files.
    */
   | {type: 'source-request'; key: string; side: 'before' | 'after'; path: string; from: number; to: number}
+  /**
+   * One part of a file the renderer asks the host to save, such as an image of what it draws (see `FileChunk`). The
+   * host saves the file once it has every part.
+   */
+  | ({type: 'file-chunk'} & FileChunk)
 
 /** A host message as posted to the frame: the message with the protocol version and channel. */
 export type HostEnvelope = Envelope & HostMessage

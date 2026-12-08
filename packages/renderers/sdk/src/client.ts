@@ -24,6 +24,7 @@ import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
+import {sendFile} from './client/files.js'
 import {sourceRequests, type SourceRange} from './client/sources.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
@@ -138,6 +139,11 @@ export interface RendererClient {
    * requests for one range share one answer.
    */
   requestSource: (range: SourceRange) => Promise<string>
+  /**
+   * Asks the host to save `bytes` as the file `name` (a `.png` or `.svg` file name), such as an image of what the
+   * renderer draws. Resolves once every part is sent; a host that saves no files ignores them.
+   */
+  saveFile: (name: string, bytes: Uint8Array) => Promise<void>
   /** Observes every valid host message after the handlers run. Returns a function that stops observing. */
   subscribe: (listener: (message: HostMessage) => void) => () => void
   /** Requests the height of `element` now and whenever it resizes. Returns a function that stops observing. */
@@ -296,6 +302,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       }),
     requestDocument: name => documents.request(name),
     requestSource: range => sources.request(range),
+    saveFile: (name, bytes) => sendFile(view, post, name, bytes),
     declareOptions(controls) {
       const parsed = parseControls(controls)
       if (!parsed) throw new RendererConnectionError('Invalid control declarations')

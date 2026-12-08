@@ -78,6 +78,7 @@ export type {
   RendererMessage,
   RendererDocument,
   RendererSource,
+  FileChunk,
   HostEnvelope,
   RendererEnvelope,
 } from './protocol/messages.js'
