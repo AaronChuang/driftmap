@@ -44,11 +44,20 @@ pub fn descriptor() -> Descriptor {
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    let projects: Vec<String> = inputs["projects"].as_array().into_iter().flatten().filter_map(Value::as_str).map(parent).collect();
+    let projects: Vec<String> = inputs["projects"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(parent)
+        .collect();
     let mut hints: Vec<String> = if projects.is_empty() {
         under(".", &["**/*.cs", "**/*.csproj"])
     } else {
-        projects.iter().flat_map(|directory| under(directory, &["**/*.cs", "**/*.csproj"])).collect()
+        projects
+            .iter()
+            .flat_map(|directory| under(directory, &["**/*.cs", "**/*.csproj"]))
+            .collect()
     };
     hints.extend(under(".", &["**/Directory.Build.props", "**/Directory.Packages.props"]));
     hints

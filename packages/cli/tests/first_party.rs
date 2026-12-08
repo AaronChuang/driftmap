@@ -229,7 +229,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ));
         cases.push(("typescript-code-model", json!({"tsconfig": "api/packages/schemas/tsconfig.json"})));
     } else {
-        eprintln!("typescript-public-api and typescript-code-model are not compared: they need Node.js and the built Node helper (npm run build)");
+        eprintln!(
+            "typescript-public-api and typescript-code-model are not compared: they need Node.js and the built Node helper (npm run build)"
+        );
     }
     cases
 }

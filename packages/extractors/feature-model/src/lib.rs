@@ -49,7 +49,10 @@ pub fn descriptor() -> Descriptor {
 pub fn relevance(_inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    under(".", &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json"])
+    under(
+        ".",
+        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json"],
+    )
 }
 
 pub fn requires_trust(_inputs: &Value) -> bool {
@@ -164,7 +167,9 @@ impl Model {
             .filter_map(|entity| entity["id"].as_str())
             .collect();
         let key_columns: BTreeSet<&str> = list(&part["relationships"])
-            .filter(|relationship| relationship["kind"] == "key-column" && relationship["from"].as_str().is_some_and(|from| keys.contains(from)))
+            .filter(|relationship| {
+                relationship["kind"] == "key-column" && relationship["from"].as_str().is_some_and(|from| keys.contains(from))
+            })
             .filter_map(|relationship| relationship["to"].as_str())
             .collect();
         for entity in list(&part["entities"]).filter(|entity| matches!(entity["kind"].as_str(), Some("table" | "column"))) {
@@ -177,14 +182,18 @@ impl Model {
             }
             self.entity(entity);
         }
-        for relationship in list(&part["relationships"]).filter(|relationship| matches!(relationship["kind"].as_str(), Some("contains" | "relation"))) {
+        for relationship in
+            list(&part["relationships"]).filter(|relationship| matches!(relationship["kind"].as_str(), Some("contains" | "relation")))
+        {
             self.relationship(relationship.clone());
         }
     }
 
     /// An application's registrations: which implementation serves each service type.
     fn services(&mut self, part: &Value, application: &str) {
-        let entities: BTreeMap<&str, &Value> = list(&part["entities"]).filter_map(|entity| Some((entity["id"].as_str()?, entity))).collect();
+        let entities: BTreeMap<&str, &Value> = list(&part["entities"])
+            .filter_map(|entity| Some((entity["id"].as_str()?, entity)))
+            .collect();
         let mut services = BTreeMap::new();
         let mut implementations = BTreeMap::new();
         for relationship in list(&part["relationships"]) {
@@ -205,7 +214,12 @@ impl Model {
             let Some(implementation) = implementations.get(registration) else {
                 continue;
             };
-            let type_of = |id: &str| entities.get(id).and_then(|entity| entity["data"]["type"].as_str()).map(str::to_owned);
+            let type_of = |id: &str| {
+                entities
+                    .get(id)
+                    .and_then(|entity| entity["data"]["type"].as_str())
+                    .map(str::to_owned)
+            };
             let (Some(service), Some(implementation)) = (type_of(service), type_of(implementation)) else {
                 continue;
             };
@@ -214,7 +228,8 @@ impl Model {
                 .and_then(|entity| entity["data"]["lifetime"].as_str())
                 .unwrap_or_default()
                 .to_owned();
-            self.registrations.insert((service, implementation, lifetime, application.to_owned()));
+            self.registrations
+                .insert((service, implementation, lifetime, application.to_owned()));
         }
     }
 
@@ -225,12 +240,18 @@ impl Model {
             .values()
             .filter(|entity| entity["kind"] == "column")
             .map(|entity| {
-                let properties = list(&entity["data"]["properties"]).filter_map(Value::as_str).map(str::to_owned).collect();
+                let properties = list(&entity["data"]["properties"])
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect();
                 (entity["id"].as_str().unwrap_or_default().to_owned(), properties)
             })
             .collect();
         for (column, properties) in columns {
-            let known: Vec<String> = properties.into_iter().filter(|property| self.entities.contains_key(property)).collect();
+            let known: Vec<String> = properties
+                .into_iter()
+                .filter(|property| self.entities.contains_key(property))
+                .collect();
             for property in known {
                 self.link("maps", &property, &column, json!({}));
             }
@@ -245,7 +266,12 @@ impl Model {
             if service == implementation || !self.entities.contains_key(&service) || !self.entities.contains_key(&implementation) {
                 continue;
             }
-            self.link("resolves", &service, &implementation, json!({"lifetime": lifetime, "application": application}));
+            self.link(
+                "resolves",
+                &service,
+                &implementation,
+                json!({"lifetime": lifetime, "application": application}),
+            );
             implementations.entry(service).or_default().insert(implementation);
         }
 
@@ -289,7 +315,11 @@ impl Model {
     /// declaration, unless they are an entry. Returns how many were dropped.
     fn prune(&mut self) -> usize {
         let mut connected: BTreeSet<String> = BTreeSet::new();
-        for relationship in self.relationships.values().filter(|relationship| relationship["kind"] != "contains") {
+        for relationship in self
+            .relationships
+            .values()
+            .filter(|relationship| relationship["kind"] != "contains")
+        {
             for end in ["from", "to"] {
                 if let Some(id) = relationship[end].as_str() {
                     connected.insert(id.to_owned());
@@ -341,9 +371,15 @@ impl Model {
                 // Where its declaration starts and ends, which is how its text is read and where it is
                 // opened; without those, where it is declared.
                 if let Some(evidence) = entity["evidence"].as_array() {
-                    let declared: Vec<&Value> =
-                        evidence.iter().filter(|item| item["kind"].as_str().is_some_and(|kind| kind.starts_with("declaration"))).collect();
-                    let kept = if declared.is_empty() { evidence.iter().take(1).collect() } else { declared };
+                    let declared: Vec<&Value> = evidence
+                        .iter()
+                        .filter(|item| item["kind"].as_str().is_some_and(|kind| kind.starts_with("declaration")))
+                        .collect();
+                    let kept = if declared.is_empty() {
+                        evidence.iter().take(1).collect()
+                    } else {
+                        declared
+                    };
                     if !kept.is_empty() {
                         compact["evidence"] = json!(kept);
                     }
@@ -371,7 +407,6 @@ impl Model {
         extraction["vocabularies"] = json!([VOCABULARY]);
         extraction
     }
-
 }
 
 /// The short ID of a full one: `prefix` and the last 16 hex digits of its SHA-256.
@@ -397,7 +432,6 @@ fn strip_line(data: &mut Value) {
     }
 }
 
-
 impl Model {
     /// Links each member that sends an HTTP request to the actions whose route its address ends
     /// with (`requests`), so a flow goes on from the page to the server. An address is matched from
@@ -413,14 +447,22 @@ impl Model {
             .filter(|(_, entity)| entity["kind"] == "member")
             .filter_map(|(id, entity)| {
                 let route = entity["data"]["route"].as_str()?;
-                Some((id.clone(), entity["data"]["httpMethod"].as_str().map(str::to_owned), segments(route)))
+                Some((
+                    id.clone(),
+                    entity["data"]["httpMethod"].as_str().map(str::to_owned),
+                    segments(route),
+                ))
             })
             .collect();
         if routes.is_empty() {
             return;
         }
         let mut senders: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-        for relationship in self.relationships.values().filter(|relationship| relationship["kind"] == "contacts") {
+        for relationship in self
+            .relationships
+            .values()
+            .filter(|relationship| relationship["kind"] == "contacts")
+        {
             if let (Some(from), Some(to)) = (relationship["from"].as_str(), relationship["to"].as_str()) {
                 senders.entry(to).or_default().push(from.to_owned());
             }
@@ -438,7 +480,10 @@ impl Model {
             let relative = is_relative(target);
             let (mut exact, mut loose) = (Vec::new(), Vec::new());
             for (action, verb, route) in &routes {
-                if verb.as_deref().is_some_and(|verb| method != "REQUEST" && !verb.eq_ignore_ascii_case(method)) {
+                if verb
+                    .as_deref()
+                    .is_some_and(|verb| method != "REQUEST" && !verb.eq_ignore_ascii_case(method))
+                {
                     continue;
                 }
                 match route_match(route, &path, relative) {
@@ -554,38 +599,79 @@ mod tests {
     #[test]
     fn an_interface_member_maps_onto_its_implementation() {
         assert_eq!(
-            counterpart("code:M:App.INotifier.SendAsync(System.String)", "code:T:App.INotifier", "code:T:App.MailNotifier").as_deref(),
+            counterpart(
+                "code:M:App.INotifier.SendAsync(System.String)",
+                "code:T:App.INotifier",
+                "code:T:App.MailNotifier"
+            )
+            .as_deref(),
             Some("code:M:App.MailNotifier.SendAsync(System.String)")
         );
-        assert_eq!(counterpart("code:M:App.Other.Run", "code:T:App.INotifier", "code:T:App.MailNotifier"), None);
+        assert_eq!(
+            counterpart("code:M:App.Other.Run", "code:T:App.INotifier", "code:T:App.MailNotifier"),
+            None
+        );
     }
 
     #[test]
     fn language_groups_expand_into_prefixed_parts() {
         let parts = upstream(&json!({"dotnet": {"projects": ["Web/Web.csproj"], "runtime": "osx-arm64"}, "unknown": {"x": 1}}));
-        assert_eq!(parts, vec![(
-            "dotnet-code-1".to_owned(),
-            json!({"extractor": "dotnet-code-model", "inputs": {"project": "Web/Web.csproj", "runtime": "osx-arm64"}})
-        )]);
-        assert_eq!(languages(&[json!({"name": "dotnet-code-1"}), json!({"name": "dotnet-schema-1"})]), ["dotnet"]);
+        assert_eq!(
+            parts,
+            vec![(
+                "dotnet-code-1".to_owned(),
+                json!({"extractor": "dotnet-code-model", "inputs": {"project": "Web/Web.csproj", "runtime": "osx-arm64"}})
+            )]
+        );
+        assert_eq!(
+            languages(&[json!({"name": "dotnet-code-1"}), json!({"name": "dotnet-schema-1"})]),
+            ["dotnet"]
+        );
     }
 
     #[test]
     fn a_route_matches_the_end_of_an_address() {
         let route = |text: &str| segments(text);
         let path = |text: &str| segments(address_path(text));
-        assert_eq!(route_match(&route("api/auth/sso"), &path("https://host.test/iam/api/auth/sso?x=1"), false), Some(true));
-        assert_eq!(route_match(&route("api/items/{id}"), &path("/api/items/{id}"), false), Some(true), "a parameter matches any segment");
-        assert_eq!(route_match(&route("api/onboarding/config"), &path("{this.baseUrl}/config"), false), Some(false), "a leading unknown part");
-        assert_eq!(route_match(&route("api/onboarding/config"), &path("api/onboarding/checkin"), true), None);
-        assert_eq!(route_match(&route("api/{id}"), &path("{base}/{id}"), false), None, "no literal segment matched");
-        assert_eq!(route_match(&route("api/auth/sso"), &path("/auth/sso"), false), None, "the address is shorter than the route");
+        assert_eq!(
+            route_match(&route("api/auth/sso"), &path("https://host.test/iam/api/auth/sso?x=1"), false),
+            Some(true)
+        );
+        assert_eq!(
+            route_match(&route("api/items/{id}"), &path("/api/items/{id}"), false),
+            Some(true),
+            "a parameter matches any segment"
+        );
+        assert_eq!(
+            route_match(&route("api/onboarding/config"), &path("{this.baseUrl}/config"), false),
+            Some(false),
+            "a leading unknown part"
+        );
+        assert_eq!(
+            route_match(&route("api/onboarding/config"), &path("api/onboarding/checkin"), true),
+            None
+        );
+        assert_eq!(
+            route_match(&route("api/{id}"), &path("{base}/{id}"), false),
+            None,
+            "no literal segment matched"
+        );
+        assert_eq!(
+            route_match(&route("api/auth/sso"), &path("/auth/sso"), false),
+            None,
+            "the address is shorter than the route"
+        );
         assert_eq!(
             route_match(&route("portal/api/attachment"), &path("api/attachment"), true),
             Some(false),
             "a relative address leaves out the path the page is served at"
         );
-        assert!(is_relative("api/attachment") && !is_relative("/api/attachment") && !is_relative("https://host/api") && !is_relative("{base}/api"));
+        assert!(
+            is_relative("api/attachment")
+                && !is_relative("/api/attachment")
+                && !is_relative("https://host/api")
+                && !is_relative("{base}/api")
+        );
     }
 
     #[test]
@@ -653,14 +739,28 @@ mod tests {
                 .iter()
                 .any(|edge| edge["kind"] == kind && edge["from"] == short(from) && edge["to"] == short(to))
         };
-        assert_eq!(entity("code:T:Lib.IStore").unwrap()["data"]["project"], "Lib/Lib.csproj", "a stub gives way to its own project's entity");
-        assert!(entity("table:[null,\"rows\"]:index:\"ix\"").is_none(), "only tables and columns join");
-        assert_eq!(entity("table:[null,\"rows\"]:column:\"id\"").map(|column| column["data"]["primaryKey"].clone()), Some(json!(true)), "a key column says so");
+        assert_eq!(
+            entity("code:T:Lib.IStore").unwrap()["data"]["project"],
+            "Lib/Lib.csproj",
+            "a stub gives way to its own project's entity"
+        );
+        assert!(
+            entity("table:[null,\"rows\"]:index:\"ix\"").is_none(),
+            "only tables and columns join"
+        );
+        assert_eq!(
+            entity("table:[null,\"rows\"]:column:\"id\"").map(|column| column["data"]["primaryKey"].clone()),
+            Some(json!(true)),
+            "a key column says so"
+        );
         assert!(entity("table:[null,\"rows\"]:column:\"name\"").unwrap()["data"]["primaryKey"].is_null());
         assert!(entity("code:P:Lib.Row.Name").is_some(), "a member mapped to a column is on a flow");
         assert!(entity("code:M:Lib.Store.Idle").is_none(), "a member on no flow is dropped");
         assert_eq!(joined["metadata"]["pruned"], 1);
-        assert!(short("code:T:Lib.IStore").starts_with('e') && short("code:T:Lib.IStore").len() == 17, "IDs are short");
+        assert!(
+            short("code:T:Lib.IStore").starts_with('e') && short("code:T:Lib.IStore").len() == 17,
+            "IDs are short"
+        );
         assert!(edge("maps", "code:P:Lib.Row.Name", "table:[null,\"rows\"]:column:\"name\""));
         assert!(edge("resolves", "code:T:Lib.IStore", "code:T:Lib.Store"));
         assert!(edge("dispatches", "code:M:Lib.IStore.Put", "code:M:Lib.Store.Put"));
@@ -669,7 +769,13 @@ mod tests {
             json!([short("code:M:Lib.IStore.Put")]),
             "what a member reads is in its data"
         );
-        assert!(!joined["relationships"].as_array().unwrap().iter().any(|edge| edge["kind"] == "reads"));
+        assert!(
+            !joined["relationships"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|edge| edge["kind"] == "reads")
+        );
         assert_eq!(entity("code:M:Web.HomeController.Save").unwrap()["data"]["entry"], "http");
     }
 
@@ -700,10 +806,19 @@ mod tests {
             "src/tsconfig.app.json",
         );
         let joined = model.finish(vec![]);
-        let requests: Vec<&Value> = joined["relationships"].as_array().unwrap().iter().filter(|edge| edge["kind"] == "requests").collect();
+        let requests: Vec<&Value> = joined["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|edge| edge["kind"] == "requests")
+            .collect();
         assert_eq!(requests.len(), 1, "only the action with the same method and route: {requests:?}");
         assert_eq!(requests[0]["from"], short_id("e", "ts:M:src/site.ts#login"));
         assert_eq!(requests[0]["to"], short_id("e", "code:M:Web.AuthController.Sso"));
-        assert_eq!(requests[0]["data"]["external"], short_id("e", external), "the request it is made by, by its short ID");
+        assert_eq!(
+            requests[0]["data"]["external"],
+            short_id("e", external),
+            "the request it is made by, by its short ID"
+        );
     }
 }

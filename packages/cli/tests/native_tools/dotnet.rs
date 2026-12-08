@@ -328,14 +328,24 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     };
     for record in ["Identifier", "Route", "CaseInsensitiveRoute"] {
         let members = record_members(record);
-        for synthesized in ["<Clone>$", "PrintMembers", "EqualityContract", "op_Equality", "op_Inequality", "Deconstruct"] {
+        for synthesized in [
+            "<Clone>$",
+            "PrintMembers",
+            "EqualityContract",
+            "op_Equality",
+            "op_Inequality",
+            "Deconstruct",
+        ] {
             assert!(
                 !members.iter().any(|label| label == synthesized),
                 "compiler-generated {record}.{synthesized} is listed: {members:?}"
             );
         }
     }
-    assert!(record_members("Identifier").iter().any(|label| label == "Value"), "a positional record property is listed");
+    assert!(
+        record_members("Identifier").iter().any(|label| label == "Value"),
+        "a positional record property is listed"
+    );
     let route = record_members("CaseInsensitiveRoute");
     assert!(
         route.iter().any(|label| label == "Equals") && route.iter().any(|label| label == "GetHashCode"),
@@ -350,9 +360,21 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             .any(|edge| edge["kind"] == kind && edge["from"] == from && edge["to"] == to)
     };
     for (kind, from, to) in [
-        ("calls", "code:M:Fixture.Composition.AsyncServices(System.Text.Json.JsonElement)", "code:M:Fixture.Composition.Services(System.Text.Json.JsonElement)"),
-        ("writes", "code:M:Fixture.PublicApi`1.Create(System.String)", "code:P:Fixture.PublicApi`1.Name"),
-        ("writes", "code:M:Fixture.PublicApi`1.Create(System.Int32)", "code:F:Fixture.PublicApi`1.secret"),
+        (
+            "calls",
+            "code:M:Fixture.Composition.AsyncServices(System.Text.Json.JsonElement)",
+            "code:M:Fixture.Composition.Services(System.Text.Json.JsonElement)",
+        ),
+        (
+            "writes",
+            "code:M:Fixture.PublicApi`1.Create(System.String)",
+            "code:P:Fixture.PublicApi`1.Name",
+        ),
+        (
+            "writes",
+            "code:M:Fixture.PublicApi`1.Create(System.Int32)",
+            "code:F:Fixture.PublicApi`1.secret",
+        ),
         ("reads", "code:P:Fixture.PublicApi`1.Count", "code:F:Fixture.PublicApi`1.secret"),
         ("holds", "code:T:Fixture.Customer", "code:T:Fixture.Order"),
         ("holds", "code:T:Fixture.Order", "code:T:Fixture.Customer"),
@@ -360,7 +382,11 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         ("contains", "code:T:Fixture.PublicApi`1", "code:T:Fixture.PublicApi`1.PrivateNested"),
         ("assigns", "code:P:Fixture.CustomerForm.Name", "code:P:Fixture.Customer.Name"),
         ("sets", "code:M:Fixture.CustomerForm.Send", "code:P:Fixture.CustomerForm.State"),
-        ("persists", "code:M:Fixture.Store.Save(Fixture.ApplicationContext,Fixture.Customer)", "code:T:Fixture.Customer"),
+        (
+            "persists",
+            "code:M:Fixture.Store.Save(Fixture.ApplicationContext,Fixture.Customer)",
+            "code:T:Fixture.Customer",
+        ),
         ("calls", "code:F:Fixture.Template._loaded", "code:M:Fixture.Template.Load"),
         ("reads", "code:P:Fixture.Template.Text", "code:F:Fixture.Template._loaded"),
     ] {
@@ -371,13 +397,30 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         "an enum member is a value set, not an assignment"
     );
     let statements: Vec<&Value> = items(&model, "entities").iter().filter(|node| node["kind"] == "sql").collect();
-    assert_eq!(statements.len(), 3, "a statement passed on from a parameter is recorded at its caller only: {statements:?}");
+    assert_eq!(
+        statements.len(),
+        3,
+        "a statement passed on from a parameter is recorded at its caller only: {statements:?}"
+    );
     let kept = statements.iter().find(|node| node["data"]["tables"] == json!(["jobs"])).unwrap();
-    assert_eq!(kept["data"]["candidate"], true, "a statement read from a record's property is one the code sets it to");
-    let statement = statements.iter().find(|node| node["data"]["tables"] == json!(["customers"])).unwrap();
+    assert_eq!(
+        kept["data"]["candidate"], true,
+        "a statement read from a record's property is one the code sets it to"
+    );
+    let statement = statements
+        .iter()
+        .find(|node| node["data"]["tables"] == json!(["customers"]))
+        .unwrap();
     let relayed = statements.iter().find(|node| node["data"]["tables"] == json!(["orders"])).unwrap();
-    assert_eq!(relayed["data"]["via"], "code:M:Fixture.Store.Command(Fixture.ApplicationContext,System.String)");
-    assert!(edge("runs", "code:M:Fixture.Store.Archive(Fixture.ApplicationContext)", relayed["id"].as_str().unwrap()));
+    assert_eq!(
+        relayed["data"]["via"],
+        "code:M:Fixture.Store.Command(Fixture.ApplicationContext,System.String)"
+    );
+    assert!(edge(
+        "runs",
+        "code:M:Fixture.Store.Archive(Fixture.ApplicationContext)",
+        relayed["id"].as_str().unwrap()
+    ));
     assert!(edge(
         "runs",
         "code:M:Fixture.Store.Save(Fixture.ApplicationContext,Fixture.Customer)",
@@ -391,47 +434,106 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     outside.sort_unstable();
     assert_eq!(
         outside,
-        ["GET https://example.test/status", "GET {baseUrl}/verify", "POST https://example.test/ping/{id}"],
+        [
+            "GET https://example.test/status",
+            "GET {baseUrl}/verify",
+            "POST https://example.test/ping/{id}"
+        ],
         "HTTP requests, with the address a local holds or a Uri is created from"
     );
     assert!(
         items(&model, "relationships")
             .iter()
             .filter(|edge| edge["kind"] == "contacts")
-            .all(|edge| edge["from"].as_str().is_some_and(|from| from.starts_with("code:M:Fixture.Notifier."))),
+            .all(|edge| edge["from"]
+                .as_str()
+                .is_some_and(|from| from.starts_with("code:M:Fixture.Notifier."))),
         "the member that makes the request contacts it"
     );
     let route = |id: &str| {
-        let node = items(&model, "entities").iter().find(|node| node["id"] == id).cloned().unwrap_or_else(|| panic!("no {id}"));
+        let node = items(&model, "entities")
+            .iter()
+            .find(|node| node["id"] == id)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {id}"));
         (node["data"]["route"].clone(), node["data"]["httpMethod"].clone())
     };
-    assert_eq!(route("code:M:Fixture.Web.AuthController.Sso"), (json!("plugin/Auth/sso"), json!("POST")), "a constant prefix and [controller]");
-    assert_eq!(route("code:M:Fixture.Web.AuthController.Get(System.Int32)"), (json!("plugin/Auth/{id}"), json!("GET")), "constraints are dropped");
-    assert_eq!(route("code:M:Fixture.Web.AuthController.Health"), (json!("health"), json!("GET")), "an absolute template replaces the prefix");
-    assert_eq!(route("code:M:Fixture.Web.AuthController.Helper"), (Value::Null, Value::Null), "a [NonAction] method answers no route");
-    assert_eq!(route("code:M:Fixture.Web.HomeController.IndexAsync"), (json!("Home/Index"), Value::Null), "the conventional route, without Async");
-    let save = items(&model, "entities").iter().find(|node| node["id"] == "code:M:Fixture.Store.Save(Fixture.ApplicationContext,Fixture.Customer)").unwrap();
     assert_eq!(
-        save["data"]["signature"],
-        "Fixture.Store.Save(Fixture.ApplicationContext context, Fixture.Customer customer)",
+        route("code:M:Fixture.Web.AuthController.Sso"),
+        (json!("plugin/Auth/sso"), json!("POST")),
+        "a constant prefix and [controller]"
+    );
+    assert_eq!(
+        route("code:M:Fixture.Web.AuthController.Get(System.Int32)"),
+        (json!("plugin/Auth/{id}"), json!("GET")),
+        "constraints are dropped"
+    );
+    assert_eq!(
+        route("code:M:Fixture.Web.AuthController.Health"),
+        (json!("health"), json!("GET")),
+        "an absolute template replaces the prefix"
+    );
+    assert_eq!(
+        route("code:M:Fixture.Web.AuthController.Helper"),
+        (Value::Null, Value::Null),
+        "a [NonAction] method answers no route"
+    );
+    assert_eq!(
+        route("code:M:Fixture.Web.HomeController.IndexAsync"),
+        (json!("Home/Index"), Value::Null),
+        "the conventional route, without Async"
+    );
+    let save = items(&model, "entities")
+        .iter()
+        .find(|node| node["id"] == "code:M:Fixture.Store.Save(Fixture.ApplicationContext,Fixture.Customer)")
+        .unwrap();
+    assert_eq!(
+        save["data"]["signature"], "Fixture.Store.Save(Fixture.ApplicationContext context, Fixture.Customer customer)",
         "a member's signature names its parameters"
     );
-    let archive = items(&model, "entities").iter().find(|node| node["id"] == "code:M:Fixture.Store.Archive(Fixture.ApplicationContext)").unwrap();
+    let archive = items(&model, "entities")
+        .iter()
+        .find(|node| node["id"] == "code:M:Fixture.Store.Archive(Fixture.ApplicationContext)")
+        .unwrap();
     let hash = archive["data"]["sourceHash"].as_str().unwrap();
-    assert!(hash.len() == 16 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()), "a method keeps a digest of its declaration: {hash}");
+    assert!(
+        hash.len() == 16 && hash.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "a method keeps a digest of its declaration: {hash}"
+    );
     let declared = |kind: &str| {
-        archive["evidence"].as_array().unwrap().iter().find(|evidence| evidence["kind"] == kind).cloned().unwrap_or_else(|| panic!("no {kind} evidence"))
+        archive["evidence"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|evidence| evidence["kind"] == kind)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {kind} evidence"))
     };
     let (start, end) = (declared("declaration"), declared("declaration-end"));
     assert_eq!(start["source"], end["source"], "a declaration starts and ends in one file");
-    assert_eq!(start["location"]["line"], end["location"]["line"], "a one-line method ends on its first line");
-    let context = items(&model, "entities").iter().find(|node| node["id"] == "code:T:Fixture.ApplicationContext").unwrap();
-    assert_eq!(context["data"]["base"], "Microsoft.EntityFrameworkCore.DbContext", "an external base type is kept as data");
+    assert_eq!(
+        start["location"]["line"], end["location"]["line"],
+        "a one-line method ends on its first line"
+    );
+    let context = items(&model, "entities")
+        .iter()
+        .find(|node| node["id"] == "code:T:Fixture.ApplicationContext")
+        .unwrap();
+    assert_eq!(
+        context["data"]["base"], "Microsoft.EntityFrameworkCore.DbContext",
+        "an external base type is kept as data"
+    );
     assert!(
-        !items(&model, "entities").iter().any(|node| node["id"].as_str().unwrap_or("").contains("<Clone>$")),
+        !items(&model, "entities")
+            .iter()
+            .any(|node| node["id"].as_str().unwrap_or("").contains("<Clone>$")),
         "compiler-added record members are left out"
     );
-    assert_eq!(canonical(&model), canonical(&collect("dotnet-code-model", json!({})).unwrap()), "the code model is deterministic");
+    assert_eq!(
+        canonical(&model),
+        canonical(&collect("dotnet-code-model", json!({})).unwrap()),
+        "the code model is deterministic"
+    );
     // The repository's own globalPackagesFolder wins over the user's folder: with an
     // empty user home and no NUGET_PACKAGES, the offline restore succeeds only from
     // the folder nuget.config names.

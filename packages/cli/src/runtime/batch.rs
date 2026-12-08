@@ -282,8 +282,7 @@ impl Runner {
             .lines()
         {
             let mut parts = line.splitn(4, '\t');
-            let (Some(commit), Some(date), Some(names), Some(title)) = (parts.next(), parts.next(), parts.next(), parts.next())
-            else {
+            let (Some(commit), Some(date), Some(names), Some(title)) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
                 bail!("Invalid Git history");
             };
             let tags: Vec<&str> = names.split(", ").filter_map(|name| name.strip_prefix("tag: ")).collect();

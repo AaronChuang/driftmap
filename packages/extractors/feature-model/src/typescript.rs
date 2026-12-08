@@ -27,6 +27,12 @@ mod tests {
     #[test]
     fn each_program_is_a_code_model() {
         let parts = parts(&json!({"projects": ["web/tsconfig.app.json", "admin/tsconfig.app.json"]}));
-        assert_eq!(parts[1], ("code-2".to_owned(), json!({"extractor": "typescript-code-model", "inputs": {"tsconfig": "admin/tsconfig.app.json"}})));
+        assert_eq!(
+            parts[1],
+            (
+                "code-2".to_owned(),
+                json!({"extractor": "typescript-code-model", "inputs": {"tsconfig": "admin/tsconfig.app.json"}})
+            )
+        );
     }
 }
