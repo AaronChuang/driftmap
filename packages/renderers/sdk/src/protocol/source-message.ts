@@ -4,9 +4,9 @@ import type {HostMessage, RendererMessage} from './messages.js'
 import {envelopeKeys, keys} from './validation.js'
 
 /** A request's key: 1 to 64 letters, digits or `_.:-`. */
-export const sourceKeyPattern = /^[A-Za-z0-9_.:-]{1,64}$/
+export const sourceKeyPattern = /^[\w.:-]{1,64}$/u
 
-const line = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 1
+const line = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
 
 /** A file path a request may name: relative, with `/` separators and no `.` or `..` segment. */
 export function sourcePath(value: unknown): value is string {

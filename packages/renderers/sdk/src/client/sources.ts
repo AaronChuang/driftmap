@@ -28,7 +28,7 @@ export function sourceRequests(view: Window, post: (message: RendererMessage) =>
       if (existing) return existing
       const key = `s${++next}`
       const promise = new Promise<string>((resolve, reject) => {
-        const timer = view.setTimeout(() => settle(error('The host did not supply the source')), rendererLimits.sourceTimeoutMs)
+        let timer = 0
         const settle = (text: string | Error) => {
           if (!pending.delete(key)) return
           view.clearTimeout(timer)
@@ -39,6 +39,7 @@ export function sourceRequests(view: Window, post: (message: RendererMessage) =>
             reject(text)
           }
         }
+        timer = view.setTimeout(() => settle(error('The host did not supply the source')), rendererLimits.sourceTimeoutMs)
         pending.set(key, settle)
       })
       byRange.set(id, promise)
@@ -53,7 +54,7 @@ export function sourceRequests(view: Window, post: (message: RendererMessage) =>
       }
     },
     dispose(): void {
-      for (const settle of [...pending.values()]) settle(error('The renderer was disposed'))
+      for (const settle of pending.values()) settle(error('The renderer was disposed'))
     },
   }
 }

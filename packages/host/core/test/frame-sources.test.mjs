@@ -72,7 +72,10 @@ function setup() {
   return {frame, events, sent, answer, init}
 }
 
-const settled = () => new Promise(resolve => setTimeout(resolve, 0))
+const settled = () =>
+  new Promise(resolve => {
+    setTimeout(resolve, 0)
+  })
 const sources = sent => sent.filter(message => message.type === 'source').map(({type, key, text, error}) => ({type, key, text, error}))
 const request = {type: 'source-request', key: 's1', side: 'after', path: 'src/Store.cs', from: 3, to: 4}
 

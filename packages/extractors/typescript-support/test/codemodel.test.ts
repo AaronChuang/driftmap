@@ -99,7 +99,8 @@ export class FormComponent {
   assert.deepEqual(entity(`ts:M:${form}.submit`)?.data?.triggers, ['(ngSubmit) <form>'])
   assert.equal(entity(`ts:M:${form}.ngOnInit`)?.data?.entry, 'ui')
   assert.equal(entity(`ts:M:${api}.load`)?.data?.entry, undefined)
-  assert.match(String(entity(`ts:M:${form}.submit`)?.data?.sourceHash), /^[0-9a-f]{16}$/u)
+  const sourceHash: unknown = entity(`ts:M:${form}.submit`)?.data?.sourceHash
+  assert.ok(typeof sourceHash === 'string' && /^[0-9a-f]{16}$/u.test(sourceHash))
   assert.ok(edge('calls', `ts:M:${form}.submit`, `ts:M:${api}.save`), 'a call through an injected service resolves')
   assert.ok(edge('sets', `ts:M:${form}.submit`, `ts:P:${form}.saved`))
   assert.ok(edge('reads', `ts:M:${form}.submit`, `ts:P:${form}.name`))
@@ -121,8 +122,9 @@ export class FormComponent {
     'a caller passing a constant sends the request with it',
   )
   const relayed = extraction.entities.find(item => item.label === 'GET /iam/api/ping')
-  assert.equal(relayed?.data?.via, 'ts:M:src/site.ts#callApi', 'an address passed through two wrappers is recorded where it is written')
-  assert.ok(edge('contacts', 'ts:M:src/site.ts#ping', String(relayed?.id)))
+  assert.ok(relayed, 'the request an address is relayed to is extracted')
+  assert.equal(relayed.data?.via, 'ts:M:src/site.ts#callApi', 'an address passed through two wrappers is recorded where it is written')
+  assert.ok(edge('contacts', 'ts:M:src/site.ts#ping', relayed.id))
   assert.equal(entity('ts:T:src/site.ts')?.data?.typeKind, 'module', 'a file with top-level functions is a module')
   assert.ok(edge('calls', `ts:M:${form}.ngOnInit`, 'ts:M:src/site.ts#login'), 'an imported function is called')
   assert.ok(edge('reads', 'ts:M:src/site.ts#login', 'ts:P:src/site.ts#BASE'))
