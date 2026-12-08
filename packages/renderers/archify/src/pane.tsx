@@ -1,5 +1,6 @@
-import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
+import {useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
 import type {Rendered} from './archify/render.js'
+import {SavingContext, backgroundOf, diagramPng, fileName} from './export.js'
 
 const minimumScale = 0.1
 const maximumScale = 3
@@ -136,6 +137,27 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
   }, [selected, scale, rendered])
   const offered = selected ? actions(selected) : null
 
+  // Saving the diagram as an image: the whole diagram, at twice its size, on the view's background.
+  const saving = useContext(SavingContext)
+  const [saved, setSaved] = useState<'saving' | 'failed' | undefined>()
+  const savePng = () => {
+    const svg = stage.current?.querySelector('.ad-canvas svg')
+    if (!saving || !size || !(svg instanceof SVGSVGElement)) return
+    setSaved('saving')
+    diagramPng(svg, size.width, size.height, backgroundOf(scroller.current ?? svg))
+      .then(bytes => saving.save(fileName([saving.name], 'png'), bytes))
+      // The page saves it and says how that went (a download, or the desktop app's note).
+      .then(
+        () => setSaved(undefined),
+        () => setSaved('failed'),
+      )
+  }
+  useEffect(() => {
+    if (saved !== 'failed') return undefined
+    const timer = setTimeout(() => setSaved(undefined), 2500)
+    return () => clearTimeout(timer)
+  }, [saved])
+
   return (
     <>
       <div className="ad-toolbar">
@@ -156,6 +178,11 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
           <button type="button" aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>
             符合畫面
           </button>
+          {saving && size ? (
+            <button type="button" onClick={savePng} disabled={saved === 'saving'} title="把整張圖存成 PNG 圖片">
+              {saved === 'saving' ? '匯出中…' : saved === 'failed' ? '匯出失敗' : '匯出 PNG'}
+            </button>
+          ) : null}
         </div>
       </div>
       <div className="ad-scroll" ref={scroller}>

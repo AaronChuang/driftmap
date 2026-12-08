@@ -20,29 +20,16 @@ struct StartPage(Url);
 /// The address a viewer page's "Repositories" button opens, which the window turns into a return to the start page.
 const START_LINK: &str = "driftmap://start";
 
-/// Adds a "Repositories" button to each viewer page, which the window serves from 127.0.0.1.
-const VIEWER_SCRIPT: &str = r#"
-if (location.hostname === '127.0.0.1') {
-  addEventListener('DOMContentLoaded', () => {
-    const link = document.createElement('a')
-    link.href = 'driftmap://start'
-    link.textContent = '← Repositories'
-    link.title = 'Open another repository'
-    link.style.cssText =
-      'position:fixed;left:12px;bottom:12px;z-index:2147483647;padding:6px 12px;border-radius:999px;' +
-      'background:rgba(47,129,247,0.92);color:#fff;font:600 12px system-ui,sans-serif;text-decoration:none;' +
-      'box-shadow:0 2px 8px rgba(0,0,0,0.3)'
-    document.body.append(link)
-  })
-}
-"#;
+/// What each viewer page (served from 127.0.0.1) gets: a button back to the repositories, and `driftmapSaveFile`,
+/// which saves the PNG a diagram's "Save PNG" draws where the person chooses.
+const VIEWER_SCRIPT: &str = include_str!("viewer-tools.js");
 
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(viewer::Viewer::default())
-        .invoke_handler(tauri::generate_handler![choose_repository, open_repository, recent_repositories])
+        .invoke_handler(tauri::generate_handler![choose_repository, open_repository, recent_repositories, save_file])
         .setup(|app| {
             let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -112,6 +99,23 @@ async fn choose_repository(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 async fn open_repository(app: AppHandle, path: String) -> Result<(), String> {
     open(&app, Path::new(&path)).await
+}
+
+/// Saves a file a viewer page hands over (base64 `data`) where the person chooses; the path, or none when they cancel.
+#[tauri::command]
+async fn save_file(app: AppHandle, name: String, data: String) -> Result<Option<String>, String> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|error| error.to_string())?;
+    let mut dialog = app.dialog().file().set_file_name(&name);
+    if let Ok(downloads) = app.path().download_dir() {
+        dialog = dialog.set_directory(downloads);
+    }
+    let Some(path) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|error| error.to_string())?;
+    std::fs::write(&path, bytes).map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    Ok(Some(path.display().to_string()))
 }
 
 /// The repositories opened before, newest first.

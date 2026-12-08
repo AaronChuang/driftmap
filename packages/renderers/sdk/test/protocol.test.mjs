@@ -1321,3 +1321,23 @@ test('a read-only view marks the document root, from init and environment alike,
   markSelectable({}, {type: 'init', selectable: false})
   assert.equal(attributes.has('data-selectable'), false)
 })
+
+test('file-chunk validates strictly', () => {
+  const chunk = {type: 'file-chunk', key: 'file-1', name: 'Architecture - 架構圖.png', index: 0, total: 2, data: 'iVBORw0KGgo='}
+  assert.deepEqual(parseRendererMessage(envelope(chunk), channel), chunk)
+  for (const change of [
+    {key: ''},
+    {name: 'diagram.exe'},
+    {name: '../diagram.png'},
+    {name: 'a/b.png'},
+    {index: 2},
+    {index: -1},
+    {total: 0},
+    {total: 513},
+    {data: 'not base64!'},
+    {data: 'A'.repeat(48 * 1024 + 1)},
+    {extra: true},
+  ]) {
+    assert.equal(parseRendererMessage(envelope({...chunk, ...change}), channel), undefined, JSON.stringify(change))
+  }
+})

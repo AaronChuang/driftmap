@@ -3,6 +3,7 @@
 //! composing built-in is granted, since its parts run the toolchain it doesn't.
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 
 use serde_json::{Map, Value, json};
 
@@ -22,6 +23,20 @@ pub(super) fn grant(part: &mut Value, definition: &Value) {
     if let Some(environment) = definition["execution"].get("environment") {
         part["execution"]["environment"] = environment.clone();
     }
+}
+
+/// Says which part is being extracted: `step` (from 1) of `steps`, its extractor and what it reads (a project, a
+/// program's tsconfig or a database context), for a client to show while the extraction runs.
+pub(super) fn report(progress: &Mutex<Option<Value>>, index: usize, steps: usize, entry: &Value) {
+    let inputs = &entry["inputs"];
+    let subject = ["context", "project", "tsconfig"].iter().find_map(|key| inputs[*key].as_str()).unwrap_or_default();
+    *progress.lock().unwrap_or_else(|error| error.into_inner()) =
+        Some(json!({"step": index + 1, "steps": steps, "extractor": entry["extractor"], "subject": subject}));
+}
+
+/// Says that no part is being extracted any more: the parts are being joined.
+pub(super) fn report_done(progress: &Mutex<Option<Value>>) {
+    *progress.lock().unwrap_or_else(|error| error.into_inner()) = None;
 }
 
 /// What a composing built-in receives for a part that failed, in the part's place: the failure, so it can join the
@@ -72,6 +87,19 @@ mod tests {
         let mut bare = json!({"id": "features.code-2"});
         grant(&mut bare, &definition);
         assert_eq!(bare["execution"], json!({"environment": ["HOME", "NUGET_PACKAGES"]}));
+    }
+
+    #[test]
+    fn progress_names_the_part_and_its_place() {
+        let progress = Mutex::new(None);
+        let entry = json!({"extractor": "dotnet-code-model", "inputs": {"project": "src/Web/Web.csproj"}});
+        report(&progress, 2, 7, &entry);
+        assert_eq!(
+            *progress.lock().unwrap(),
+            Some(json!({"step": 3, "steps": 7, "extractor": "dotnet-code-model", "subject": "src/Web/Web.csproj"}))
+        );
+        report_done(&progress);
+        assert_eq!(*progress.lock().unwrap(), None);
     }
 
     #[test]

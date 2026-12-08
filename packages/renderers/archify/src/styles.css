@@ -593,3 +593,17 @@
   overflow-wrap: anywhere;
   font-size: 11px;
 }
+.ad-failed li {
+  margin-block-end: var(--projections-space-2);
+}
+.ad-failed p {
+  margin: var(--projections-space-1) 0;
+}
+.ad-failed li summary {
+  font-weight: normal;
+  color: var(--muted);
+}
+.ad-failed pre {
+  max-height: 240px;
+  overflow: auto;
+}

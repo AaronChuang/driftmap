@@ -96,6 +96,12 @@ impl Job {
             "diagnostics": diagnostics,
             "notices": notices,
         });
+        // While it runs, which part of a composed extraction it is on.
+        if !state.finished()
+            && let Some(progress) = self.runner.progress.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        {
+            value["progress"] = progress;
+        }
         if let Some(collected) = collected {
             value[collected.kind] = collected.document.clone();
             match &collected.verification {

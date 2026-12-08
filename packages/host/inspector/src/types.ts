@@ -161,6 +161,16 @@ export interface InspectorJob {
   verification?: Verification
   /** Why the projection's structural rules couldn't be enforced on the extraction (an invalid rules file, say). */
   verificationDiagnostics?: Diagnostic[]
+  /** While a composed extraction runs: which of its parts it is extracting. */
+  progress?: InspectorJobProgress
+}
+/** Which part of a composed extraction (a feature model) a running job extracts: `step` of `steps`. */
+export interface InspectorJobProgress {
+  step: number
+  steps: number
+  extractor: string
+  /** What the part reads: a project, a tsconfig or a database context. */
+  subject: string
 }
 /** The comparator a projection definition declares, as the local runner supplies it. */
 export type InspectorComparator = {kind: 'default'} | {kind: 'rules'; bytes: Uint8Array; digest: string}

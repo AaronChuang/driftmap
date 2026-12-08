@@ -101,6 +101,10 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     (range: SourceRange) => client?.requestSource(range) ?? Promise.reject(new Error('The renderer is not connected')),
     [client],
   )
+  const saveFile = useCallback(
+    (name: string, bytes: Uint8Array) => client?.saveFile(name, bytes) ?? Promise.reject(new Error('The renderer is not connected')),
+    [client],
+  )
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
   const declareNouns = useSummaryReport(client, init, options, onError, {
@@ -248,6 +252,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                 environment={environment!}
                                 requestDocument={requestDocument}
                                 requestSource={requestSource}
+                                saveFile={saveFile}
                               />
                             </TouchedRows>
                           </KindNouns>

@@ -111,6 +111,8 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
         parts.push(json!({"name": name, "extractor": entry["extractor"], "inputs": entry["inputs"]}));
     }
     let mut extraction = model.finish(parts);
+    // The repository's features, whichever parts it has: present even where it has none yet.
+    extraction["presence"] = json!("present");
     if !failed.is_empty() {
         extraction["metadata"]["failedParts"] = json!(failed);
     }

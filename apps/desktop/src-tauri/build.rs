@@ -1,3 +1,6 @@
 fn main() {
-    tauri_build::build()
+    // Declaring the app's commands makes each one a permission, so a capability can grant the viewer pages only save_file.
+    let commands = &["choose_repository", "open_repository", "recent_repositories", "save_file"];
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))
+        .expect("failed to build the app's permissions");
 }

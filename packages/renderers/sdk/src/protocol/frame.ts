@@ -67,6 +67,10 @@ export const rendererLimits = {
   sourceLength: 512 * 1024,
   /** Time a renderer waits for the host's `source` after a `source-request`, in milliseconds. */
   sourceTimeoutMs: 10_000,
+  /** Longest base64 part of a file a renderer asks the host to save (`file-chunk`). */
+  fileChunkLength: 48 * 1024,
+  /** Most parts of one such file. */
+  fileChunks: 512,
 } as const
 
 /**

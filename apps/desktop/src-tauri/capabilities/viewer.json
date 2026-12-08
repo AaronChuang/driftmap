@@ -1,0 +1,10 @@
+{
+  "identifier": "viewer",
+  "description": "The viewer pages the CLI serves: save the diagram a renderer hands over",
+  "windows": ["main"],
+  "local": false,
+  "remote": {
+    "urls": ["http://127.0.0.1:*"]
+  },
+  "permissions": ["core:default", "allow-save-file"]
+}

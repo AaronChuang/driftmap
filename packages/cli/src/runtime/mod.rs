@@ -96,6 +96,8 @@ pub struct Runner {
     pub trust: bool,
     pub cancel: Arc<AtomicBool>,
     pub outputs: Arc<Mutex<Vec<Value>>>,
+    /// Which part a composing extractor is extracting (see `composed::report`), while it is.
+    pub progress: Arc<Mutex<Option<Value>>>,
     current: Arc<Mutex<Value>>,
     isolation: Option<(String, String)>,
     executable: Option<PathBuf>,
@@ -175,6 +177,7 @@ impl Runner {
             trust,
             cancel: Arc::new(AtomicBool::new(false)),
             outputs: Arc::new(Mutex::new(Vec::new())),
+            progress: Arc::new(Mutex::new(None)),
             current: Arc::new(Mutex::new(Value::Null)),
             isolation: None,
             executable: None,

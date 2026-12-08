@@ -32,17 +32,24 @@ impl Viewer {
             .spawn()
             .map_err(|error| format!("The viewer could not start: {error}"))?;
         *self.0.lock().expect("viewer lock") = Some(child);
-        // `projections view` prints the page's URL first, then serves until it is stopped.
+        // `projections view` prints the page's URL first, then serves until it is stopped. When a viewer already runs
+        // for the repository (one an earlier run of the app left behind), it prints that viewer's URL and exits.
         let mut errors = String::new();
         while let Some(event) = events.recv().await {
             match event {
                 CommandEvent::Stdout(line) => {
                     let line = String::from_utf8_lossy(&line).trim().to_owned();
-                    if line.starts_with("http://") {
-                        // Keep reading its output, so a full pipe never blocks it.
-                        tauri::async_runtime::spawn(async move { while events.recv().await.is_some() {} });
-                        return Ok(line);
+                    let Some(start) = line.find("http://") else {
+                        errors.push_str(&line);
+                        errors.push('\n');
+                        continue;
+                    };
+                    if start > 0 {
+                        self.0.lock().expect("viewer lock").take();
                     }
+                    // Keep reading its output, so a full pipe never blocks it.
+                    tauri::async_runtime::spawn(async move { while events.recv().await.is_some() {} });
+                    return Ok(line[start..].to_owned());
                 }
                 CommandEvent::Stderr(line) => errors.push_str(&String::from_utf8_lossy(&line)),
                 CommandEvent::Error(error) => errors.push_str(&error),
@@ -51,7 +58,12 @@ impl Viewer {
             }
         }
         self.0.lock().expect("viewer lock").take();
-        Err(format!("The viewer stopped before it was ready:\n{}", errors.trim()))
+        let errors = errors.trim();
+        Err(if errors.is_empty() {
+            "The viewer stopped before it was ready, without saying why.".to_owned()
+        } else {
+            format!("The viewer stopped before it was ready:\n{errors}")
+        })
     }
 
     /// Stops the viewer this app started, if it runs.

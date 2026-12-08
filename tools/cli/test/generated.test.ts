@@ -37,9 +37,11 @@ test("the registry matches this repository: each generator's outputs exist, and 
   for (const generator of generators) {
     assert.ok(outputFiles(workspaceRoot, generator, files).length > 0, `${generator.name} matches no committed file`)
   }
+  // Archify is vendored as published: its generated files come from Archify's own generators
+  // (packages/renderers/archify/VENDOR.md).
   const unregistered = markedFiles(
     workspaceRoot,
-    files.filter(path => !/(?:^|\/)fixtures\//u.test(path)),
+    files.filter(path => !/(?:^|\/)fixtures\//u.test(path) && !path.startsWith('packages/renderers/archify/vendor/')),
   ).filter(path => !generatorFor(path))
   assert.deepEqual(unregistered, [], 'register these in tools/cli/src/lib/generated.ts')
 })

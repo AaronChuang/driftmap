@@ -262,6 +262,19 @@ export const JobResponseSchema = Type.Object({
         "Why the projection's structural rules couldn't be enforced: an invalid rules file, say.",
       ),
     ),
+  ),  progress: Type.Optional(
+    Type.Object(
+      {
+        step: Type.Integer({minimum: 1}),
+        steps: Type.Integer({minimum: 1}),
+        extractor: Type.String(),
+        subject: Type.String(),
+      },
+      {
+        description:
+          'While a composed extraction (a feature model) runs: which of its parts it extracts, `step` of `steps`, with that part\'s extractor and what it reads (a project, a tsconfig or a database context).',
+      },
+    ),
   ),
 })
 

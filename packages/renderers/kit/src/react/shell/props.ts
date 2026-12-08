@@ -193,6 +193,8 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    * rejects with the host's reason, or after a timeout from a host that reads no files.
    */
   requestSource: (range: SourceRange) => Promise<string>
+  /** Asks the host to save a file, such as an image of the view (see `RendererClient.saveFile`). */
+  saveFile: (name: string, bytes: Uint8Array) => Promise<void>
 }
 
 /** How `mountRenderer` connects a renderer component to its host. */
