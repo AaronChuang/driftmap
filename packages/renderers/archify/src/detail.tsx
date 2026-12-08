@@ -5,10 +5,15 @@ import type {Member, Type} from './model.js'
 import type {Entry} from './sequence.js'
 import type {Table} from './database.js'
 import {declarationText, declaredOf, lineDiff, type Declared} from './source.js'
+import {t} from './words.js'
 
 type RequestSource = RendererProps<typeof accepts>['requestSource']
 
-const changeWords: Record<string, string> = {added: '新增', removed: '移除', modified: '修改'}
+const changeWords = (): Record<string, string> => ({
+  added: t('新增', 'Added'),
+  removed: t('移除', 'Removed'),
+  modified: t('修改', 'Modified'),
+})
 
 /** Where a type's diagrams are, as links from its detail: each absent where that diagram can't show it. */
 export interface DetailLinks {
@@ -58,13 +63,13 @@ export function TypeDetail({
   const [allEntries, setAllEntries] = useState(false)
   const listedEntries = allEntries ? entries : entries.slice(0, 5)
   return (
-    <aside className="ad-detail" aria-label={`${type.label} 的細節`}>
+    <aside className="ad-detail" aria-label={t(`${type.label} 的細節`, `Details of ${type.label}`)}>
       <div className="ad-detail-head">
         <div>
           <p className="ad-detail-kind">
             {[
-              typeof type.data.typeKind === 'string' ? type.data.typeKind : '型別',
-              comparing && type.status !== 'unchanged' ? changeWords[type.status] : '',
+              typeof type.data.typeKind === 'string' ? type.data.typeKind : t('型別', 'type'),
+              comparing && type.status !== 'unchanged' ? changeWords()[type.status] : '',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -78,30 +83,30 @@ export function TypeDetail({
             </p>
           ) : null}
         </div>
-        <button type="button" className="ad-detail-close" onClick={onClose} aria-label="關閉細節">
+        <button type="button" className="ad-detail-close" onClick={onClose} aria-label={t('關閉細節', 'Close details')}>
           ✕
         </button>
       </div>
 
-      <section aria-label="在其他圖查看">
-        <p className="ad-detail-heading">在其他圖查看</p>
+      <section aria-label={t('在其他圖查看', 'In other diagrams')}>
+        <p className="ad-detail-heading">{t('在其他圖查看', 'In other diagrams')}</p>
         <div className="ad-detail-links">
           {links.focus ? (
             <button type="button" onClick={links.focus}>
-              <span>以它為焦點</span>
-              <span className="ad-detail-where">類別圖</span>
+              <span>{t('以它為焦點', 'Focus on it')}</span>
+              <span className="ad-detail-where">{t('類別圖', 'Class')}</span>
             </button>
           ) : null}
           {links.place ? (
             <button type="button" onClick={links.place}>
-              <span>它在架構中的位置</span>
-              <span className="ad-detail-where">架構圖</span>
+              <span>{t('它在架構中的位置', 'Where it sits in the architecture')}</span>
+              <span className="ad-detail-where">{t('架構圖', 'Architecture')}</span>
             </button>
           ) : null}
           {(links.tables ?? []).map(table => (
             <button key={table.id} type="button" onClick={table.open}>
               <span className="ad-detail-item" title={table.label}>
-                資料表 {table.label}
+                {t('資料表', 'Table')} {table.label}
               </span>
               <span className="ad-detail-where">ERD</span>
             </button>
@@ -109,7 +114,9 @@ export function TypeDetail({
         </div>
         {entries.length ? (
           <>
-            <p className="ad-detail-sub">經過它的入口（{entries.length}）</p>
+            <p className="ad-detail-sub">
+              {t('經過它的入口', 'Entries through it')} ({entries.length})
+            </p>
             <ul className="ad-detail-list">
               {listedEntries.map(entry => (
                 <li key={entry.id}>
@@ -117,26 +124,26 @@ export function TypeDetail({
                     <span className="ad-detail-item" title={`${entry.ownerLabel}.${entry.label}`}>
                       {entry.ownerLabel}.{entry.label}
                     </span>
-                    <span className="ad-detail-where">循序圖</span>
+                    <span className="ad-detail-where">{t('循序圖', 'Sequence')}</span>
                   </button>
                 </li>
               ))}
             </ul>
             {entries.length > listedEntries.length || allEntries ? (
               <button type="button" className="ad-inline" onClick={() => setAllEntries(!allEntries)}>
-                {allEntries ? '只列前 5 個' : `列出全部 ${entries.length} 個`}
+                {allEntries ? t('只列前 5 個', 'First 5 only') : t(`列出全部 ${entries.length} 個`, `All ${entries.length}`)}
               </button>
             ) : null}
           </>
         ) : (
-          <p className="ad-detail-sub">沒有入口的流程經過它。</p>
+          <p className="ad-detail-sub">{t('沒有入口的流程經過它。', "No entry's flow passes through it.")}</p>
         )}
       </section>
 
-      <section aria-label="成員">
+      <section aria-label={t('成員', 'Members')}>
         <p className="ad-detail-heading">
-          成員（{type.members.length}
-          {changed ? `，${changed} 個有變更` : ''}）
+          {t('成員', 'Members')} ({type.members.length}
+          {changed ? t(`，${changed} 個有變更`, `, ${changed} changed`) : ''})
         </p>
         {members.length ? (
           <ul className="ad-detail-list ad-detail-members">
@@ -151,13 +158,13 @@ export function TypeDetail({
                   <span className="ad-detail-item" title={signatureOf(each)}>
                     {each.label}
                   </span>
-                  {comparing && each.status !== 'unchanged' ? <span className="ad-detail-where">{changeWords[each.status]}</span> : null}
+                  {comparing && each.status !== 'unchanged' ? <span className="ad-detail-where">{changeWords()[each.status]}</span> : null}
                 </button>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="ad-detail-sub">沒有成員。</p>
+          <p className="ad-detail-sub">{t('沒有成員。', 'No members.')}</p>
         )}
       </section>
 
@@ -221,15 +228,15 @@ function MemberSource({member, comparing, requestSource}: {member: Member; compa
   const where = sides.after ?? sides.before
   const current = text?.id === member.id ? text : null
   return (
-    <section className="ad-source" aria-label={`${member.label} 的程式碼`}>
+    <section className="ad-source" aria-label={t(`${member.label} 的程式碼`, `Code of ${member.label}`)}>
       <p className="ad-detail-heading">
         {member.label}
         {current && comparing && !current.error && current.before !== current.after
           ? current.before === null
-            ? '（新增）'
+            ? t('（新增）', ' (added)')
             : current.after === null
-              ? '（移除）'
-              : '（前後差異）'
+              ? t('（移除）', ' (removed)')
+              : t('（前後差異）', ' (before and after)')
           : ''}
       </p>
       {where ? (
@@ -238,15 +245,22 @@ function MemberSource({member, comparing, requestSource}: {member: Member; compa
         </p>
       ) : null}
       {!where ? (
-        <p className="ad-none">這個成員沒有可顯示的程式碼（例如欄位，或宣告在其他專案）。</p>
+        <p className="ad-none">
+          {t(
+            '這個成員沒有可顯示的程式碼（例如欄位，或宣告在其他專案）。',
+            'This member has no code to show (a field, or one declared in another project).',
+          )}
+        </p>
       ) : !current ? (
-        <p className="ad-none">讀取程式碼中…</p>
+        <p className="ad-none">{t('讀取程式碼中…', 'Reading the code…')}</p>
       ) : current.error ? (
-        <p className="ad-none">讀不到程式碼：{current.error}</p>
+        <p className="ad-none">{t(`讀不到程式碼：${current.error}`, `The code couldn't be read: ${current.error}`)}</p>
       ) : (
         <>
           {comparing && current.before === current.after && member.status === 'modified' ? (
-            <p className="ad-none">程式碼文字沒有變；改變的是它讀取或呼叫的對象。</p>
+            <p className="ad-none">
+              {t('程式碼文字沒有變；改變的是它讀取或呼叫的對象。', 'The code reads the same; what it reads or calls changed.')}
+            </p>
           ) : null}
           <pre className="ad-code">
             {(comparing
@@ -309,46 +323,48 @@ export function TableDetail({
   const [allWriters, setAllWriters] = useState(false)
   const listedWriters = allWriters ? written : written.slice(0, 5)
   return (
-    <aside className="ad-detail" aria-label={`${table.label} 的細節`}>
+    <aside className="ad-detail" aria-label={t(`${table.label} 的細節`, `Details of ${table.label}`)}>
       <div className="ad-detail-head">
         <div>
           <p className="ad-detail-kind">
-            {['資料表', comparing && table.status !== 'unchanged' ? changeWords[table.status] : ''].filter(Boolean).join(' · ')}
+            {[t('資料表', 'Table'), comparing && table.status !== 'unchanged' ? changeWords()[table.status] : '']
+              .filter(Boolean)
+              .join(' · ')}
           </p>
           <h2 className="ad-detail-name" title={table.label}>
             {table.label}
           </h2>
           {table.context ? <p className="ad-detail-place">{table.context}</p> : null}
         </div>
-        <button type="button" className="ad-detail-close" onClick={onClose} aria-label="關閉細節">
+        <button type="button" className="ad-detail-close" onClick={onClose} aria-label={t('關閉細節', 'Close details')}>
           ✕
         </button>
       </div>
 
-      <section aria-label="在其他圖查看">
-        <p className="ad-detail-heading">在其他圖查看</p>
+      <section aria-label={t('在其他圖查看', 'In other diagrams')}>
+        <p className="ad-detail-heading">{t('在其他圖查看', 'In other diagrams')}</p>
         <div className="ad-detail-links">
           {focus ? (
             <button type="button" onClick={focus}>
-              <span>它與相關的資料表</span>
+              <span>{t('它與相關的資料表', 'It and the tables it relates to')}</span>
               <span className="ad-detail-where">ERD</span>
             </button>
           ) : null}
           {types.map(type => (
             <button key={type.id} type="button" onClick={type.open}>
               <span className="ad-detail-item" title={type.label}>
-                實體 {type.label}
+                {t('實體', 'Entity')} {type.label}
               </span>
-              <span className="ad-detail-where">類別圖</span>
+              <span className="ad-detail-where">{t('類別圖', 'Class')}</span>
             </button>
           ))}
         </div>
       </section>
 
-      <section aria-label="欄位">
+      <section aria-label={t('欄位', 'Columns')}>
         <p className="ad-detail-heading">
-          欄位（{table.columns.length}
-          {changed ? `，${changed} 個有變更` : ''}）
+          {t('欄位', 'Columns')} ({table.columns.length}
+          {changed ? t(`，${changed} 個有變更`, `, ${changed} changed`) : ''})
         </p>
         <ul className="ad-detail-list ad-detail-members">
           {columns.map(each => (
@@ -363,7 +379,7 @@ export function TableDetail({
                   {each.primaryKey ? <span className="ad-key">PK</span> : null}
                   {each.label}
                 </span>
-                <span className="ad-detail-where">{comparing && each.status !== 'unchanged' ? changeWords[each.status] : each.type}</span>
+                <span className="ad-detail-where">{comparing && each.status !== 'unchanged' ? changeWords()[each.status] : each.type}</span>
               </button>
             </li>
           ))}
@@ -371,20 +387,26 @@ export function TableDetail({
       </section>
 
       {shown ? (
-        <section aria-label={`${shown.label} 欄位`}>
+        <section aria-label={t(`${shown.label} 欄位`, `Column ${shown.label}`)}>
           <p className="ad-detail-heading">{shown.label}</p>
           <p className="ad-detail-sub">
             {[
               shown.previousType && comparing ? `${shown.previousType} → ${shown.type}` : shown.type,
-              shown.nullable ? '可為 null' : '不可為 null',
-              shown.primaryKey ? '主鍵' : '',
+              shown.nullable ? t('可為 null', 'nullable') : t('不可為 null', 'not null'),
+              shown.primaryKey ? t('主鍵', 'primary key') : '',
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
-          {shown.properties.length ? <p className="ad-detail-sub">對應屬性：{shown.properties.map(properties).join('、')}</p> : null}
+          {shown.properties.length ? (
+            <p className="ad-detail-sub">
+              {t('對應屬性：', 'Properties: ')}
+              {shown.properties.map(properties).join(t('、', ', '))}
+            </p>
+          ) : null}
           <p className="ad-detail-sub">
-            寫入這個欄位的入口（{written.length}）{written.length ? '' : '：沒有找到'}
+            {t('寫入這個欄位的入口', 'Entries that write this column')} ({written.length})
+            {written.length ? '' : t('：沒有找到', ': none found')}
           </p>
           {written.length ? (
             <>
@@ -395,14 +417,14 @@ export function TableDetail({
                       <span className="ad-detail-item" title={`${entry.ownerLabel}.${entry.label}`}>
                         {entry.ownerLabel}.{entry.label}
                       </span>
-                      <span className="ad-detail-where">資料流</span>
+                      <span className="ad-detail-where">{t('資料流', 'Data flow')}</span>
                     </button>
                   </li>
                 ))}
               </ul>
               {written.length > 5 ? (
                 <button type="button" className="ad-inline" onClick={() => setAllWriters(!allWriters)}>
-                  {allWriters ? '只列前 5 個' : `列出全部 ${written.length} 個`}
+                  {allWriters ? t('只列前 5 個', 'First 5 only') : t(`列出全部 ${written.length} 個`, `All ${written.length}`)}
                 </button>
               ) : null}
             </>

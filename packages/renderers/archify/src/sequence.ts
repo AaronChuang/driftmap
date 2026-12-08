@@ -2,6 +2,7 @@
 // types (and the outside services and database) it reaches, in Archify's sequence diagram format.
 
 import type {Row} from './model.js'
+import {drawingLocale, t} from './words.js'
 
 export type EntryKind = 'http' | 'background' | 'ui'
 
@@ -319,9 +320,9 @@ export function sequenceDiagram(
       if (!target) continue
       if (step.kind === 'runs' || step.kind === 'persists') {
         const label = step.kind === 'runs' ? sqlLabel(target.label) : `${step.operation ?? 'Save'} ${target.label}`
-        if (drawn('database', '資料庫', 'store'))
+        if (drawn('database', t('資料庫', 'Database'), 'store'))
           sendHere(
-            participant('database', () => ({type: 'database', label: '資料庫'})),
+            participant('database', () => ({type: 'database', label: t('資料庫', 'Database')})),
             label,
             step.status,
           )
@@ -330,7 +331,10 @@ export function sequenceDiagram(
       }
       if (step.kind === 'contacts') {
         if (model.requested.has(step.to)) continue
-        const key = target.data.category === 'package' && typeof target.data.assembly === 'string' ? target.data.assembly : '外部服務'
+        const key =
+          target.data.category === 'package' && typeof target.data.assembly === 'string'
+            ? target.data.assembly
+            : t('外部服務', 'Outside service')
         if (drawn(`external:${key}`, key, 'external')) {
           sendHere(
             participant(`external:${key}`, () => ({type: 'external', label: key})),
@@ -352,7 +356,7 @@ export function sequenceDiagram(
       const label = model.byId.get(type)?.label ?? ''
       const role = roleOf(model, type)
       if (!drawn(type, label, role, type === start || step.kind === 'requests')) {
-        aside(noteTo, constructor ? `建立 ${label}` : `${label}.${name}()`)
+        aside(noteTo, constructor ? `${creating()}${label}` : `${label}.${name}()`)
         // Its own calls go on, from the participant that called it.
         if (deeper) walk(callee, here, level + 1, new Set([...path, callee]), noteTo)
         continue
@@ -393,7 +397,7 @@ export function sequenceDiagram(
       meta: {
         title: `${model.byId.get(start)?.label ?? ''}.${entry.label}`,
         output: 'sequence.html',
-        locale: 'zh-TW',
+        locale: drawingLocale(),
         viewBox: [Math.max(920, 100 + columns * columnWidth), Math.max(480, height)],
         column_fit: 'spread',
         legend: {mode: 'hidden'},
@@ -423,11 +427,15 @@ export function sequenceDiagram(
   }
 }
 
+/** How a note starts that names a data object created. */
+const creating = () => t('建立 ', 'new ')
+
 /** A message's note: the data objects created, then the utility calls made, each with how often. */
 function noteOf(asides: ReadonlyMap<string, number>): string | undefined {
   if (!asides.size) return undefined
   const items = [...asides].map(([text, count]) => (count > 1 ? `${text} ×${count}` : text))
-  return [...items.filter(item => item.startsWith('建立 ')), ...items.filter(item => !item.startsWith('建立 '))].join(' · ')
+  const created = creating()
+  return [...items.filter(item => item.startsWith(created)), ...items.filter(item => !item.startsWith(created))].join(' · ')
 }
 
 function noteHeight(note: string | undefined): number {

@@ -18,6 +18,11 @@ sidecar. Opening a repository:
 **File → Open Repository…** (Cmd/Ctrl+O) opens another; **File → Start Page**
 returns to the list of recent ones.
 
+**Language** switches the app, the viewer and its diagrams between Traditional
+Chinese and English; the app starts in the system's language until one is
+chosen. The diagram toolbar's **Save PNG** saves the diagram shown where you
+choose.
+
 ## Build
 
 From the repository's root, build the CLI, then the app:

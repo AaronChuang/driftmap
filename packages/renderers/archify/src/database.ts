@@ -1,4 +1,5 @@
 import type {Row} from './model.js'
+import {drawingLocale, t} from './words.js'
 
 export interface Column {
   id: string
@@ -258,7 +259,11 @@ export function erdDiagram(
   const diagram: ErdDiagram = {
     schema_version: 1,
     diagram_type: 'erd',
-    meta: {title: focus ? (model.tables.get(focus)?.label ?? '資料表') : '資料表', locale: 'zh-TW', legend: {mode: 'hidden'}},
+    meta: {
+      title: focus ? (model.tables.get(focus)?.label ?? t('資料表', 'Tables')) : t('資料表', 'Tables'),
+      locale: drawingLocale(),
+      legend: {mode: 'hidden'},
+    },
     layout: {mode: 'grid'},
     entities: placed.map(({table, row, col}) => {
       const keyed = (column: Column) => {
@@ -279,7 +284,9 @@ export function erdDiagram(
       return {
         id: slugOf.get(table.id)!,
         label: table.label,
-        ...(columns.length < table.columns.length ? {sublabel: `${table.columns.length} 個欄位`} : {}),
+        ...(columns.length < table.columns.length
+          ? {sublabel: t(`${table.columns.length} 個欄位`, `${table.columns.length} columns`)}
+          : {}),
         row,
         col,
         ...(comparing && table.status === 'unchanged' && table.changed ? {change: 'modified'} : changeOf(table.status)),

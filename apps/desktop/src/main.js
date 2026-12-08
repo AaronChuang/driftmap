@@ -2,6 +2,47 @@
 const {invoke} = globalThis.__TAURI__.core
 const {listen} = globalThis.__TAURI__.event
 
+/** The page's words in each language the app speaks, by `data-text` key; `note` names the folder between its parts. */
+const WORDS = {
+  'zh-TW': {
+    lede: '用架構圖審查程式碼變更。',
+    open: '開啟專案…',
+    recent: '最近開啟',
+    note: [
+      'Driftmap 會用專案自己的 .NET 與 Node.js 工具鏈建置 C# 與 TypeScript 專案，所以這兩者需要先安裝。它把 projections 寫在專案的 ',
+      '資料夾，並讓 Git 忽略這個資料夾。',
+    ],
+  },
+  en: {
+    lede: 'Review code changes through architecture diagrams.',
+    open: 'Open Repository…',
+    recent: 'Recent',
+    note: [
+      "Driftmap builds a repository's C# and TypeScript projects with their own .NET and Node.js toolchains, so they need to be installed. It writes its projections to the repository's ",
+      ' folder, which Git is told to ignore.',
+    ],
+  },
+}
+
+/** Shows the page in `tag`'s language. */
+function speak(tag) {
+  const words = WORDS[tag] ?? WORDS.en
+  document.documentElement.lang = tag
+  for (const element of document.querySelectorAll('[data-text]')) {
+    const key = element.dataset.text
+    if (key === 'note') {
+      const folder = document.createElement('code')
+      folder.textContent = '.projections'
+      element.replaceChildren(words.note[0], folder, words.note[1])
+    } else element.textContent = words[key]
+  }
+}
+
+speak(await invoke('current_language'))
+listen('language', event => {
+  speak(event.payload)
+})
+
 const status = document.getElementById('status')
 const error = document.getElementById('error')
 const buttons = () => [...document.querySelectorAll('button')]

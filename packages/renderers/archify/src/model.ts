@@ -1,6 +1,8 @@
 // A code model (one revision, or a comparison of two) as types with their members and the relationships between
 // them, and the class diagram of one type and the types around it, in Archify's class diagram format.
 
+import {drawingLocale, t} from './words.js'
+
 /** A presented item: its status in a comparison (`unchanged` in one revision) and its fields. */
 export interface Row {
   id: string
@@ -156,7 +158,8 @@ export function buildModel(entities: readonly Row[], relationships: readonly Row
   }
   // The members a call reaches are already listed on the called type's card, so a call needs no label; a label also
   // claims a corridor of its own, which sends the line the long way round.
-  const dependencyLabel = (key: string) => (requests.has(key) ? 'HTTP' : !calls.has(key) && parameters.has(key) ? '參數' : undefined)
+  const dependencyLabel = (key: string) =>
+    requests.has(key) ? 'HTTP' : !calls.has(key) && parameters.has(key) ? t('參數', 'parameter') : undefined
   const edges = [...byPair].map(([key, {edge, statuses}]) => ({
     ...edge,
     label: edge.kind === 'dependency' ? dependencyLabel(key) : edge.label,
@@ -321,7 +324,7 @@ export function focusDiagram(
       schema_version: 1,
       diagram_type: 'class',
       // The view shows the legend beside its controls, where it stays in place as the diagram scrolls and zooms.
-      meta: {title: focus.label, locale: 'zh-TW', quality_profile: 'standard', legend: {mode: 'hidden'}},
+      meta: {title: focus.label, locale: drawingLocale(), quality_profile: 'standard', legend: {mode: 'hidden'}},
       layout: {mode: 'grid', typeMaxW: typeMaxWidth},
       types,
       relationships,

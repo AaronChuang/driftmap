@@ -12,6 +12,7 @@ import {
   renderSequenceDiagram,
 } from './archify/render.js'
 import {DiagramPane} from './pane.js'
+import {speak, t} from './words.js'
 import {FailedParts, failedParts} from './failed.js'
 import {SavingContext} from './export.js'
 import {TableDetail, TypeDetail} from './detail.js'
@@ -53,14 +54,38 @@ function rowsOf(rows: readonly Presented[], ends: {before: ReadonlyMap<string, s
   return result
 }
 
-const changeWords: Record<string, string> = {added: '新增', removed: '移除', modified: '修改'}
-const entryWords: Record<Entry['kind'], string> = {http: 'HTTP', background: '背景', ui: '畫面'}
+const changeWords = (): Record<string, string> => ({
+  added: t('新增', 'Added'),
+  removed: t('移除', 'Removed'),
+  modified: t('修改', 'Modified'),
+})
+const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
 
 const changeKinds = [
-  {change: 'added', label: '新增'},
-  {change: 'modified', label: '修改'},
-  {change: 'removed', label: '刪除'},
-  {change: 'unchanged', label: '未變更'},
+  {
+    change: 'added',
+    get label() {
+      return t('新增', 'Added')
+    },
+  },
+  {
+    change: 'modified',
+    get label() {
+      return t('修改', 'Modified')
+    },
+  },
+  {
+    change: 'removed',
+    get label() {
+      return t('刪除', 'Removed')
+    },
+  },
+  {
+    change: 'unchanged',
+    get label() {
+      return t('未變更', 'Unchanged')
+    },
+  },
 ] as const
 
 interface LineKind {
@@ -73,30 +98,102 @@ interface LineKind {
 
 /** How the class diagram draws each relationship kind, in the order its legend names them. */
 const classLines: readonly LineKind[] = [
-  {kind: 'inheritance', label: '繼承', dashed: false, head: 'triangle'},
-  {kind: 'realization', label: '實作', dashed: true, head: 'triangle'},
-  {kind: 'association', label: '關聯', dashed: false, head: 'open'},
-  {kind: 'dependency', label: '相依', dashed: true, head: 'open'},
+  {
+    kind: 'inheritance',
+    get label() {
+      return t('繼承', 'Inheritance')
+    },
+    dashed: false,
+    head: 'triangle',
+  },
+  {
+    kind: 'realization',
+    get label() {
+      return t('實作', 'Realization')
+    },
+    dashed: true,
+    head: 'triangle',
+  },
+  {
+    kind: 'association',
+    get label() {
+      return t('關聯', 'Association')
+    },
+    dashed: false,
+    head: 'open',
+  },
+  {
+    kind: 'dependency',
+    get label() {
+      return t('相依', 'Dependency')
+    },
+    dashed: true,
+    head: 'open',
+  },
 ]
 
 /** How the sequence diagram draws each message variant. */
 const sequenceLines: readonly LineKind[] = [
-  {kind: 'default', label: '呼叫', dashed: false, head: 'open'},
-  {kind: 'emphasis', label: 'HTTP 請求', dashed: false, head: 'open', accent: true},
-  {kind: 'dashed', label: '外部服務', dashed: true, head: 'open'},
+  {
+    kind: 'default',
+    get label() {
+      return t('呼叫', 'Call')
+    },
+    dashed: false,
+    head: 'open',
+  },
+  {
+    kind: 'emphasis',
+    get label() {
+      return t('HTTP 請求', 'HTTP request')
+    },
+    dashed: false,
+    head: 'open',
+    accent: true,
+  },
+  {
+    kind: 'dashed',
+    get label() {
+      return t('外部服務', 'External service')
+    },
+    dashed: true,
+    head: 'open',
+  },
 ]
 
 /** How the architecture diagram draws each line. */
 const architectureLines: readonly LineKind[] = [
-  {kind: 'default', label: '呼叫（次數）', dashed: false, head: 'open'},
-  {kind: 'emphasis', label: 'HTTP 請求', dashed: false, head: 'open', accent: true},
-  {kind: 'dashed', label: '外部服務', dashed: true, head: 'open'},
+  {
+    kind: 'default',
+    get label() {
+      return t('呼叫（次數）', 'Calls (count)')
+    },
+    dashed: false,
+    head: 'open',
+  },
+  {
+    kind: 'emphasis',
+    get label() {
+      return t('HTTP 請求', 'HTTP request')
+    },
+    dashed: false,
+    head: 'open',
+    accent: true,
+  },
+  {
+    kind: 'dashed',
+    get label() {
+      return t('外部服務', 'External service')
+    },
+    dashed: true,
+    head: 'open',
+  },
 ]
 
 /** What the diagram's lines mean, for the kinds it draws, and in a comparison what its change colours mean. */
 function Legend({lines, kinds, comparing}: {lines: readonly LineKind[]; kinds: ReadonlySet<string>; comparing: boolean}) {
   return (
-    <ul className="ad-legend" aria-label="圖例">
+    <ul className="ad-legend" aria-label={t('圖例', 'Legend')}>
       {lines
         .filter(({kind}) => kinds.has(kind))
         .map(({kind, label, dashed, head, accent}) => (
@@ -126,9 +223,9 @@ function Legend({lines, kinds, comparing}: {lines: readonly LineKind[]; kinds: R
 
 /** How many of a type's members changed, or the type's own change. */
 function changeNote(type: Type): string | undefined {
-  if (type.status === 'added' || type.status === 'removed') return changeWords[type.status]
+  if (type.status === 'added' || type.status === 'removed') return changeWords()[type.status]
   const count = type.members.filter(member => member.status !== 'unchanged').length
-  return count ? `${count} 個成員有變更` : undefined
+  return count ? t(`${count} 個成員有變更`, `${count} members changed`) : undefined
 }
 
 /** Where a type is: the last part of its project or file. */
@@ -160,12 +257,12 @@ function ListHeading({
   return (
     <div className="ad-heading">
       {comparing && changed ? (
-        <div className="ad-scope" role="group" aria-label={`列出哪些${noun}`}>
+        <div className="ad-scope" role="group" aria-label={t(`列出哪些${noun}`, `Which ${noun} to list`)}>
           <button type="button" aria-pressed={scope === 'changed'} onClick={() => setScope('changed')}>
-            有變更（{changed}）
+            {t(`有變更（${changed}）`, `Changed (${changed})`)}
           </button>
           <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-            全部（{total}）
+            {t(`全部（${total}）`, `All (${total})`)}
           </button>
         </div>
       ) : (
@@ -176,7 +273,7 @@ function ListHeading({
       <input
         className="ad-search"
         type="search"
-        placeholder={`搜尋${noun}`}
+        placeholder={t(`搜尋${noun}`, `Search ${noun}`)}
         value={query}
         onChange={event => setQuery(event.target.value)}
       />
@@ -184,7 +281,12 @@ function ListHeading({
   )
 }
 
-const roleWords: Partial<Record<Role, string>> = {data: '資料物件', utility: '工具類別', store: '資料庫', external: '外部服務'}
+const roleWords = (): Partial<Record<Role, string>> => ({
+  data: t('資料物件', 'Data object'),
+  utility: t('工具類別', 'Utility'),
+  store: t('資料庫', 'Database'),
+  external: t('外部服務', 'External service'),
+})
 
 /**
  * The participants a flow reaches, each checked to draw it or unchecked to note it under the messages it takes part
@@ -220,11 +322,16 @@ function ParticipantFilter({
   return (
     <div className="ad-filter" ref={box}>
       <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        參與者（{reached.filter(each => each.shown).length}／{reached.length}）▾
+        {t('參與者', 'Participants')} ({reached.filter(each => each.shown).length}/{reached.length}) ▾
       </button>
       {open ? (
-        <div className="ad-filter-panel" role="group" aria-label="要畫出的參與者">
-          <p className="ad-filter-hint">取消勾選的參與者寫成訊息下方的附註，它往下的呼叫改從呼叫它的參與者畫出。</p>
+        <div className="ad-filter-panel" role="group" aria-label={t('要畫出的參與者', 'Participants to draw')}>
+          <p className="ad-filter-hint">
+            {t(
+              '取消勾選的參與者寫成訊息下方的附註，它往下的呼叫改從呼叫它的參與者畫出。',
+              'An unchecked participant becomes a note under its message, and the calls it makes are drawn from its caller.',
+            )}
+          </p>
           <ul>
             {reached.map(each => (
               <li key={each.key}>
@@ -233,17 +340,17 @@ function ParticipantFilter({
                   <span className="ad-filter-name" title={each.label}>
                     {each.label}
                   </span>
-                  {roleWords[each.role] ? <span className="ad-filter-role">{roleWords[each.role]}</span> : null}
+                  {roleWords()[each.role] ? <span className="ad-filter-role">{roleWords()[each.role]}</span> : null}
                 </label>
               </li>
             ))}
           </ul>
           <div className="ad-filter-actions">
             <button type="button" onClick={() => setOverrides(new Map([...overrides, ...reached.map(each => [each.key, true] as const)]))}>
-              全部顯示
+              {t('全部顯示', 'Show all')}
             </button>
             <button type="button" onClick={() => setOverrides(new Map())} disabled={!overrides.size}>
-              還原預設
+              {t('還原預設', 'Reset')}
             </button>
           </div>
         </div>
@@ -286,15 +393,53 @@ function cardIn(cards: ReadonlyMap<string, string>, type: string | null): string
   return undefined
 }
 
-const noChanges = '沒有變更'
+const noChanges = () => t('沒有變更', 'No changes')
 
 /** The diagrams the side navigation offers, in its order, with what each shows. */
 const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
-  {tab: 'architecture', label: '架構圖', detail: '專案、命名空間、型別'},
-  {tab: 'class', label: '類別圖', detail: '一個型別與它的關係'},
-  {tab: 'sequence', label: '循序圖', detail: '從入口到資料庫的呼叫'},
-  {tab: 'erd', label: 'ERD', detail: '資料表、欄位與關聯'},
-  {tab: 'dataflow', label: '資料流', detail: '入口的資料寫到哪些欄位'},
+  {
+    tab: 'architecture',
+    get label() {
+      return t('架構圖', 'Architecture')
+    },
+    get detail() {
+      return t('專案、命名空間、型別', 'Projects, namespaces, types')
+    },
+  },
+  {
+    tab: 'class',
+    get label() {
+      return t('類別圖', 'Class')
+    },
+    get detail() {
+      return t('一個型別與它的關係', 'A type and its relationships')
+    },
+  },
+  {
+    tab: 'sequence',
+    get label() {
+      return t('循序圖', 'Sequence')
+    },
+    get detail() {
+      return t('從入口到資料庫的呼叫', 'Calls from an entry to the database')
+    },
+  },
+  {
+    tab: 'erd',
+    label: 'ERD',
+    get detail() {
+      return t('資料表、欄位與關聯', 'Tables, columns and relations')
+    },
+  },
+  {
+    tab: 'dataflow',
+    get label() {
+      return t('資料流', 'Data flow')
+    },
+    get detail() {
+      return t('入口的資料寫到哪些欄位', 'Which columns an entry writes')
+    },
+  },
 ]
 
 /** The side navigation between diagrams; in a comparison each says how much of it changed. */
@@ -311,14 +456,14 @@ function DiagramNav({
   database: boolean
 }) {
   return (
-    <div className="ad-nav" role="tablist" aria-label="圖" aria-orientation="vertical">
+    <div className="ad-nav" role="tablist" aria-label={t('圖', 'Diagrams')} aria-orientation="vertical">
       {diagrams
         .filter(each => database || (each.tab !== 'erd' && each.tab !== 'dataflow'))
         .map(each => (
           <button key={each.tab} type="button" role="tab" aria-selected={tab === each.tab} onClick={() => setTab(each.tab)}>
             <span className="ad-nav-label">{each.label}</span>
             {changes ? (
-              <span className="ad-nav-count" data-none={changes[each.tab] === noChanges ? '' : undefined}>
+              <span className="ad-nav-count" data-none={changes[each.tab] === noChanges() ? '' : undefined}>
                 {changes[each.tab]}
               </span>
             ) : null}
@@ -330,6 +475,7 @@ function DiagramNav({
 }
 
 export function ArchifyView(props: RendererProps<typeof accepts>) {
+  speak(props.environment.locale)
   const {model, comparing, viewport} = props
   const failed = useMemo(() => failedParts(props.init), [props.init])
   const sizing = useFrameSizing()
@@ -450,7 +596,8 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       setChildQuery('')
     }
   }
-  const level = scope.level === 'projects' ? '專案' : scope.level === 'project' ? '命名空間' : '型別'
+  const level =
+    scope.level === 'projects' ? t('專案', 'projects') : scope.level === 'project' ? t('命名空間', 'namespaces') : t('型別', 'types')
 
   // ERD: the table it centres on, or every table (null); by default the first changed table in a comparison.
   const tables = useMemo(() => tablesOf(database, comparing), [database, comparing])
@@ -510,11 +657,11 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   )
   const changes: Record<Tab, string> | undefined = comparing
     ? {
-        architecture: changedProjects ? `${changedProjects} 個專案` : noChanges,
-        class: changedTypes ? `${changedTypes} 個型別` : noChanges,
-        sequence: changedEntries ? `${changedEntries} 個入口` : noChanges,
-        erd: changedTables ? `${changedTables} 張表` : noChanges,
-        dataflow: changedEntries ? `${changedEntries} 個入口` : noChanges,
+        architecture: changedProjects ? t(`${changedProjects} 個專案`, `${changedProjects} projects`) : noChanges(),
+        class: changedTypes ? t(`${changedTypes} 個型別`, `${changedTypes} types`) : noChanges(),
+        sequence: changedEntries ? t(`${changedEntries} 個入口`, `${changedEntries} entries`) : noChanges(),
+        erd: changedTables ? t(`${changedTables} 張表`, `${changedTables} tables`) : noChanges(),
+        dataflow: changedEntries ? t(`${changedEntries} 個入口`, `${changedEntries} entries`) : noChanges(),
       }
     : undefined
 
@@ -671,13 +818,13 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
           ? entryName(where.entryChosen)
           : where.tab === 'erd'
             ? where.tableChosen === null
-              ? '全部資料表'
+              ? t('全部資料表', 'All tables')
               : where.tableChosen && database.tables.get(where.tableChosen)?.label
             : trailOf(where.scope).at(-1)?.label
-    return name ? `${diagram}：${name}` : diagram
+    return name ? t(`${diagram}：${name}`, `${diagram}: ${name}`) : diagram
   }
   const backButton = previousPlace ? (
-    <button type="button" className="ad-back" onClick={goBack} title="回到上一個畫面">
+    <button type="button" className="ad-back" onClick={goBack} title={t('回到上一個畫面', 'Back')}>
       ← {describe(previousPlace)}
     </button>
   ) : null
@@ -685,7 +832,10 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   if (!types.length) {
     return (
       <div className="ad-empty" data-projections-content="">
-        這份抽取結果沒有型別：類別圖和循序圖需要 code model（code-model/v0）。
+        {t(
+          '這份抽取結果沒有型別：類別圖和循序圖需要 code model（code-model/v0）。',
+          'This extraction has no types: the class and sequence diagrams need a code model (code-model/v0).',
+        )}
         <FailedParts parts={failed} />
       </div>
     )
@@ -697,420 +847,474 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   )
   return (
     <SavingContext value={saving}>
-    <div className="ad-view" style={{height}} data-detail={detail ? '' : undefined}>
-      <aside className="ad-side">
-        <FailedParts parts={failed} />
-        <DiagramNav tab={tab} setTab={setTab} changes={changes} database={database.tables.size > 0} />
-        {tab === 'class' ? (
-          <nav className="ad-types" aria-label="型別">
-            <ListHeading
-              comparing={comparing}
-              changed={changedTypes}
-              total={types.length}
-              noun="型別"
-              scope={typeScope}
-              setScope={setTypeScope}
-              query={typeQuery}
-              setQuery={setTypeQuery}
-            />
-            {listedTypes.length ? (
-              <ul>
-                {listedTypes.map(type => (
-                  <li key={type.id}>
-                    <button
-                      type="button"
-                      className="ad-type"
-                      aria-pressed={type.id === focus}
-                      data-change={comparing && type.changed ? (type.status === 'unchanged' ? 'modified' : type.status) : undefined}
-                      onClick={() => choose(type.id)}
-                    >
-                      <span className="ad-type-name" title={type.label}>
-                        {type.label}
-                      </span>
-                      <span className="ad-type-place">
-                        {[placeOf(type), comparing ? changeNote(type) : undefined].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ad-none">沒有符合的型別。</p>
-            )}
-          </nav>
-        ) : tab === 'architecture' ? (
-          <nav className="ad-types" aria-label={level}>
-            <ol className="ad-trail" aria-label="位置">
-              {trailOf(scope).map((step, index, all) => (
-                <li key={step.label}>
-                  {index < all.length - 1 ? (
-                    <button type="button" onClick={() => follow({scope: step.scope})}>
-                      {step.label}
-                    </button>
-                  ) : (
-                    <span aria-current="location">{step.label}</span>
-                  )}
-                </li>
-              ))}
-            </ol>
-            <ListHeading
-              comparing={comparing}
-              changed={changedChildren}
-              total={children.length}
-              noun={level}
-              scope={childScope}
-              setScope={setChildScope}
-              query={childQuery}
-              setQuery={setChildQuery}
-            />
-            <ul>
-              {listedChildren.map(child => (
-                <li key={child.key}>
-                  <button
-                    type="button"
-                    className="ad-type"
-                    data-change={comparing && child.changed ? 'modified' : undefined}
-                    onClick={() => follow(child.drill)}
-                  >
-                    <span className="ad-type-name" title={child.label}>
-                      {child.label}
-                    </span>
-                    <span className="ad-type-place" title={child.detail}>
-                      {[
-                        scope.level === 'namespace' ? child.detail : `${child.types} 個型別`,
-                        'type' in child.drill ? '在類別圖查看' : undefined,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : tab === 'sequence' ? (
-          <nav className="ad-types" aria-label="入口">
-            <ListHeading
-              comparing={comparing}
-              changed={changedEntries}
-              total={flows.entries.length}
-              noun="入口"
-              scope={entryScope}
-              setScope={setEntryScope}
-              query={entryQuery}
-              setQuery={setEntryQuery}
-            />
-            {listedEntries.length ? (
-              <ul>
-                {listedEntries.map(each => (
-                  <li key={each.id}>
-                    <button
-                      type="button"
-                      className="ad-type"
-                      aria-pressed={each.id === entry}
-                      data-change={each.changed ? 'modified' : undefined}
-                      onClick={() => setEntryChosen(each.id)}
-                    >
-                      <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
-                        {each.ownerLabel}.{each.label}
-                      </span>
-                      <span className="ad-type-place" title={each.detail}>
-                        {[entryWords[each.kind], each.detail].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ad-none">
-                {flows.entries.length ? '沒有符合的入口。' : '這份抽取結果沒有入口：入口來自合併的 feature model。'}
-              </p>
-            )}
-          </nav>
-        ) : tab === 'erd' ? (
-          <nav className="ad-types" aria-label="資料表">
-            <button type="button" className="ad-type" aria-pressed={erdFocus === null} onClick={() => setTableChosen(null)}>
-              <span className="ad-type-name">全部資料表</span>
-              <span className="ad-type-place">只列鍵欄位{comparing ? '與有變更的欄位' : ''}</span>
-            </button>
-            <ListHeading
-              comparing={comparing}
-              changed={changedTables}
-              total={tables.length}
-              noun="資料表"
-              scope={tableScope}
-              setScope={setTableScope}
-              query={tableQuery}
-              setQuery={setTableQuery}
-            />
-            {listedTables.length ? (
-              <ul>
-                {listedTables.map((each: Table) => (
-                  <li key={each.id}>
-                    <button
-                      type="button"
-                      className="ad-type"
-                      aria-pressed={each.id === erdFocus}
-                      data-change={comparing && each.changed ? (each.status === 'unchanged' ? 'modified' : each.status) : undefined}
-                      onClick={() => {
-                        setTableChosen(each.id)
-                        pick(each.id)
-                      }}
-                    >
-                      <span className="ad-type-name" title={each.label}>
-                        {each.label}
-                      </span>
-                      <span className="ad-type-place">
-                        {[each.context.replace(/DbContext$/u, ''), `${each.columns.length} 個欄位`].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ad-none">沒有符合的資料表。</p>
-            )}
-          </nav>
-        ) : (
-          <nav className="ad-types" aria-label="寫入資料的入口">
-            <ListHeading
-              comparing={comparing}
-              changed={comparing ? flowEntries.filter(each => each.changed).length : 0}
-              total={dataflows?.size ?? 0}
-              noun="寫入資料的入口"
-              scope={entryScope}
-              setScope={setEntryScope}
-              query={entryQuery}
-              setQuery={setEntryQuery}
-            />
-            {flowEntries.length ? (
-              <ul>
-                {flowEntries.map(each => (
-                  <li key={each.id}>
-                    <button
-                      type="button"
-                      className="ad-type"
-                      aria-pressed={each.id === flowEntry}
-                      data-change={each.changed ? 'modified' : undefined}
-                      onClick={() => setEntryChosen(each.id)}
-                    >
-                      <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
-                        {each.ownerLabel}.{each.label}
-                      </span>
-                      <span className="ad-type-place" title={each.detail}>
-                        {[entryWords[each.kind], each.detail].filter(Boolean).join(' · ')}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ad-none">{dataflows?.size ? '沒有符合的入口。' : '沒有入口的流程把資料寫進資料表。'}</p>
-            )}
-          </nav>
-        )}
-      </aside>
-      <section
-        className="ad-diagram"
-        aria-label={{class: '類別圖', sequence: '循序圖', architecture: '架構圖', erd: 'ERD', dataflow: '資料流'}[tab]}
-        data-projections-content=""
-      >
-        {tab === 'class' && classDrawn ? (
-          <DiagramPane
-            back={backButton}
-            rendered={classDrawn.rendered}
-            edges={classDrawn.diagram.relationships}
-            centre="t0"
-            select={cardIn(classDrawn.typeOf, picked)}
-            onPick={pickCard(classDrawn.typeOf)}
-            controls={
-              <>
-                {classDrawn.hidden || allMembers ? (
-                  <button type="button" aria-pressed={allMembers} onClick={() => setAllMembers(!allMembers)}>
-                    {allMembers ? '只顯示變更的成員' : `顯示未變更的 ${classDrawn.hidden} 個成員`}
-                  </button>
-                ) : null}
-              </>
-            }
-            hint="點卡片可以看它的關係，或切換成焦點"
-            legend={
-              <Legend lines={classLines} kinds={new Set(classDrawn.diagram.relationships.map(each => each.kind))} comparing={comparing} />
-            }
-            actions={card => {
-              const type = classDrawn.typeOf.get(card)
-              if (!type) return null
-              return type === focus ? (
-                <span className="ad-actions-note">目前的焦點</span>
+      <div className="ad-view" style={{height}} data-detail={detail ? '' : undefined}>
+        <aside className="ad-side">
+          <FailedParts parts={failed} />
+          <DiagramNav tab={tab} setTab={setTab} changes={changes} database={database.tables.size > 0} />
+          {tab === 'class' ? (
+            <nav className="ad-types" aria-label={t('型別', 'Types')}>
+              <ListHeading
+                comparing={comparing}
+                changed={changedTypes}
+                total={types.length}
+                noun={t('型別', 'types')}
+                scope={typeScope}
+                setScope={setTypeScope}
+                query={typeQuery}
+                setQuery={setTypeQuery}
+              />
+              {listedTypes.length ? (
+                <ul>
+                  {listedTypes.map(type => (
+                    <li key={type.id}>
+                      <button
+                        type="button"
+                        className="ad-type"
+                        aria-pressed={type.id === focus}
+                        data-change={comparing && type.changed ? (type.status === 'unchanged' ? 'modified' : type.status) : undefined}
+                        onClick={() => choose(type.id)}
+                      >
+                        <span className="ad-type-name" title={type.label}>
+                          {type.label}
+                        </span>
+                        <span className="ad-type-place">
+                          {[placeOf(type), comparing ? changeNote(type) : undefined].filter(Boolean).join(' · ')}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <button type="button" onClick={() => refocus(type)}>
-                  設為焦點
-                </button>
-              )
-            }}
-          />
-        ) : null}
-        {tab === 'sequence' && sequenceDrawn && 'rendered' in sequenceDrawn ? (
-          <DiagramPane
-            back={backButton}
-            rendered={sequenceDrawn.rendered}
-            edges={sequenceDrawn.diagram.messages}
-            select={cardIn(sequenceDrawn.typeOf, picked)}
-            onPick={pickCard(sequenceDrawn.typeOf)}
-            controls={
-              <>
-                {sequenceDrawn.reached.length ? (
-                  <ParticipantFilter reached={sequenceDrawn.reached} overrides={overrides} setOverrides={setOverrides} />
-                ) : null}
-                {sequenceDrawn.truncated ? <span className="ad-note">只畫出前 {sequenceDrawn.diagram.messages.length} 則呼叫</span> : null}
-              </>
-            }
-            hint="點參與者可以看它的呼叫，或到類別圖查看"
-            legend={
-              <Legend
-                lines={sequenceLines}
-                kinds={new Set(sequenceDrawn.diagram.messages.map(each => each.variant ?? 'default'))}
+                <p className="ad-none">{t('沒有符合的型別。', 'No types match.')}</p>
+              )}
+            </nav>
+          ) : tab === 'architecture' ? (
+            <nav className="ad-types" aria-label={level}>
+              <ol className="ad-trail" aria-label={t('位置', 'Location')}>
+                {trailOf(scope).map((step, index, all) => (
+                  <li key={step.label}>
+                    {index < all.length - 1 ? (
+                      <button type="button" onClick={() => follow({scope: step.scope})}>
+                        {step.label}
+                      </button>
+                    ) : (
+                      <span aria-current="location">{step.label}</span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              <ListHeading
                 comparing={comparing}
+                changed={changedChildren}
+                total={children.length}
+                noun={level}
+                scope={childScope}
+                setScope={setChildScope}
+                query={childQuery}
+                setQuery={setChildQuery}
               />
-            }
-            actions={card => {
-              const type = sequenceDrawn.typeOf.get(card)
-              return type ? (
-                <button type="button" onClick={() => showClass(type)}>
-                  在類別圖查看
-                </button>
-              ) : null
-            }}
-          />
-        ) : null}
-        {tab === 'architecture' && architectureDrawn ? (
-          <DiagramPane
-            back={backButton}
-            rendered={architectureDrawn.rendered}
-            edges={architectureDrawn.diagram.connections}
-            select={cardIn(architectureTypes, picked)}
-            onPick={pickCard(architectureTypes)}
-            controls={
-              <>
-                {scope.level !== 'projects' ? (
-                  <button type="button" onClick={() => follow({scope: trailOf(scope).at(-2)!.scope})} title="回到上一層">
-                    ← {trailOf(scope).at(-2)!.label}
-                  </button>
-                ) : null}
-                {[
-                  architectureDrawn.rest ? `${architectureDrawn.rest} 個${level}併成「其他」` : '',
-                  architectureDrawn.thinned ? `省略 ${architectureDrawn.thinned} 條呼叫較少的線` : '',
-                  architectureDrawn.omitted ? `${architectureDrawn.omitted} 條線放不下` : '',
-                ]
-                  .filter(Boolean)
-                  .map(text => (
-                    <span key={text} className="ad-note">
-                      {text}
-                    </span>
+              <ul>
+                {listedChildren.map(child => (
+                  <li key={child.key}>
+                    <button
+                      type="button"
+                      className="ad-type"
+                      data-change={comparing && child.changed ? 'modified' : undefined}
+                      onClick={() => follow(child.drill)}
+                    >
+                      <span className="ad-type-name" title={child.label}>
+                        {child.label}
+                      </span>
+                      <span className="ad-type-place" title={child.detail}>
+                        {[
+                          scope.level === 'namespace' ? child.detail : t(`${child.types} 個型別`, `${child.types} types`),
+                          'type' in child.drill ? t('在類別圖查看', 'View in the class diagram') : undefined,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ) : tab === 'sequence' ? (
+            <nav className="ad-types" aria-label={t('入口', 'Entries')}>
+              <ListHeading
+                comparing={comparing}
+                changed={changedEntries}
+                total={flows.entries.length}
+                noun={t('入口', 'entries')}
+                scope={entryScope}
+                setScope={setEntryScope}
+                query={entryQuery}
+                setQuery={setEntryQuery}
+              />
+              {listedEntries.length ? (
+                <ul>
+                  {listedEntries.map(each => (
+                    <li key={each.id}>
+                      <button
+                        type="button"
+                        className="ad-type"
+                        aria-pressed={each.id === entry}
+                        data-change={each.changed ? 'modified' : undefined}
+                        onClick={() => setEntryChosen(each.id)}
+                      >
+                        <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
+                          {each.ownerLabel}.{each.label}
+                        </span>
+                        <span className="ad-type-place" title={each.detail}>
+                          {[entryWords()[each.kind], each.detail].filter(Boolean).join(' · ')}
+                        </span>
+                      </button>
+                    </li>
                   ))}
-              </>
-            }
-            hint="點元件可以往下一層，或到類別圖查看"
-            legend={
-              <Legend
-                lines={architectureLines}
-                kinds={new Set(architectureDrawn.diagram.connections.map(each => each.variant ?? 'default'))}
-                comparing={comparing}
-              />
-            }
-            actions={card => {
-              const drill = architectureDrawn.drill.get(card)
-              if (!drill) return null
-              return (
-                <button type="button" onClick={() => follow(drill)}>
-                  {'type' in drill ? '在類別圖查看' : '進入'}
-                </button>
-              )
-            }}
-          />
-        ) : null}
-        {tab === 'sequence' && sequenceDrawn && !('rendered' in sequenceDrawn) ? (
-          <p className="ad-none">
-            這個入口沒有呼叫其他型別、外部服務或資料庫。
-            {sequenceDrawn.reached.some(each => !each.shown) ? (
-              <button
-                type="button"
-                className="ad-inline"
-                onClick={() => setOverrides(new Map([...overrides, ...sequenceDrawn.reached.map(each => [each.key, true] as const)]))}
-              >
-                顯示隱藏的參與者（{sequenceDrawn.reached.filter(each => !each.shown).length}）
+                </ul>
+              ) : (
+                <p className="ad-none">
+                  {flows.entries.length
+                    ? t('沒有符合的入口。', 'No entries match.')
+                    : t(
+                        '這份抽取結果沒有入口：入口來自合併的 feature model。',
+                        'This extraction has no entries: they come from a merged feature model.',
+                      )}
+                </p>
+              )}
+            </nav>
+          ) : tab === 'erd' ? (
+            <nav className="ad-types" aria-label={t('資料表', 'Tables')}>
+              <button type="button" className="ad-type" aria-pressed={erdFocus === null} onClick={() => setTableChosen(null)}>
+                <span className="ad-type-name">{t('全部資料表', 'All tables')}</span>
+                <span className="ad-type-place">
+                  {comparing ? t('只列鍵欄位與有變更的欄位', 'Key and changed columns only') : t('只列鍵欄位', 'Key columns only')}
+                </span>
               </button>
-            ) : null}
-          </p>
-        ) : null}
-        {tab === 'erd' && erdDrawn ? (
-          <DiagramPane
-            back={backButton}
-            rendered={erdDrawn.rendered}
-            edges={erdDrawn.drawn?.diagram.relationships ?? []}
-            centre={erdFocus && erdDrawn.drawn ? cardIn(erdTables, erdFocus) : undefined}
-            select={cardIn(erdTables, picked)}
-            onPick={pickCard(erdTables)}
-            controls={erdDrawn.drawn?.rest ? <span className="ad-note">另有 {erdDrawn.drawn.rest} 張相關的表沒有畫出</span> : null}
-            hint="點資料表可以看它的欄位、寫入它的入口，或以它為中心"
-            actions={card => {
-              const table = erdTables.get(card)
-              if (!table || table === erdFocus) return null
-              return (
-                <button type="button" onClick={() => setTableChosen(table)}>
-                  以它為中心
-                </button>
-              )
-            }}
-          />
-        ) : null}
-        {tab === 'dataflow' && dataflowDrawn && flowMade ? (
-          <DiagramPane
-            back={backButton}
-            rendered={dataflowDrawn.rendered}
-            edges={flowMade.diagram.flows}
-            select={cardIn(flowMade.subjectOf, picked)}
-            onPick={pickCard(flowMade.subjectOf)}
-            controls={
-              <>
-                {[
-                  flowMade.folded ? `${flowMade.folded} 個型別或資料表併成「其他」` : '',
-                  flowMade.backward ? `省略 ${flowMade.backward} 條往回的資料流（例如填回應）` : '',
-                  dataflowDrawn.omitted ? `${dataflowDrawn.omitted} 條線放不下` : '',
-                ]
-                  .filter(Boolean)
-                  .map(text => (
-                    <span key={text} className="ad-note">
-                      {text}
-                    </span>
+              <ListHeading
+                comparing={comparing}
+                changed={changedTables}
+                total={tables.length}
+                noun={t('資料表', 'tables')}
+                scope={tableScope}
+                setScope={setTableScope}
+                query={tableQuery}
+                setQuery={setTableQuery}
+              />
+              {listedTables.length ? (
+                <ul>
+                  {listedTables.map((each: Table) => (
+                    <li key={each.id}>
+                      <button
+                        type="button"
+                        className="ad-type"
+                        aria-pressed={each.id === erdFocus}
+                        data-change={comparing && each.changed ? (each.status === 'unchanged' ? 'modified' : each.status) : undefined}
+                        onClick={() => {
+                          setTableChosen(each.id)
+                          pick(each.id)
+                        }}
+                      >
+                        <span className="ad-type-name" title={each.label}>
+                          {each.label}
+                        </span>
+                        <span className="ad-type-place">
+                          {[each.context.replace(/DbContext$/u, ''), t(`${each.columns.length} 個欄位`, `${each.columns.length} columns`)]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </button>
+                    </li>
                   ))}
-              </>
-            }
-            hint="線上是搬移的欄位，多個時寫數量；點型別或資料表看細節"
-            actions={card => {
-              const subject = flowMade.subjectOf.get(card)
-              if (!subject) return null
-              return database.tables.has(subject) ? (
-                <button type="button" onClick={() => showTable(subject)}>
-                  在 ERD 查看
-                </button>
-              ) : code.types.has(subject) ? (
+                </ul>
+              ) : (
+                <p className="ad-none">{t('沒有符合的資料表。', 'No tables match.')}</p>
+              )}
+            </nav>
+          ) : (
+            <nav className="ad-types" aria-label={t('寫入資料的入口', 'Entries that write data')}>
+              <ListHeading
+                comparing={comparing}
+                changed={comparing ? flowEntries.filter(each => each.changed).length : 0}
+                total={dataflows?.size ?? 0}
+                noun={t('寫入資料的入口', 'entries that write data')}
+                scope={entryScope}
+                setScope={setEntryScope}
+                query={entryQuery}
+                setQuery={setEntryQuery}
+              />
+              {flowEntries.length ? (
+                <ul>
+                  {flowEntries.map(each => (
+                    <li key={each.id}>
+                      <button
+                        type="button"
+                        className="ad-type"
+                        aria-pressed={each.id === flowEntry}
+                        data-change={each.changed ? 'modified' : undefined}
+                        onClick={() => setEntryChosen(each.id)}
+                      >
+                        <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
+                          {each.ownerLabel}.{each.label}
+                        </span>
+                        <span className="ad-type-place" title={each.detail}>
+                          {[entryWords()[each.kind], each.detail].filter(Boolean).join(' · ')}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ad-none">
+                  {dataflows?.size
+                    ? t('沒有符合的入口。', 'No entries match.')
+                    : t('沒有入口的流程把資料寫進資料表。', "No entry's flow writes data to a table.")}
+                </p>
+              )}
+            </nav>
+          )}
+        </aside>
+        <section className="ad-diagram" aria-label={diagrams.find(each => each.tab === tab)?.label} data-projections-content="">
+          {tab === 'class' && classDrawn ? (
+            <DiagramPane
+              back={backButton}
+              rendered={classDrawn.rendered}
+              edges={classDrawn.diagram.relationships}
+              centre="t0"
+              select={cardIn(classDrawn.typeOf, picked)}
+              onPick={pickCard(classDrawn.typeOf)}
+              controls={
+                <>
+                  {classDrawn.hidden || allMembers ? (
+                    <button type="button" aria-pressed={allMembers} onClick={() => setAllMembers(!allMembers)}>
+                      {allMembers
+                        ? t('只顯示變更的成員', 'Show changed members only')
+                        : t(`顯示未變更的 ${classDrawn.hidden} 個成員`, `Show ${classDrawn.hidden} unchanged members`)}
+                    </button>
+                  ) : null}
+                </>
+              }
+              hint={t('點卡片可以看它的關係，或切換成焦點', 'Click a card to see its relationships, or to focus on it')}
+              legend={
+                <Legend lines={classLines} kinds={new Set(classDrawn.diagram.relationships.map(each => each.kind))} comparing={comparing} />
+              }
+              actions={card => {
+                const type = classDrawn.typeOf.get(card)
+                if (!type) return null
+                return type === focus ? (
+                  <span className="ad-actions-note">{t('目前的焦點', 'In focus')}</span>
+                ) : (
+                  <button type="button" onClick={() => refocus(type)}>
+                    {t('設為焦點', 'Focus on it')}
+                  </button>
+                )
+              }}
+            />
+          ) : null}
+          {tab === 'sequence' && sequenceDrawn && 'rendered' in sequenceDrawn ? (
+            <DiagramPane
+              back={backButton}
+              rendered={sequenceDrawn.rendered}
+              edges={sequenceDrawn.diagram.messages}
+              select={cardIn(sequenceDrawn.typeOf, picked)}
+              onPick={pickCard(sequenceDrawn.typeOf)}
+              controls={
+                <>
+                  {sequenceDrawn.reached.length ? (
+                    <ParticipantFilter reached={sequenceDrawn.reached} overrides={overrides} setOverrides={setOverrides} />
+                  ) : null}
+                  {sequenceDrawn.truncated ? (
+                    <span className="ad-note">
+                      {t(
+                        `只畫出前 ${sequenceDrawn.diagram.messages.length} 則呼叫`,
+                        `Only the first ${sequenceDrawn.diagram.messages.length} calls are drawn`,
+                      )}
+                    </span>
+                  ) : null}
+                </>
+              }
+              hint={t('點參與者可以看它的呼叫，或到類別圖查看', 'Click a participant to see its calls, or view it in the class diagram')}
+              legend={
+                <Legend
+                  lines={sequenceLines}
+                  kinds={new Set(sequenceDrawn.diagram.messages.map(each => each.variant ?? 'default'))}
+                  comparing={comparing}
+                />
+              }
+              actions={card => {
+                const type = sequenceDrawn.typeOf.get(card)
+                return type ? (
+                  <button type="button" onClick={() => showClass(type)}>
+                    {t('在類別圖查看', 'View in the class diagram')}
+                  </button>
+                ) : null
+              }}
+            />
+          ) : null}
+          {tab === 'architecture' && architectureDrawn ? (
+            <DiagramPane
+              back={backButton}
+              rendered={architectureDrawn.rendered}
+              edges={architectureDrawn.diagram.connections}
+              select={cardIn(architectureTypes, picked)}
+              onPick={pickCard(architectureTypes)}
+              controls={
+                <>
+                  {scope.level !== 'projects' ? (
+                    <button
+                      type="button"
+                      onClick={() => follow({scope: trailOf(scope).at(-2)!.scope})}
+                      title={t('回到上一層', 'Up a level')}
+                    >
+                      ← {trailOf(scope).at(-2)!.label}
+                    </button>
+                  ) : null}
+                  {[
+                    architectureDrawn.rest
+                      ? t(`${architectureDrawn.rest} 個${level}併成「其他」`, `${architectureDrawn.rest} ${level} merged into "Other"`)
+                      : '',
+                    architectureDrawn.thinned
+                      ? t(
+                          `省略 ${architectureDrawn.thinned} 條呼叫較少的線`,
+                          `${architectureDrawn.thinned} lines with fewer calls left out`,
+                        )
+                      : '',
+                    architectureDrawn.omitted
+                      ? t(`${architectureDrawn.omitted} 條線放不下`, `${architectureDrawn.omitted} lines don't fit`)
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .map(text => (
+                      <span key={text} className="ad-note">
+                        {text}
+                      </span>
+                    ))}
+                </>
+              }
+              hint={t('點元件可以往下一層，或到類別圖查看', 'Click a component to go a level down, or view it in the class diagram')}
+              legend={
+                <Legend
+                  lines={architectureLines}
+                  kinds={new Set(architectureDrawn.diagram.connections.map(each => each.variant ?? 'default'))}
+                  comparing={comparing}
+                />
+              }
+              actions={card => {
+                const drill = architectureDrawn.drill.get(card)
+                if (!drill) return null
+                return (
+                  <button type="button" onClick={() => follow(drill)}>
+                    {'type' in drill ? t('在類別圖查看', 'View in the class diagram') : t('進入', 'Open')}
+                  </button>
+                )
+              }}
+            />
+          ) : null}
+          {tab === 'sequence' && sequenceDrawn && !('rendered' in sequenceDrawn) ? (
+            <p className="ad-none">
+              {t('這個入口沒有呼叫其他型別、外部服務或資料庫。', 'This entry calls no other type, outside service or database.')}
+              {sequenceDrawn.reached.some(each => !each.shown) ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    setTab('class')
-                    choose(subject)
-                  }}
+                  className="ad-inline"
+                  onClick={() => setOverrides(new Map([...overrides, ...sequenceDrawn.reached.map(each => [each.key, true] as const)]))}
                 >
-                  在類別圖查看
+                  {t('顯示隱藏的參與者', 'Show hidden participants')} ({sequenceDrawn.reached.filter(each => !each.shown).length})
                 </button>
-              ) : null
-            }}
-          />
-        ) : null}
-        {tab === 'dataflow' && dataflows && !flowMade ? <p className="ad-none">選一個入口，這裡會畫出它的資料寫到哪些欄位。</p> : null}
-      </section>
-      {detail}
-    </div>
+              ) : null}
+            </p>
+          ) : null}
+          {tab === 'erd' && erdDrawn ? (
+            <DiagramPane
+              back={backButton}
+              rendered={erdDrawn.rendered}
+              edges={erdDrawn.drawn?.diagram.relationships ?? []}
+              centre={erdFocus && erdDrawn.drawn ? cardIn(erdTables, erdFocus) : undefined}
+              select={cardIn(erdTables, picked)}
+              onPick={pickCard(erdTables)}
+              controls={
+                erdDrawn.drawn?.rest ? (
+                  <span className="ad-note">
+                    {t(`另有 ${erdDrawn.drawn.rest} 張相關的表沒有畫出`, `${erdDrawn.drawn.rest} related tables not drawn`)}
+                  </span>
+                ) : null
+              }
+              hint={t(
+                '點資料表可以看它的欄位、寫入它的入口，或以它為中心',
+                'Click a table to see its columns and the entries that write it, or to center on it',
+              )}
+              actions={card => {
+                const table = erdTables.get(card)
+                if (!table || table === erdFocus) return null
+                return (
+                  <button type="button" onClick={() => setTableChosen(table)}>
+                    {t('以它為中心', 'Center on it')}
+                  </button>
+                )
+              }}
+            />
+          ) : null}
+          {tab === 'dataflow' && dataflowDrawn && flowMade ? (
+            <DiagramPane
+              back={backButton}
+              rendered={dataflowDrawn.rendered}
+              edges={flowMade.diagram.flows}
+              select={cardIn(flowMade.subjectOf, picked)}
+              onPick={pickCard(flowMade.subjectOf)}
+              controls={
+                <>
+                  {[
+                    flowMade.folded
+                      ? t(`${flowMade.folded} 個型別或資料表併成「其他」`, `${flowMade.folded} types or tables merged into "Other"`)
+                      : '',
+                    flowMade.backward
+                      ? t(
+                          `省略 ${flowMade.backward} 條往回的資料流（例如填回應）`,
+                          `${flowMade.backward} backward flows left out (filling a response, for example)`,
+                        )
+                      : '',
+                    dataflowDrawn.omitted ? t(`${dataflowDrawn.omitted} 條線放不下`, `${dataflowDrawn.omitted} lines don't fit`) : '',
+                  ]
+                    .filter(Boolean)
+                    .map(text => (
+                      <span key={text} className="ad-note">
+                        {text}
+                      </span>
+                    ))}
+                </>
+              }
+              hint={t(
+                '線上是搬移的欄位，多個時寫數量；點型別或資料表看細節',
+                'Lines name the columns moved, or their count; click a type or table for details',
+              )}
+              actions={card => {
+                const subject = flowMade.subjectOf.get(card)
+                if (!subject) return null
+                return database.tables.has(subject) ? (
+                  <button type="button" onClick={() => showTable(subject)}>
+                    {t('在 ERD 查看', 'View in the ERD')}
+                  </button>
+                ) : code.types.has(subject) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('class')
+                      choose(subject)
+                    }}
+                  >
+                    {t('在類別圖查看', 'View in the class diagram')}
+                  </button>
+                ) : null
+              }}
+            />
+          ) : null}
+          {tab === 'dataflow' && dataflows && !flowMade ? (
+            <p className="ad-none">
+              {t('選一個入口，這裡會畫出它的資料寫到哪些欄位。', 'Choose an entry to draw which columns its data is written to.')}
+            </p>
+          ) : null}
+        </section>
+        {detail}
+      </div>
     </SavingContext>
   )
 }

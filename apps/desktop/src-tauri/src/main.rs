@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod environment;
+mod language;
 mod recent;
 mod setup;
 mod viewer;
@@ -10,12 +11,17 @@ mod viewer;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tauri::menu::{MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+use crate::language::{Language, text};
+
 /// The start page's URL, to return to it from a viewer.
 struct StartPage(Url);
+
+/// The query parameter that tells a viewer page the language to speak; it keeps it for the pages after.
+const LOCALE_PARAMETER: &str = "driftmap-locale";
 
 /// The address a viewer page's "Repositories" button opens, which the window turns into a return to the start page.
 const START_LINK: &str = "driftmap://start";
@@ -29,8 +35,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(viewer::Viewer::default())
-        .invoke_handler(tauri::generate_handler![choose_repository, open_repository, recent_repositories, save_file])
+        .invoke_handler(tauri::generate_handler![choose_repository, open_repository, recent_repositories, save_file, current_language])
         .setup(|app| {
+            language::load(app.handle());
             let handle = app.handle().clone();
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Driftmap")
@@ -47,20 +54,7 @@ fn main() {
                 })
                 .build()?;
             app.manage(StartPage(window.url()?));
-            let open = MenuItemBuilder::with_id("open", "Open Repository…").accelerator("CmdOrCtrl+O").build(app)?;
-            let start = MenuItemBuilder::with_id("start", "Start Page").accelerator("CmdOrCtrl+Shift+O").build(app)?;
-            let application = SubmenuBuilder::new(app, "Driftmap").about(None).separator().quit().build()?;
-            let file = SubmenuBuilder::new(app, "File").item(&open).item(&start).separator().close_window().build()?;
-            let edit = SubmenuBuilder::new(app, "Edit")
-                .undo()
-                .redo()
-                .separator()
-                .cut()
-                .copy()
-                .paste()
-                .select_all()
-                .build()?;
-            app.set_menu(MenuBuilder::new(app).items(&[&application, &file, &edit]).build()?)?;
+            app.set_menu(menu(app.handle())?)?;
             Ok(())
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -69,6 +63,8 @@ fn main() {
                 tauri::async_runtime::spawn(async move { report(&app, choose(&app).await) });
             }
             "start" => show_start(app),
+            "language-zh" => choose_language(app, Language::Chinese),
+            "language-en" => choose_language(app, Language::English),
             _ => {}
         })
         .build(tauri::generate_context!())
@@ -78,6 +74,72 @@ fn main() {
             app.state::<viewer::Viewer>().stop();
         }
     });
+}
+
+/// The app's menus, in the language now.
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let open = MenuItemBuilder::with_id("open", text("開啟專案…", "Open Repository…")).accelerator("CmdOrCtrl+O").build(app)?;
+    let start = MenuItemBuilder::with_id("start", text("起始頁", "Start Page")).accelerator("CmdOrCtrl+Shift+O").build(app)?;
+    let chinese = language::chinese();
+    let zh = CheckMenuItemBuilder::with_id("language-zh", "繁體中文").checked(chinese).build(app)?;
+    let en = CheckMenuItemBuilder::with_id("language-en", "English").checked(!chinese).build(app)?;
+    let application = SubmenuBuilder::new(app, "Driftmap")
+        .about(None)
+        .separator()
+        .quit_with_text(text("結束 Driftmap", "Quit Driftmap"))
+        .build()?;
+    let file = SubmenuBuilder::new(app, text("檔案", "File"))
+        .item(&open)
+        .item(&start)
+        .separator()
+        .close_window_with_text(text("關閉視窗", "Close Window"))
+        .build()?;
+    let edit = SubmenuBuilder::new(app, text("編輯", "Edit"))
+        .undo_with_text(text("還原", "Undo"))
+        .redo_with_text(text("重做", "Redo"))
+        .separator()
+        .cut_with_text(text("剪下", "Cut"))
+        .copy_with_text(text("拷貝", "Copy"))
+        .paste_with_text(text("貼上", "Paste"))
+        .select_all_with_text(text("全選", "Select All"))
+        .build()?;
+    let languages = SubmenuBuilder::new(app, text("語言", "Language")).item(&zh).item(&en).build()?;
+    MenuBuilder::new(app).items(&[&application, &file, &edit, &languages]).build()
+}
+
+/// Speaks `language` from now on: the menus, the start page, and the viewer page shown, which reloads in it.
+fn choose_language(app: &AppHandle, chosen: Language) {
+    language::choose(app, chosen);
+    if let Ok(menu) = menu(app) {
+        let _ = app.set_menu(menu);
+    }
+    let _ = app.emit("language", chosen.tag());
+    let Some(window) = app.get_webview_window("main") else { return };
+    if let Ok(url) = window.url()
+        && url.host_str() == Some("127.0.0.1")
+    {
+        let _ = window.navigate(localized(url));
+    }
+}
+
+/// `url` with the language now, for a viewer page to speak it.
+fn localized(mut url: Url) -> Url {
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(key, _)| key != LOCALE_PARAMETER)
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect();
+    url.query_pairs_mut()
+        .clear()
+        .extend_pairs(kept)
+        .append_pair(LOCALE_PARAMETER, language::current().tag());
+    url
+}
+
+/// The language the start page speaks, as a BCP 47 tag.
+#[tauri::command]
+fn current_language() -> &'static str {
+    language::current().tag()
 }
 
 /// Stops the viewer and shows the start page.
@@ -114,7 +176,13 @@ async fn save_file(app: AppHandle, name: String, data: String) -> Result<Option<
         return Ok(None);
     };
     let path = path.into_path().map_err(|error| error.to_string())?;
-    std::fs::write(&path, bytes).map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    std::fs::write(&path, bytes).map_err(|error| {
+        if language::chinese() {
+            format!("無法寫入 {}：{error}", path.display())
+        } else {
+            format!("{} could not be written: {error}", path.display())
+        }
+    })?;
     Ok(Some(path.display().to_string()))
 }
 
@@ -125,7 +193,7 @@ fn recent_repositories(app: AppHandle) -> Vec<String> {
 }
 
 async fn choose(app: &AppHandle) -> Result<(), String> {
-    let Some(folder) = app.dialog().file().set_title("Open a repository").blocking_pick_folder() else {
+    let Some(folder) = app.dialog().file().set_title(text("開啟專案", "Open a repository")).blocking_pick_folder() else {
         return Ok(());
     };
     let folder = folder.into_path().map_err(|error| error.to_string())?;
@@ -140,14 +208,14 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
         return Ok(());
     }
     recent::remember(app, &root);
-    status(app, "Checking the repository's projections…");
+    status(app, text("正在檢查專案的 projections…", "Checking the repository's projections…"));
     setup::ensure_definitions(app, &root, |text| status(app, text)).await?;
-    status(app, "Starting the viewer…");
+    status(app, text("正在啟動檢視器…", "Starting the viewer…"));
     let projection = setup::review_projection(&root);
     let url = app.state::<viewer::Viewer>().start(app, &root, projection.as_deref()).await?;
     let url = Url::parse(&url).map_err(|error| format!("The viewer gave an invalid address {url}: {error}"))?;
     let window = app.get_webview_window("main").ok_or("The main window is missing")?;
-    window.navigate(url).map_err(|error| error.to_string())?;
+    window.navigate(localized(url)).map_err(|error| error.to_string())?;
     let name = root.file_name().map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());
     let _ = window.set_title(&format!("{name} — Driftmap"));
     Ok(())
@@ -160,9 +228,19 @@ fn repository_root(folder: &Path) -> Result<PathBuf, String> {
         .current_dir(folder)
         .envs(environment::login())
         .output()
-        .map_err(|error| format!("Git is needed to open a repository, and it could not run: {error}"))?;
+        .map_err(|error| {
+            if language::chinese() {
+                format!("開啟專案需要 Git，但 Git 無法執行：{error}")
+            } else {
+                format!("Git is needed to open a repository, and it could not run: {error}")
+            }
+        })?;
     if !output.status.success() {
-        return Err(format!("{} is not in a Git repository", folder.display()));
+        return Err(if language::chinese() {
+            format!("{} 不在 Git repository 裡", folder.display())
+        } else {
+            format!("{} is not in a Git repository", folder.display())
+        });
     }
     Ok(PathBuf::from(String::from_utf8_lossy(&output.stdout).trim()))
 }
@@ -170,13 +248,23 @@ fn repository_root(folder: &Path) -> Result<PathBuf, String> {
 /// Whether the person trusts the repository: extracting builds it with its own toolchain, which runs its code.
 fn confirm_trust(app: &AppHandle, root: &Path) -> bool {
     app.dialog()
-        .message(format!(
-            "To draw {}, Driftmap builds its projects with their own .NET and Node.js toolchains, which runs code from the repository (its build scripts and MSBuild targets, for example).\n\nOpen it only if you trust it.",
-            root.display()
-        ))
-        .title("Trust this repository?")
+        .message(if language::chinese() {
+            format!(
+                "為了畫出 {} 的架構，Driftmap 會用它自己的 .NET 與 Node.js 工具鏈建置專案，這會執行 repository 裡的程式碼（例如建置腳本與 MSBuild targets）。\n\n只開啟你信任的專案。",
+                root.display()
+            )
+        } else {
+            format!(
+                "To draw {}, Driftmap builds its projects with their own .NET and Node.js toolchains, which runs code from the repository (its build scripts and MSBuild targets, for example).\n\nOpen it only if you trust it.",
+                root.display()
+            )
+        })
+        .title(text("信任這個專案？", "Trust this repository?"))
         .kind(MessageDialogKind::Warning)
-        .buttons(MessageDialogButtons::OkCancelCustom("Trust and Open".into(), "Cancel".into()))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            text("信任並開啟", "Trust and Open").into(),
+            text("取消", "Cancel").into(),
+        ))
         .blocking_show()
 }
 

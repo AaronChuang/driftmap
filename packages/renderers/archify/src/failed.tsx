@@ -1,5 +1,6 @@
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
+import {t} from './words.js'
 
 /** A part of the feature model its runner couldn't extract, which the diagrams leave out. */
 export interface FailedPart {
@@ -37,7 +38,10 @@ export function reasonOf(error: string): string {
   const first = error.split('\n', 1)[0] ?? error
   const exception = /\b[\w.]*Exception: (.+)$/mu.exec(error)
   if (exception?.[1]) return exception[1].trim()
-  const clauses = first.split(': ').map(clause => clause.trim()).filter(Boolean)
+  const clauses = first
+    .split(': ')
+    .map(clause => clause.trim())
+    .filter(Boolean)
   return clauses.at(-1) ?? first
 }
 
@@ -46,15 +50,17 @@ export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
   if (parts.length === 0) return null
   return (
     <details className="ad-failed">
-      <summary>{parts.length} 個部分沒有抽取成功，圖上不含它們</summary>
+      <summary>
+        {t(`${parts.length} 個部分沒有抽取成功，圖上不含它們`, `${parts.length} parts weren't extracted, so the diagrams leave them out`)}
+      </summary>
       <ul>
         {parts.map(part => (
           <li key={part.name}>
             <code>{part.name}</code>
-            {part.extractor ? `（${part.extractor}）` : ''}
+            {part.extractor ? t(`（${part.extractor}）`, ` (${part.extractor})`) : ''}
             <p>{reasonOf(part.error)}</p>
             <details>
-              <summary>完整訊息</summary>
+              <summary>{t('完整訊息', 'Full message')}</summary>
               <pre>{part.error}</pre>
             </details>
           </li>

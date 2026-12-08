@@ -1,6 +1,7 @@
 import {useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode} from 'react'
 import type {Rendered} from './archify/render.js'
 import {SavingContext, backgroundOf, diagramPng, fileName} from './export.js'
+import {t} from './words.js'
 
 const minimumScale = 0.1
 const maximumScale = 3
@@ -165,22 +166,31 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
         {controls}
         <span className="ad-hint">{hint}</span>
         {legend}
-        <div className="ad-zoom" role="group" aria-label="縮放">
-          <button type="button" onClick={() => zoomBy(1 / 1.25)} disabled={scale <= minimumScale} aria-label="縮小">
+        <div className="ad-zoom" role="group" aria-label={t('縮放', 'Zoom')}>
+          <button type="button" onClick={() => zoomBy(1 / 1.25)} disabled={scale <= minimumScale} aria-label={t('縮小', 'Zoom out')}>
             −
           </button>
-          <button type="button" onClick={() => setZoom(1)} aria-label="實際大小">
+          <button type="button" onClick={() => setZoom(1)} aria-label={t('實際大小', 'Actual size')}>
             {Math.round(scale * 100)}%
           </button>
-          <button type="button" onClick={() => zoomBy(1.25)} disabled={scale >= maximumScale} aria-label="放大">
+          <button type="button" onClick={() => zoomBy(1.25)} disabled={scale >= maximumScale} aria-label={t('放大', 'Zoom in')}>
             +
           </button>
           <button type="button" aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>
-            符合畫面
+            {t('符合畫面', 'Fit')}
           </button>
           {saving && size ? (
-            <button type="button" onClick={savePng} disabled={saved === 'saving'} title="把整張圖存成 PNG 圖片">
-              {saved === 'saving' ? '匯出中…' : saved === 'failed' ? '匯出失敗' : '匯出 PNG'}
+            <button
+              type="button"
+              onClick={savePng}
+              disabled={saved === 'saving'}
+              title={t('把整張圖存成 PNG 圖片', 'Save the whole diagram as a PNG image')}
+            >
+              {saved === 'saving'
+                ? t('匯出中…', 'Saving…')
+                : saved === 'failed'
+                  ? t('匯出失敗', 'Could not save')
+                  : t('匯出 PNG', 'Save PNG')}
             </button>
           ) : null}
         </div>
@@ -205,7 +215,7 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
                 style={{left: actionsAt.left, top: actionsAt.top}}
               >
                 {offered}
-                <button type="button" onClick={() => pick(null)} aria-label="取消選取">
+                <button type="button" onClick={() => pick(null)} aria-label={t('取消選取', 'Clear the selection')}>
                   ✕
                 </button>
               </div>
@@ -213,7 +223,7 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
           </div>
         ) : (
           <div className="ad-problems">
-            <p>Archify 沒辦法畫出這張圖：</p>
+            <p>{t('Archify 沒辦法畫出這張圖：', "Archify couldn't draw this diagram:")}</p>
             <ul>
               {rendered.problems.map(problem => (
                 <li key={problem}>{problem}</li>

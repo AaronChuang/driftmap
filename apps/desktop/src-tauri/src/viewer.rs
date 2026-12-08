@@ -8,6 +8,7 @@ use tauri_plugin_shell::ShellExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 
 use crate::environment;
+use crate::language;
 
 /// The running viewer process, if this app started one.
 #[derive(Default)]
@@ -30,7 +31,13 @@ impl Viewer {
             .current_dir(root)
             .envs(environment::login())
             .spawn()
-            .map_err(|error| format!("The viewer could not start: {error}"))?;
+            .map_err(|error| {
+                if language::chinese() {
+                    format!("檢視器無法啟動：{error}")
+                } else {
+                    format!("The viewer could not start: {error}")
+                }
+            })?;
         *self.0.lock().expect("viewer lock") = Some(child);
         // `projections view` prints the page's URL first, then serves until it is stopped. When a viewer already runs
         // for the repository (one an earlier run of the app left behind), it prints that viewer's URL and exits.
@@ -59,10 +66,11 @@ impl Viewer {
         }
         self.0.lock().expect("viewer lock").take();
         let errors = errors.trim();
-        Err(if errors.is_empty() {
-            "The viewer stopped before it was ready, without saying why.".to_owned()
-        } else {
-            format!("The viewer stopped before it was ready:\n{errors}")
+        Err(match (errors.is_empty(), language::chinese()) {
+            (true, true) => "檢視器在準備好之前就停止了，沒有說明原因。".to_owned(),
+            (true, false) => "The viewer stopped before it was ready, without saying why.".to_owned(),
+            (false, true) => format!("檢視器在準備好之前就停止了：\n{errors}"),
+            (false, false) => format!("The viewer stopped before it was ready:\n{errors}"),
         })
     }
 
