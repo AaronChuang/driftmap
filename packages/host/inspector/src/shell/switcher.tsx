@@ -1,4 +1,5 @@
 import {Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react'
+import {AdvancedHeading} from './advanced-heading.js'
 import {activeOption, stepOption} from './switcher-index.js'
 import {Button, ScopedRoot, ToolbarButton, cn} from '@githubnext/projections-host/ui/components'
 import {Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, PanelLeft, Search, ShieldAlert} from 'lucide-react'
@@ -299,17 +300,9 @@ export function SwitcherPopup({
             )}
             {shown.map((item, position) => {
               const isCurrent = item.id === current
-              const advancedStart = item.advanced && !shown[position - 1]?.advanced
               return (
                 <Fragment key={item.id}>
-                  {advancedStart && (
-                    <div
-                      role="presentation"
-                      className="pj:mt-1 pj:border-t pj:px-2 pj:pt-2 pj:pb-1 pj:text-[11px] pj:font-semibold pj:text-muted-foreground"
-                    >
-                      Advanced
-                    </div>
-                  )}
+                  <AdvancedHeading items={shown} position={position} />
                   {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- options are chosen with the keys through the search field, which keeps focus (`aria-activedescendant`), and with a click. */}
                   <div
                     id={`${id}-option-${position}`}

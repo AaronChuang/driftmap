@@ -111,6 +111,8 @@ tables:
           - packages/renderers/agentic-workflows
           - packages/renderers/github-actions
           - packages/renderers/text-diff
+          - packages/renderers/archify
+          - packages/renderers/feature-slice
       - key: packages/integrations/vscode
         production: [packages/machine, packages/host/vscode-ui, packages/host/inspector]
       # The CLI embeds the Inspector, the renderer checks, the TypeScript helper and the SDK's extractor helpers (for

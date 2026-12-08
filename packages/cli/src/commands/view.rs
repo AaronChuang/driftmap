@@ -11,6 +11,8 @@ use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Subcommand, ValueEnum};
 use serde_json::{Value, json};
 
+mod replace;
+
 use super::serve::repository_options;
 use super::view_process::{open_browser, running_viewer, same_port, start_viewer, stop_viewer};
 use super::{FocusOn, ImageMode, Sources, Theme};
@@ -363,14 +365,12 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         same_port(record, port)?;
     }
     let url = match (running, start) {
-        // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked).
-        (Some(record), Some((true, _))) if !record.trust => start_viewer(root, true, None).await?,
-        // A viewer another build started is replaced the same way: the new one stops it and takes its address.
-        (Some(record), Some((trust, _))) if record.build.as_deref() != Some(assets::build_identity()) => {
-            eprintln!("Replacing the viewer started by another build of projections.");
-            start_viewer(root, trust || record.trust, None).await?
-        }
-        (Some(record), _) => record.url,
+        // A viewer to replace (see `replace::replacement`) is replaced at its URL (its port, which `same_port` checked).
+        (Some(record), Some((trust, _))) => match replace::replacement(&record, trust) {
+            Some((trust, _)) => start_viewer(root, trust, None).await?,
+            None => record.url,
+        },
+        (Some(record), None) => record.url,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
             "No viewer is running for this repository: start one with projections view, or show a projection with projections view show"
@@ -455,19 +455,13 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
     if let Some(record) = &running {
         same_port(record, args.port)?;
     }
-    match running {
-        Some(record) if args.trust && !record.trust => {
+    match running.map(|record| (replace::replacement(&record, args.trust), record)) {
+        Some((Some((_, note)), record)) => {
             stop_viewer(&root, &record).await?;
-            eprintln!("Replacing the viewer running without trust.");
+            eprintln!("{note}");
             replacing = record.address();
         }
-        // A viewer another build started would show what that build extracts and renders.
-        Some(record) if record.build.as_deref() != Some(assets::build_identity()) => {
-            stop_viewer(&root, &record).await?;
-            eprintln!("Replacing the viewer started by another build of projections.");
-            replacing = record.address();
-        }
-        Some(record) => {
+        Some((None, record)) => {
             let mut url = record.url.clone();
             if asked {
                 let response = client::request(&record.url, "POST", "control/show", Some(&input), Duration::from_secs(120)).await?;

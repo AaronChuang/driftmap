@@ -29,7 +29,6 @@ import {useParts} from './use-parts.js'
 import {usePresentedPair} from './use-presented-pair.js'
 import {useFirstDefinition, useRepository} from './use-repository.js'
 import {useScenarios} from './use-scenarios.js'
-import {useSourceReader} from './use-source-reader.js'
 import {BareFrame, InspectorWorkbench} from './workbench.js'
 
 /**
@@ -292,11 +291,6 @@ export function InspectorApp({
     shownAfter,
     viewer,
   })
-  useSourceReader(
-    api ?? undefined,
-    pair.subject?.mode === 'comparison' ? choices.find(choice => choice.key === before)?.document : undefined,
-    choices.find(choice => choice.key === after)?.document,
-  )
   useInspectorHandle({
     handleRef,
     controllers,

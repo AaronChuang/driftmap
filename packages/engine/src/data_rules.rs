@@ -330,107 +330,16 @@ pub const DATA_RULES: &[DataRule] = &[
             field("presentation", Object, false),
         ],
     },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "entities",
-        kinds: Some(&["type"]),
-        fields: &[
-            field("typeKind", String, false),
-            field("namespace", NullableString, false),
-            field("signature", String, false),
-            field("project", String, false),
-            field("stub", Boolean, false),
-            field("assembly", String, false),
-        ],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "entities",
-        kinds: Some(&["member"]),
-        fields: &[
-            field("memberKind", Enum(&["field", "property", "event", "constructor", "method"]), false),
-            field("signature", String, false),
-            field("type", String, false),
-            field("returns", String, false),
-            field("sourceHash", String, false),
-            field("entry", Enum(&["http", "background", "ui"]), false),
-            field("triggers", Strings, false),
-            field("route", String, false),
-            field("httpMethod", String, false),
-            field("reads", Strings, false),
-            field("stub", Boolean, false),
-            field("assembly", String, false),
-        ],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "entities",
-        kinds: Some(&["sql"]),
-        fields: &[
-            field("api", String, false),
-            field("text", NullableString, false),
-            field("tables", Strings, false),
-            field("via", NullableString, false),
-        ],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "entities",
-        kinds: Some(&["external"]),
-        fields: &[
-            field("category", Enum(&["http", "mail", "package"]), false),
-            field("method", NullableString, false),
-            field("target", NullableString, false),
-            field("assembly", NullableString, false),
-            field("via", String, false),
-        ],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["calls"]),
-        fields: &[field("order", Number, false)],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["assigns"]),
-        fields: &[field("in", String, false)],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["sets"]),
-        fields: &[field("value", String, false)],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["persists"]),
-        fields: &[field("operation", String, false)],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["holds"]),
-        fields: &[field("member", String, false)],
-    },
-    DataRule {
-        schema: "architecture/v0",
-        vocabulary: Some("code-model/v0"),
-        collection: "relationships",
-        kinds: Some(&["requests"]),
-        fields: &[field("external", String, false), field("candidate", Boolean, false)],
-    },
+    code_model::TYPE,
+    code_model::MEMBER,
+    code_model::SQL,
+    code_model::EXTERNAL,
+    code_model::CALLS,
+    code_model::ASSIGNS,
+    code_model::SETS,
+    code_model::PERSISTS,
+    code_model::HOLDS,
+    code_model::REQUESTS,
 ];
 
 fn text(value: &Datum, path: &str, nonempty: bool) -> Result<(), Failure> {
@@ -556,3 +465,6 @@ pub(crate) fn check_data(schema: &str, vocabularies: &[&str], item: &ItemRef, pa
 /// The typed `data.contract` of `api/v0` declarations: the language-neutral
 /// facts compatibility rules read (see `apiContract` in `packages/schemas/src/api-contract.ts`).
 mod api;
+
+/// The `code-model/v0` vocabulary's `architecture/v0` data: types, members, SQL, externals and the code's relationships.
+mod code_model;
