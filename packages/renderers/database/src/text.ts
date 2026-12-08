@@ -10,6 +10,8 @@
  */
 import {wrapText} from './wrap.js'
 
+import {smallestTextPx} from './constants.js'
+
 /**
  * What a text is: a card's name, its kind label (`enum`, `view`), a column's name or type, a key's text or name, an
  * enum value, or a status word (`Modified`).
@@ -40,6 +42,11 @@ export interface TextChrome {
   /** A value pill's padding and border, across; the gap around a value change's arrow, and the arrow (diff mode). */
   pillPad: number
   valueGap: number
+  /**
+   * The size of the smallest text a card draws, CSS px (styles.css's `--projections-font-size-xs`): what sets the scale a
+   * view opens at when fitting would draw it below the kit's opening floor (`openingFloorPx`, `useOpeningFloor`).
+   */
+  smallestText: number
 }
 
 export const defaultChrome: TextChrome = {
@@ -56,6 +63,7 @@ export const defaultChrome: TextChrome = {
   glyph: 16,
   pillPad: 16,
   valueGap: 4,
+  smallestText: smallestTextPx,
 }
 
 /** Line heights and paddings that size rows and headers (styles.css). */
