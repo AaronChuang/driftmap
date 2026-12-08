@@ -1186,6 +1186,58 @@ test('requestDocument asks the host once per name and settles with its answer', 
   client.dispose()
 })
 
+test('source-request and source validate strictly', () => {
+  const request = {type: 'source-request', key: 's1', side: 'after', path: 'src/App/Store.cs', from: 10, to: 42}
+  assert.deepEqual(parseRendererMessage(envelope(request), channel), request)
+  for (const change of [
+    {key: ''},
+    {key: 'a b'},
+    {side: 'middle'},
+    {path: '../secret'},
+    {path: '/etc/passwd'},
+    {path: 'src/./x.cs'},
+    {path: 'src\\x.cs'},
+    {from: 0},
+    {to: 9},
+    {to: 10 + 2000},
+    {extra: true},
+  ]) {
+    assert.equal(parseRendererMessage(envelope({...request, ...change}), channel), undefined, JSON.stringify(change))
+  }
+  assert.deepEqual(parseHostMessage(envelope({type: 'source', key: 's1', text: 'a\nb'}), channel), {
+    type: 'source',
+    key: 's1',
+    text: 'a\nb',
+  })
+  assert.deepEqual(parseHostMessage(envelope({type: 'source', key: 's1', error: 'No'}), channel), {type: 'source', key: 's1', error: 'No'})
+  for (const message of [
+    {type: 'source', key: 's1'},
+    {type: 'source', key: 's1', text: 'a', error: 'b'},
+    {type: 'source', key: '', text: 'a'},
+  ]) {
+    assert.equal(parseHostMessage(envelope(message), channel), undefined, JSON.stringify(message))
+  }
+})
+
+test('requestSource asks the host once per range and settles with its answer', async () => {
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  const range = {side: 'before', path: 'src/Store.cs', from: 3, to: 5}
+  const first = client.requestSource(range)
+  assert.equal(client.requestSource({...range}), first, 'one request per range')
+  const refused = client.requestSource({...range, side: 'after'})
+  const requests = fake.posted.slice(1).map(({data}) => parseRendererMessage(data, channel))
+  assert.deepEqual(requests, [
+    {type: 'source-request', key: 's1', ...range},
+    {type: 'source-request', key: 's2', ...range, side: 'after'},
+  ])
+  fake.deliver(envelope({type: 'source', key: 's1', text: 'void Save()'}))
+  fake.deliver(envelope({type: 'source', key: 's2', error: 'This host reads no files'}))
+  assert.equal(await first, 'void Save()')
+  await assert.rejects(refused, {name: 'RendererConnectionError', message: 'This host reads no files'})
+  client.dispose()
+})
+
 test("a renderer's rendered echoes the latest init's generation, which its init handler never sees", () => {
   const generation = 3
   assert.deepEqual(parseRendererMessage(envelope({type: 'rendered', progress: 1, generation}), channel), {

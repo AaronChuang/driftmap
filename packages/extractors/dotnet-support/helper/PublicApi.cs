@@ -14,6 +14,19 @@ internal static partial class PublicApi
     private static bool Exported(ISymbol symbol) =>
         symbol.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected or Accessibility.ProtectedOrInternal;
 
+    private static readonly HashSet<string> RecordMembers =
+        ["Equals", "GetHashCode", "ToString", "PrintMembers", "op_Equality", "op_Inequality", "Deconstruct", "<Clone>$", "EqualityContract"];
+
+    /// <summary>
+    /// A member the compiler adds to every record (equality, printing, cloning, deconstruction and the copy
+    /// constructor). It follows from the record's shape, which its own members already show, so it isn't listed.
+    /// </summary>
+    internal static bool CompilerRecordMember(INamedTypeSymbol type, ISymbol member) =>
+        type.IsRecord && member.IsImplicitlyDeclared && (
+            RecordMembers.Contains(member.Name)
+            || member is IMethodSymbol { MethodKind: MethodKind.Constructor, Parameters: [var only] }
+                && SymbolEqualityComparer.Default.Equals(only.Type, type));
+
     private static string SymbolId(ISymbol symbol) =>
         $"api:{symbol.ContainingAssembly.Identity.Name}:{symbol.GetDocumentationCommentId() ?? throw new InvalidOperationException($"Symbol has no semantic ID: {Code(symbol.ToString()!)}")}";
 
@@ -32,6 +45,7 @@ internal static partial class PublicApi
             {
                 if (member is INamedTypeSymbol nested) { VisitType(nested, id); continue; }
                 if (!Exported(member)) continue;
+                if (CompilerRecordMember(type, member)) continue;
                 if (member is IMethodSymbol method && method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor or MethodKind.UserDefinedOperator or MethodKind.Conversion or MethodKind.Destructor)) continue;
                 if (member is not (IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol)) continue;
                 AddSymbol(member, SymbolId(member), member.Kind.ToString().ToLowerInvariant(), id);
@@ -60,6 +74,6 @@ internal static partial class PublicApi
     }
 
     /// <summary>Repository-relative evidence; generated sources keep their generator-relative path.</summary>
-    private static string EvidencePath(string root, string path) =>
+    internal static string EvidencePath(string root, string path) =>
         (Path.IsPathRooted(path) ? Path.GetRelativePath(root, path) : path).Replace('\\', '/');
 }

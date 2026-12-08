@@ -71,9 +71,10 @@ public static class Composition
     {
         Console.WriteLine("Application composition logs must not corrupt JSON stdout.");
         var services = new ServiceCollection();
+        if (Variant(input) == "order") services.AddTransient<IMessage, OtherMessage>();
         if (Variant(input) == "lifetime") services.AddScoped<IMessage, Message>();
         else services.AddSingleton<IMessage, Message>();
-        services.AddTransient<IMessage, OtherMessage>();
+        if (Variant(input) != "order") services.AddTransient<IMessage, OtherMessage>();
         services.AddKeyedSingleton<IMessage, Message>("blue");
         services.AddKeyedTransient<IMessage>("factory", (_, _) => throw new InvalidOperationException("Do not instantiate factories"));
         services.AddKeyedSingleton<IMessage, Message>(new Route("orders", "primary"));
@@ -119,11 +120,70 @@ public sealed class Customer
     public ICollection<Order> Orders { get; set; } = new List<Order>();
 }
 
+// A form whose values are copied onto an entity, one member to another.
+public enum FormState { Draft, Sent }
+
+public sealed class CustomerForm
+{
+    public string Name { get; set; } = "";
+    public FormState State { get; set; }
+    public Customer ToCustomer() => new() { Name = Name };
+    public void Send() => State = FormState.Sent;
+}
+
 public sealed class Order
 {
     public int Id { get; set; }
     public int CustomerId { get; set; }
     public Customer Customer { get; set; } = null!;
+}
+
+// Writes through EF Core: a tracked entity and a raw statement.
+public static class Store
+{
+    internal static void Save(ApplicationContext context, Customer customer)
+    {
+        context.Set<Customer>().Add(customer);
+        context.Database.ExecuteSqlRaw("UPDATE customers SET name = 'x' WHERE id = 1");
+    }
+
+    internal static void Archive(ApplicationContext context) => Command(context, "DELETE FROM orders WHERE archived = 1");
+
+    // A statement kept in a record and run from it.
+    internal static void Purge(ApplicationContext context)
+    {
+        foreach (var job in new[] { new Job("DELETE FROM jobs WHERE done = 1") }) context.Database.ExecuteSqlRaw(job.Sql);
+    }
+
+    // Runs whatever statement its callers pass.
+    private static int Command(ApplicationContext context, string sql) => context.Database.ExecuteSqlRaw(sql);
+}
+
+internal sealed record Job(string Sql);
+
+// Calls that leave the process: an HTTP request sent through a message, and a shortcut.
+internal sealed class Notifier(HttpClient http)
+{
+    internal async Task Ping(string id)
+    {
+        var url = $"https://example.test/ping/{id}";
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        await http.SendAsync(request);
+        await http.GetAsync("https://example.test/status");
+    }
+
+    internal async Task Verify(string baseUrl)
+    {
+        if (Uri.TryCreate(baseUrl + "/verify", UriKind.Absolute, out var verify)) await http.GetAsync(verify);
+    }
+}
+
+// Code that runs from a field's initializer, reached by reading the property that uses it.
+internal sealed class Template
+{
+    private readonly Lazy<string> _loaded = new(() => Load());
+    public string Text => _loaded.Value;
+    private static string Load() => "x";
 }
 
 internal sealed class ApplicationContext(string variant) : DbContext

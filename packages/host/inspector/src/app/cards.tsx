@@ -168,6 +168,36 @@ export function SetupCard({
   )
 }
 
+/** What a failed extraction reported: its errors, else its other diagnostics, else `error` as a runner error. */
+export function failureDiagnostics(job: InspectorJob | undefined, error: string | undefined): Diagnostic[] {
+  const diagnostics = job?.diagnostics ?? []
+  const errors = diagnostics.filter(item => item.severity === 'error')
+  if (errors.length) return errors
+  if (diagnostics.length) return diagnostics
+  return error ? [{severity: 'error', code: 'RUNNER_ERROR', message: error} as Diagnostic] : []
+}
+
+/**
+ * A failure's messages on an agent's page, collapsed under `summary`. The page has no Diagnostics or Raw output panel,
+ * so the whole message is shown, not clamped.
+ */
+export function ViewerFailureDetails({summary, messages}: {summary: string; messages: readonly string[]}) {
+  if (!messages.length) return null
+  return (
+    <details className="pi-viewer-failure pj:mx-auto pj:w-full pj:max-w-3xl pj:px-6 pj:text-xs">
+      <summary className="pj:cursor-pointer pj:text-muted-foreground">{summary}</summary>
+      {keyed(messages, message => message).map(([key, message]) => (
+        <pre
+          key={key}
+          className="pj:mt-2 pj:max-h-[40vh] pj:overflow-auto pj:whitespace-pre-wrap pj:break-words pj:rounded-md pj:border pj:bg-surface-raised pj:p-3 pj:font-mono"
+        >
+          {message}
+        </pre>
+      ))}
+    </details>
+  )
+}
+
 /**
  * A side's failed extraction, in the main view: what failed and where, once. The extractor's whole stderr is behind Raw
  * output. Shown with a view, it sits in the view below its toolbar; the last good extraction stays below.
@@ -196,15 +226,7 @@ export function FailureCard({
   onDiagnostics: () => void
   onRawOutput: () => void
 }) {
-  const diagnostics = job?.diagnostics ?? []
-  const errors = diagnostics.filter(item => item.severity === 'error')
-  const shown = errors.length
-    ? errors
-    : diagnostics.length
-      ? diagnostics
-      : error
-        ? [{severity: 'error', code: 'RUNNER_ERROR', message: error} as Diagnostic]
-        : []
+  const shown = failureDiagnostics(job, error)
   return (
     <section
       role="alert"

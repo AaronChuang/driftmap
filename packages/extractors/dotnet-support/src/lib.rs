@@ -211,6 +211,13 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         if d["inputs"].get("framework").is_some() {
             argv.extend(["--framework".into(), input(d, "framework", None)?.into()]);
         }
+        // An assembly built for another platform (a project pinning win-x64, built on macOS) can't be loaded here, so a
+        // composition build drops the project's runtime unless inputs.runtime names one.
+        if d["inputs"].get("runtime").is_some() {
+            argv.push(format!("-p:RuntimeIdentifier={}", input(d, "runtime", None)?));
+        } else if contract.composition {
+            argv.extend(["-p:RuntimeIdentifier=".into(), "-p:SelfContained=false".into()]);
+        }
         // The successful build reports what the helper needs as JSON: for the public
         // API, its exact csc arguments and compiler location, which the helper replays
         // with that SDK's Roslyn instead of re-evaluating MSBuild.

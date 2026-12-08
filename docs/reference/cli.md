@@ -378,7 +378,7 @@ projections view [OPTIONS]
 | Argument | Description |
 |---|---|
 | `-p, --projection <ID>` | The projection. Default: the one shown, else the only one the repository defines. |
-| `--choice <CHOICE>` | What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id>. Default: the suggested pair. |
+| `--choice <CHOICE>` | What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id>. Default: the pair shown, else now. |
 | `--before <REVISION>` | The Before revision: a branch, tag or commit, or working-tree. |
 | `--after <REVISION>` | The After revision. Default: working-tree. |
 | `--mode <MODE>` | The comparison mode. One of `side-by-side`, `animated`, `swipe`, `diff`. |
@@ -413,7 +413,7 @@ projections view show [OPTIONS]
 | Argument | Description |
 |---|---|
 | `-p, --projection <ID>` | The projection. Default: the one shown, else the only one the repository defines. |
-| `--choice <CHOICE>` | What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id>. Default: the suggested pair. |
+| `--choice <CHOICE>` | What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id>. Default: the pair shown, else now. |
 | `--before <REVISION>` | The Before revision: a branch, tag or commit, or working-tree. |
 | `--after <REVISION>` | The After revision. Default: working-tree. |
 | `--mode <MODE>` | The comparison mode. One of `side-by-side`, `animated`, `swipe`, `diff`. |

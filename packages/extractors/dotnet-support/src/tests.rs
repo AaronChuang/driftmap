@@ -250,9 +250,18 @@ fn composition_needs_only_the_project_and_pairs_factory_inputs() {
     );
     assert!(!build.iter().any(|arg| arg.starts_with("-getItem")));
     assert!(
+        build.contains(&"-p:RuntimeIdentifier=".to_string()) && build.contains(&"-p:SelfContained=false".to_string()),
+        "the application builds for this machine whatever runtime the project pins: {build:?}"
+    );
+    assert!(
         !runs.iter().any(|argv| argv[1] == "msbuild"),
         "small property results stay on stdout"
     );
+    collect(json!({"project":"App.csproj","dotnet":FAKE_DOTNET,"runtime":"osx-arm64"})).unwrap();
+    let runs = fake.runs();
+    let build = runs.iter().rfind(|argv| argv[1] == "build").unwrap();
+    assert!(build.contains(&"-p:RuntimeIdentifier=osx-arm64".to_string()), "{build:?}");
+    assert!(!build.contains(&"-p:SelfContained=false".to_string()), "{build:?}");
     let error = format!(
         "{:#}",
         collect(json!({"project":"App.csproj","factoryType":"App.Adapter"})).unwrap_err()

@@ -8,6 +8,7 @@ import type {HostMessage} from './messages.js'
 import {scrollPosition} from './positions.js'
 import {controlIdPattern, envelopeKeys, finite, isEnvelope, isPropertyPath, record, isGeneration} from './validation.js'
 import {document} from './document-message.js'
+import {source} from './source-message.js'
 import {filter} from './filter-message.js'
 
 type Fields = Record<string, unknown>
@@ -94,6 +95,7 @@ const parsers: Record<string, (message: Fields) => HostMessage | undefined> = {
   },
   filter,
   document,
+  source,
   environment(message) {
     if (!environment(message)) return undefined
     return {

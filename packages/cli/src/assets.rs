@@ -62,6 +62,19 @@ pub fn rules_comparator_module() -> Option<&'static [u8]> {
     RULES_COMPARATOR
 }
 
+/// This executable's identity: a digest of its own bytes, so a rebuild with changed extractors or helpers differs
+/// even when the version number does not. Falls back to the version when the executable can't be read.
+pub fn build_identity() -> &'static str {
+    static IDENTITY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    IDENTITY.get_or_init(|| {
+        use sha2::{Digest, Sha256};
+        std::env::current_exe()
+            .and_then(std::fs::read)
+            .map(|bytes| format!("sha256:{:x}", Sha256::digest(bytes)))
+            .unwrap_or_else(|_| env!("CARGO_PKG_VERSION").to_owned())
+    })
+}
+
 /// Whether this build embeds the extractor helpers (a distribution build).
 pub fn embedded_helpers() -> bool {
     !HELPERS.is_empty()

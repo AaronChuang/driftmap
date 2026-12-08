@@ -134,7 +134,8 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
-export async function projectFor(context: ExtractorContext): Promise<Project> {
+/** The project the definition selects; `check: false` skips type checking (see `buildPrograms`). */
+export async function projectFor(context: ExtractorContext, {check = true}: {check?: boolean} = {}): Promise<Project> {
   const options = inputs(context)
   const root = await sourcePath(context, '.')
   const files = new SourceFiles(context, root)
@@ -146,7 +147,7 @@ export async function projectFor(context: ExtractorContext): Promise<Project> {
     await files.load(path.join(root, file), true)
   }
   const libraries = await readLibraries()
-  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners, adopt)
+  const {programs, errors} = await buildPrograms(files, createHosts(files, libraries), configs, entryFiles, owners, adopt, check)
   const packages = apiPackages(files, programs, entryFiles, configs)
   return {
     context,

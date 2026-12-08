@@ -5,7 +5,8 @@
     "infrastructure/v0": ["architecture/v0"],
     "runtime-policy/v0": ["architecture/v0"],
     "agentic-workflows/v0": ["architecture/v0"],
-    "scenarios/v0": ["graph/v0"]
+    "scenarios/v0": ["graph/v0"],
+    "code-model/v0": ["architecture/v0"]
   },
   "rules": [
     {
@@ -457,6 +458,114 @@
         {"name":"group","type":"string","required":false},
         {"name":"description","type":"string","required":false},
         {"name":"presentation","type":"object","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "entities",
+      "kinds": ["type"],
+      "fields": [
+        {"name":"typeKind","type":"string","required":false},
+        {"name":"namespace","type":"nullable-string","required":false},
+        {"name":"signature","type":"string","required":false},
+        {"name":"project","type":"string","required":false},
+        {"name":"stub","type":"boolean","required":false},
+        {"name":"assembly","type":"string","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "entities",
+      "kinds": ["member"],
+      "fields": [
+        {
+          "name": "memberKind",
+          "type": {"enum":["field","property","event","constructor","method"]},
+          "required": false
+        },
+        {"name":"signature","type":"string","required":false},
+        {"name":"type","type":"string","required":false},
+        {"name":"returns","type":"string","required":false},
+        {"name":"sourceHash","type":"string","required":false},
+        {"name":"entry","type":{"enum":["http","background","ui"]},"required":false},
+        {"name":"triggers","type":"strings","required":false},
+        {"name":"route","type":"string","required":false},
+        {"name":"httpMethod","type":"string","required":false},
+        {"name":"reads","type":"strings","required":false},
+        {"name":"stub","type":"boolean","required":false},
+        {"name":"assembly","type":"string","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "entities",
+      "kinds": ["sql"],
+      "fields": [
+        {"name":"api","type":"string","required":false},
+        {"name":"text","type":"nullable-string","required":false},
+        {"name":"tables","type":"strings","required":false},
+        {"name":"via","type":"nullable-string","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "entities",
+      "kinds": ["external"],
+      "fields": [
+        {"name":"category","type":{"enum":["http","mail","package"]},"required":false},
+        {"name":"method","type":"nullable-string","required":false},
+        {"name":"target","type":"nullable-string","required":false},
+        {"name":"assembly","type":"nullable-string","required":false},
+        {"name":"via","type":"string","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["calls"],
+      "fields": [{"name":"order","type":"number","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["assigns"],
+      "fields": [{"name":"in","type":"string","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["sets"],
+      "fields": [{"name":"value","type":"string","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["persists"],
+      "fields": [{"name":"operation","type":"string","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["holds"],
+      "fields": [{"name":"member","type":"string","required":false}]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["requests"],
+      "fields": [
+        {"name":"external","type":"string","required":false},
+        {"name":"candidate","type":"boolean","required":false}
       ]
     }
   ]

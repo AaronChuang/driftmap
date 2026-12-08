@@ -16,6 +16,7 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
+import type {SourceRange} from '@githubnext/projections-renderer-sdk/client'
 import type {SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
@@ -187,6 +188,11 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    * when it supplies none (see `RendererClient.requestDocument`).
    */
   requestDocument: (name: string) => Promise<string>
+  /**
+   * Asks the host for lines of a project file at the `before` or `after` revision (see `RendererClient.requestSource`);
+   * rejects with the host's reason, or after a timeout from a host that reads no files.
+   */
+  requestSource: (range: SourceRange) => Promise<string>
 }
 
 /** How `mountRenderer` connects a renderer component to its host. */

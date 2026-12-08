@@ -18,7 +18,7 @@ internal static partial class PublicApi
     /// version, nullable context, warning options, analyzer config and source generators.
     /// Failed generators or compiler errors fail extraction instead of producing a partial API.
     /// </summary>
-    private static Compilation Compile(ProjectBuild build)
+    internal static Compilation Compile(ProjectBuild build)
     {
         var arguments = CSharpCommandLineParser.Default.Parse(build.Arguments, build.Property("MSBuildProjectDirectory"), sdkDirectory: null);
         var argumentErrors = arguments.Errors.Where(item => item.Severity == DiagnosticSeverity.Error).ToArray();

@@ -21,11 +21,13 @@ pub struct Record {
     pub url: String,
     pub pid: u32,
     pub trust: bool,
+    /// The build of the executable running it (`assets::build_identity`); none in records older viewers wrote.
+    pub build: Option<String>,
 }
 
 impl Record {
     pub fn json(&self) -> Value {
-        json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust})
+        json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust, "build": self.build})
     }
 
     /// Its port and token, so a viewer that replaces it can keep its URL.
@@ -47,6 +49,7 @@ impl Record {
             url: value["url"].as_str()?.to_owned(),
             pid: u32::try_from(value["pid"].as_u64()?).ok()?,
             trust: value["trust"].as_bool()?,
+            build: value["build"].as_str().map(str::to_owned),
         })
     }
 }
@@ -169,6 +172,7 @@ mod tests {
             url: "http://127.0.0.1:1/t/".into(),
             pid: 7,
             trust: true,
+            build: Some("sha256:00".into()),
         };
         assert_eq!(Record::parse(&record.json()), Some(record));
         assert_eq!(Record::parse(&json!({"format": "other"})), None);
@@ -180,6 +184,7 @@ mod tests {
             url: url.into(),
             pid: 7,
             trust: false,
+            build: None,
         };
         assert_eq!(record("http://127.0.0.1:4100/ab12/").address(), Some((4100, "ab12".to_owned())));
         assert_eq!(record("http://127.0.0.1:4100/../").address(), None);

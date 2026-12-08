@@ -1,6 +1,6 @@
 ```text
 Examples:
-  projections view --open                          the suggested change, in the default browser
+  projections view --open                          the current state, in the default browser
   projections view -p service-map --choice branch  this branch's changes
   projections view -p api --before v1 --after HEAD --mode side-by-side
   projections view --trust                         run the projections' own code; replaces an untrusted viewer

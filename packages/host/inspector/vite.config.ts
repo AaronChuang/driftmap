@@ -18,6 +18,8 @@ const rendererPackages = [
   '@githubnext/projections-renderer-github-actions',
   '@githubnext/projections-renderer-text-diff',
   '@githubnext/projections-renderer-gallery',
+  '@githubnext/projections-renderer-feature-slice',
+  '@githubnext/projections-renderer-archify',
 ]
 
 const workerDirectory = new URL('./', import.meta.resolve('@githubnext/projections-engine/worker'))

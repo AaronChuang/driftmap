@@ -411,9 +411,20 @@ async fn named_viewers_show_projections_side_by_side_and_the_person_chooses() {
     let main = fixture.request("GET", "control/state", None).await.json().unwrap();
     assert_eq!(main["state"]["chosenBy"], "agent", "the default viewer is unchanged");
 
+    // The person chooses what to compare for the projection shown.
+    let compared = fixture
+        .request("POST", "view/choose", Some(&json!({"viewer": "side", "choice": "now"})))
+        .await
+        .json()
+        .unwrap();
+    assert_eq!(compared["state"]["projection"], "packages");
+    assert_eq!(compared["state"]["compared"], "Current state");
+    assert_eq!(compared["state"]["chosenBy"], "person");
+
     for (path, body, status) in [
         ("view/choose", json!({"projection": "nope"}), 400),
         ("view/choose", json!({}), 400),
+        ("view/choose", json!({"choice": "now", "before": "HEAD"}), 400),
         ("control/show", json!({"viewer": "Not A Name"}), 400),
     ] {
         assert_eq!(fixture.request("POST", path, Some(&body)).await.status, status, "{path} {body}");
@@ -567,6 +578,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         url: stale.clone(),
         pid: gone.id(),
         trust: false,
+        build: None,
     }
     .json();
     fs::write(&record_file, json.to_string()).unwrap();
@@ -655,6 +667,7 @@ fn a_restarted_viewer_keeps_its_url_until_rotated_and_ports_are_never_silently_i
             url: url.to_owned(),
             pid: 0,
             trust: false,
+            build: None,
         }
         .address()
         .unwrap()

@@ -65,6 +65,7 @@ internal static partial class Composition
     {
         var graph = new Graph("architecture/v0");
         var ordinals = new Dictionary<string, int>();
+        var occurrences = new Dictionary<string, int>();
         var constructed = new Dictionary<string, Type>();
         var registered = new HashSet<string>();
         var skipped = new SortedSet<string>(StringComparer.Ordinal);
@@ -89,21 +90,37 @@ internal static partial class Composition
                 graph.Add(service, "service", serviceType.ToString(), new() { ["type"] = TypeId(serviceType), ["key"] = key });
             registered.Add(service);
             ordinals[service] = ordinal + 1;
-            var registration = service + $":registration:{ordinal}";
             var implementationType = (Type?)Read(keyed ? "KeyedImplementationType" : "ImplementationType");
             var instance = Read(keyed ? "KeyedImplementationInstance" : "ImplementationInstance");
             var factory = (Delegate?)Read(keyed ? "KeyedImplementationFactory" : "ImplementationFactory");
             var data = new Dictionary<string, object?> { ["lifetime"] = lifetime, ["ordinal"] = ordinal, ["keyed"] = keyed };
-            if (implementationType is not null) { data["registrationKind"] = "type"; data["implementation"] = TypeId(implementationType); }
-            else if (instance is not null) { data["registrationKind"] = "instance"; data["implementation"] = TypeId(instance.GetType()); }
+            string identity;
+            if (implementationType is not null)
+            {
+                data["registrationKind"] = "type";
+                data["implementation"] = TypeId(implementationType);
+                identity = "type:" + TypeId(implementationType);
+            }
+            else if (instance is not null)
+            {
+                data["registrationKind"] = "instance";
+                data["implementation"] = TypeId(instance.GetType());
+                identity = "instance:" + TypeId(instance.GetType());
+            }
             else if (factory is not null)
             {
                 data["registrationKind"] = "factory";
                 var declaringType = factory.Method.DeclaringType;
                 data["factory"] = $"{(declaringType is null ? "<dynamic>" : TypeId(declaringType))}::{factory.Method.Name}({string.Join(",", factory.Method.GetParameters().Select(p => TypeId(p.ParameterType)))})";
                 data["factoryTargetType"] = factory.Target is null ? null : TypeId(factory.Target.GetType());
+                identity = "factory:" + data["factory"];
             }
             else throw new InvalidOperationException($"Unsupported service descriptor for {serviceType}");
+            // Named by what it registers rather than its position, so adding or reordering other registrations of the
+            // same service doesn't renumber it; only a repeat of the same registration gets a number.
+            var registration = service + ":registration:" + identity;
+            occurrences[registration] = occurrences.TryGetValue(registration, out var seen) ? seen + 1 : 1;
+            if (occurrences[registration] > 1) registration += $":{occurrences[registration]}";
             graph.Add(registration, "registration", $"{serviceType.Name} [{ordinal}]", data);
             graph.Link("registration", service, registration);
             var implementation = implementationType ?? instance?.GetType();
@@ -137,7 +154,7 @@ internal static partial class Composition
 
         graph.Metadata["limitations"] = new[]
         {
-            "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration ordinal is scoped to service type and key.",
+            "Factory registrations are recorded, not invoked. Instance state is not serialized. Registration identity is the service, key and what it registers; ordinal, scoped to service type and key, is data.",
             "Constructor dependencies are derived by applying the container's own constructor selection to type registrations; factory, instance and open generic registrations contribute no dependency edges.",
         };
         if (unresolved.Count > 0) graph.Metadata["unconstructableImplementations"] = unresolved.ToArray();

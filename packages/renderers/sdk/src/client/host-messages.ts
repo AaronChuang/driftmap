@@ -127,7 +127,8 @@ export function dispatch(handlers: RendererHandlers, message: HostMessage) {
       })
       break
     case 'document':
-      // The client settles its document requests with these before dispatching; no handler takes one.
+    case 'source':
+      // The client settles its document and source requests with these before dispatching; no handler takes one.
       break
   }
 }

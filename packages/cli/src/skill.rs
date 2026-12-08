@@ -101,6 +101,9 @@ fn vocabulary_summary(vocabulary: &str) -> &'static str {
         "scenarios/v0" => {
             "renderer fixture scenarios: `scenarios` documents that `contains` `scenario` entities, each with its renderer and synthetic extraction or comparison"
         }
+        "code-model/v0" => {
+            "a program's own `type` and `member` entities as its compiler sees them, with `calls`, `reads`, `writes`, `assigns` and `sets` between members, ORM `persists`, raw `sql` statements and `external` calls"
+        }
         _ => "",
     }
 }

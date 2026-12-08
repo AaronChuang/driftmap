@@ -77,6 +77,7 @@ export type {
   ScrollPosition,
   RendererMessage,
   RendererDocument,
+  RendererSource,
   HostEnvelope,
   RendererEnvelope,
 } from './protocol/messages.js'

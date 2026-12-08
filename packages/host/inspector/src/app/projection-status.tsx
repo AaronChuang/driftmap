@@ -10,6 +10,7 @@ import type {InspectorDefinitionList} from '../types.js'
 import type {Artifact} from './artifacts.js'
 import {definitionPolicy} from './definitions.js'
 import {mentionsPath} from './page.js'
+import {projectionGroups} from './projection-groups.js'
 import type {Marks} from './pairs.js'
 import type {Rows} from './use-extractions.js'
 
@@ -133,7 +134,12 @@ export function switcherModel({
     ? [...new Map(artifact.choices.map(choice => [choice.document.projection.id, choice.document.projection])).values()]
     : []
   const items: SwitcherItem[] = connected
-    ? (definitions?.definitions ?? []).map(item => ({id: item.id, title: item.title ?? item.id, status: status(item.id)}))
+    ? projectionGroups(definitions?.definitions ?? []).map(({definition, advanced}) => ({
+        id: definition.id,
+        title: definition.title ?? definition.id,
+        status: status(definition.id),
+        ...(advanced ? {advanced} : {}),
+      }))
     : artifactProjections.map(item => ({id: item.id, title: item.title}))
   const presented = connected ? projection : (document?.projection.id ?? artifactProjections[0]?.id ?? '')
   const failing = items.filter(item => item.id !== presented && item.status === 'failed').length

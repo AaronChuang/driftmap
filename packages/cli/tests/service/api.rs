@@ -43,6 +43,19 @@ async fn the_service_lists_definitions_and_revisions_and_serves_no_page() {
     assert_eq!(revisions.json()["revisions"][0]["ref"], "working-tree");
     assert_eq!(revisions.json()["revisions"][1]["title"], "Native fixture");
     assert_eq!(revisions.json()["revisions"][1]["kind"], "commit");
+    // Lines of a project file, on disk or at a commit, for a renderer showing a declaration.
+    #[cfg(not(windows))]
+    {
+        let commit = revisions.json()["revisions"][1]["commit"].as_str().unwrap().to_owned();
+        for revision in ["working-tree", commit.as_str()] {
+            let source = fixture.get(&format!("/api/source?revision={revision}&path=collector.sh&from=1&to=1")).await;
+            assert_eq!(source.status, 200, "{}", source.text());
+            assert_eq!(source.json()["text"], "cat >/dev/null", "{revision}");
+        }
+        for query in ["revision=working-tree&path=../x&from=1&to=1", "revision=working-tree&path=collector.sh&from=2&to=1", "revision=HEAD;rm&path=collector.sh&from=1&to=1"] {
+            assert_ne!(fixture.get(&format!("/api/source?{query}")).await.status, 200, "{query}");
+        }
+    }
     // The working tree's identity for a projection, matching what an
     // extraction of it records.
     let identity = fixture.get("/api/identity?projection=example").await;
@@ -164,7 +177,13 @@ async fn comparators_revisions_renderers_and_definition_selection() {
     assert_eq!(revisions.as_array().unwrap().len(), 2);
     assert_eq!(revisions[0]["kind"], "working-tree");
     assert_eq!(revisions[0]["dirty"], true);
+    assert!(revisions[0]["changedFiles"].as_u64().unwrap() > 0);
     assert_eq!(revisions[1]["kind"], "commit");
+    let listed = fixture.get("/api/revisions?limit=1").await.json();
+    let branch = listed["branch"].as_str().expect("the checked-out branch").to_owned();
+    let other = fixture.get(&format!("/api/revisions?limit=1&branch={branch}")).await.json();
+    assert_eq!(other["revisions"][0]["kind"], "working-tree", "its own branch lists the working tree");
+    assert_eq!(fixture.get("/api/revisions?branch=no-such-branch").await.status, 400);
     assert_eq!(revisions[1]["title"], "Native fixture");
     assert_eq!(fixture.get("/api/revisions?limit=0").await.status, 400);
 

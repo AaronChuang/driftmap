@@ -55,13 +55,24 @@ export function createInspectorClient({transport}: {transport: InspectorTranspor
       assertDefinitionList(value)
       return value
     },
-    async revisions(signal, limit) {
+    async revisions(signal, limit, branch) {
       if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 100)) {
         throw new RangeError('limit must be an integer from 1 to 100')
       }
-      const value = await request(`/api/revisions${limit === undefined ? '' : `?limit=${limit}`}`, signal)
+      const query = new URLSearchParams({
+        ...(limit === undefined ? {} : {limit: String(limit)}),
+        ...(branch === undefined ? {} : {branch}),
+      }).toString()
+      const value = await request(`/api/revisions${query ? `?${query}` : ''}`, signal)
       assertRevisionList(value)
       return value
+    },
+    async source(revision, path, from, to, signal) {
+      const query = new URLSearchParams({revision, path, from: String(from), to: String(to)})
+      const value = await request(`/api/source?${query}`, signal)
+      const text = (value as {text?: unknown} | null)?.text
+      if (typeof text !== 'string') throw new Error('The local runner returned no source text')
+      return text
     },
     async comparator(projectionId, ref, signal) {
       const query = new URLSearchParams({projection: projectionId, ...(ref ? {ref} : {})})

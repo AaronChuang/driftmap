@@ -1,0 +1,21 @@
+// The Node built-ins archify's layout never calls in the browser (hashing, processes, sockets, compression).
+import unavailable from './unavailable.js'
+const builtin = unavailable('a Node built-in')
+export default builtin
+export const createHash = unavailable('node:crypto.createHash')
+export const randomUUID = unavailable('node:crypto.randomUUID')
+export const execFileSync = unavailable('node:child_process.execFileSync')
+export const spawnSync = unavailable('node:child_process.spawnSync')
+export const spawn = unavailable('node:child_process.spawn')
+export const execFile = unavailable('node:child_process.execFile')
+export const isIP = unavailable('node:net.isIP')
+export const isIPv4 = unavailable('node:net.isIPv4')
+export const isIPv6 = unavailable('node:net.isIPv6')
+export const tmpdir = unavailable('node:os.tmpdir')
+export const homedir = unavailable('node:os.homedir')
+export const gzipSync = unavailable('node:zlib.gzipSync')
+export const gunzipSync = unavailable('node:zlib.gunzipSync')
+export const brotliCompressSync = unavailable('node:zlib.brotliCompressSync')
+export const promisify = unavailable('node:util.promisify')
+export const inspect = unavailable('node:util.inspect')
+export const setTimeout = unavailable('node:timers/promises.setTimeout')

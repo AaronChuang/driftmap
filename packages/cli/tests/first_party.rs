@@ -114,6 +114,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     );
     for (id, file) in [
         ("dotnet-public-api", "api.json"),
+        ("dotnet-code-model", "code.json"),
         ("dotnet-di", "di.json"),
         ("efcore-schema", "schema.json"),
         ("nestjs-di", "nestjs.json"),
@@ -182,7 +183,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ),
         ("scip-file-references", json!({"index": "scip/index.scip", "root": "scip"})),
         ("dotnet-public-api", snapshot("dotnet-public-api", "api.json")),
+        ("dotnet-code-model", snapshot("dotnet-code-model", "code.json")),
         ("dotnet-di", snapshot("dotnet-di", "di.json")),
+        // With no language groups a feature model joins no parts, so the built-in and the command,
+        // which gets no upstream extractions, join the same empty model.
+        ("feature-model", json!({})),
+        ("dotnet-feature-model", json!({})),
         ("efcore-schema", snapshot("efcore-schema", "schema.json")),
         ("nestjs-di", snapshot("nestjs-di", "nestjs.json")),
         ("spring-di", snapshot("spring-di", "spring.json")),
@@ -221,8 +227,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "typescript-public-api",
             json!({"tsconfig": "api/packages/schemas/tsconfig.json", "entrypoints": {".": "api/packages/schemas/src/index.ts"}}),
         ));
+        cases.push(("typescript-code-model", json!({"tsconfig": "api/packages/schemas/tsconfig.json"})));
     } else {
-        eprintln!("typescript-public-api is not compared: it needs Node.js and the built Node helper (npm run build)");
+        eprintln!("typescript-public-api and typescript-code-model are not compared: they need Node.js and the built Node helper (npm run build)");
     }
     cases
 }
@@ -269,7 +276,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || *id != "typescript-public-api")
+        .filter(|id| node_toolchain() || !["typescript-public-api", "typescript-code-model"].contains(id))
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 
@@ -290,8 +297,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     for (id, _) in &cases {
         let builtin = extracted(id);
         let custom = extracted(&format!("{id}-command"));
+        // A feature model joins upstream extractions, which only a built-in gets, so it is
+        // compared with no parts and extracts an empty model.
+        let joins = ["feature-model", "dotnet-feature-model"].contains(id);
         assert!(
-            !builtin["extraction"]["entities"].as_array().unwrap().is_empty(),
+            joins || !builtin["extraction"]["entities"].as_array().unwrap().is_empty(),
             "{id} extracted nothing"
         );
         assert_eq!(

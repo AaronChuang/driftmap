@@ -94,6 +94,7 @@ impl Views {
             url: viewer.url().to_owned(),
             pid: std::process::id(),
             trust: self.service.trusted(),
+            build: Some(crate::assets::build_identity().to_owned()),
         };
         if let Err(error) = registry::write(&root, &record) {
             eprintln!("projections: the viewer isn't recorded for other processes: {error:#}");

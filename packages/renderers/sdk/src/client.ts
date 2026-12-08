@@ -24,8 +24,10 @@ import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
 import {fittingIds} from './client/scope.js'
+import {sourceRequests, type SourceRange} from './client/sources.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
+export type {SourceRange} from './client/sources.js'
 export {embedRenderer} from './embed.js'
 export type {EmbedOptions, EmbeddedRenderer} from './embed.js'
 
@@ -129,6 +131,13 @@ export interface RendererClient {
    * `rendererLimits.documentTimeoutMs` without an answer. Repeated requests for one name share one answer.
    */
   requestDocument: (name: string) => Promise<string>
+  /**
+   * Asks the host for lines of a repository file at one side's revision (`range`, at most
+   * `rendererLimits.sourceLines` lines). Resolves with the lines joined by `\n`; rejects with the host's reason, or
+   * after `rendererLimits.sourceTimeoutMs` without an answer (a host that reads no files never answers). Repeated
+   * requests for one range share one answer.
+   */
+  requestSource: (range: SourceRange) => Promise<string>
   /** Observes every valid host message after the handlers run. Returns a function that stops observing. */
   subscribe: (listener: (message: HostMessage) => void) => () => void
   /** Requests the height of `element` now and whenever it resizes. Returns a function that stops observing. */
@@ -195,10 +204,15 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   const {messages, replay} = resumeSession(view, channel)
   const rings = options.rings === false ? null : documentRings(view)
   const documents = documentRequests(view, post, message => new RendererConnectionError(message))
+  const sources = sourceRequests(view, post, message => new RendererConnectionError(message))
   const subscribers = new Set<(message: HostMessage) => void>()
   const deliver = (message: HostMessage) => {
     if (message.type === 'document') {
       documents.answer(message)
+      return
+    }
+    if (message.type === 'source') {
+      sources.answer(message)
       return
     }
     if (message.type === 'select') rings?.controller.set({selected: message.id})
@@ -285,6 +299,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
         ...(position.key === undefined ? {} : {key: position.key}),
       }),
     requestDocument: name => documents.request(name),
+    requestSource: range => sources.request(range),
     declareOptions(controls) {
       const parsed = parseControls(controls)
       if (!parsed) throw new RendererConnectionError('Invalid control declarations')
@@ -324,6 +339,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     dispose() {
       disposed = true
       documents.dispose()
+      sources.dispose()
       rings?.release()
       view.removeEventListener('message', listener)
       for (const observer of observers) observer.disconnect()

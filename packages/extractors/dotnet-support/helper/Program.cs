@@ -34,6 +34,7 @@ internal static class Program
             var graph = extractor switch
             {
                 "dotnet-public-api" => PublicApi(root, options),
+                "dotnet-code-model" => CodeModel(root, options),
                 "dotnet-di" or "efcore-schema" => await Composition.Collect(extractor, root, options, input),
                 _ => throw new InvalidOperationException($"Unsupported extractor: {extractor}"),
             };
@@ -63,6 +64,20 @@ internal static class Program
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Graph CollectPublicApi(string root, JsonElement options, ProjectBuild build) =>
         Dotnet.PublicApi.Collect(root, options, build);
+
+    private static Graph CodeModel(string root, JsonElement options)
+    {
+        var build = ProjectBuild.FromEnvironment()
+            ?? throw new InvalidOperationException("`PROJECTIONS_DOTNET_BUILD` must identify the project's build results");
+        if (build.Arguments.Length == 0)
+            throw new InvalidOperationException("The project build ran no C# compiler invocation. `dotnet-code-model` supports C# projects; select one `inputs.framework` for a multi-targeted project.");
+        Toolchain.UseRoslyn(build.Property("RoslynTargetsPath"));
+        return CollectCodeModel(root, options, build);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static Graph CollectCodeModel(string root, JsonElement options, ProjectBuild build) =>
+        Dotnet.CodeModel.Collect(root, options, build);
 
     internal static string Option(JsonElement options, string name, string? fallback = null) =>
         options.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(value.GetString())

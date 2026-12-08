@@ -1,5 +1,5 @@
 import {spawnSync} from 'node:child_process'
-import {mkdirSync, copyFileSync, chmodSync, writeFileSync} from 'node:fs'
+import {mkdirSync, copyFileSync, chmodSync, rmSync, writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
@@ -35,6 +35,9 @@ run(process.execPath, ['packages/engine/js/scripts/validators.mjs'])
 run(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'packages/engine/js/tsconfig.json'])
 mkdirSync(`${packageRoot}/artifacts/native`, {recursive: true})
 const executable = `projections-engine${process.platform === 'win32' ? '.exe' : ''}`
+// macOS kills an executable whose bytes were overwritten in place (the kernel keeps the old file's code signature),
+// so the new build replaces the file instead of writing into it.
+rmSync(`${packageRoot}/artifacts/native/${executable}`, {force: true})
 copyFileSync(`${root}/${targetDirectory}/release/${executable}`, `${packageRoot}/artifacts/native/${executable}`)
 chmodSync(`${packageRoot}/artifacts/native/${executable}`, 0o755)
 writeFileSync(
