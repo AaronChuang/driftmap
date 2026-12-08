@@ -61,6 +61,12 @@ export const rendererLimits = {
   readyTimeoutMs: 10_000,
   /** Time a renderer waits for the host's `document` after a `document-request`, in milliseconds. */
   documentTimeoutMs: 10_000,
+  /** Most lines a `source-request` asks for. */
+  sourceLines: 2000,
+  /** Longest text a host's `source` carries, in UTF-16 code units. */
+  sourceLength: 512 * 1024,
+  /** Time a renderer waits for the host's `source` after a `source-request`, in milliseconds. */
+  sourceTimeoutMs: 10_000,
 } as const
 
 /**

@@ -8,6 +8,8 @@ import type {ViewerState} from './state.js'
 import {readPanePinned, setPanePinned, usePaneShown} from './pane.js'
 import {paneFocusMachine, type PaneFocus, type PaneFocusEvent} from './pane-focus.js'
 import {ViewerTitle} from './title.js'
+import {CompareMenu, type CompareChoice} from './compare.js'
+import type {InspectorApi} from '../client/api.js'
 import {usePaneRoom} from '@githubnext/projections-host'
 
 interface Snapshot {
@@ -73,7 +75,18 @@ export type Store = ReturnType<typeof createStore>
  * (styles.css). The title is also the menu of the repository's projections (`onChoose`, title.tsx). A host's own
  * control (`end`) closes the row.
  */
-export function ViewerHeader({store, end, onChoose}: {store: Store; end?: ReactNode; onChoose?: (projection: string) => void}) {
+export function ViewerHeader({
+  store,
+  end,
+  onChoose,
+  compare,
+}: {
+  store: Store
+  end?: ReactNode
+  onChoose?: (projection: string) => void
+  /** Choosing what to compare from the header (a repository's viewer, while its server answers). */
+  compare?: {api: InspectorApi; onCompare: (choice: CompareChoice) => void} | undefined
+}) {
   const {state, status, stopped, projections, colorMode, choosing, failed, notice, noticeDetail, focus} = useSyncExternalStore(
     store.subscribe,
     store.get,
@@ -122,7 +135,15 @@ export function ViewerHeader({store, end, onChoose}: {store: Store; end?: ReactN
           {line}
         </span>
       )}
-      {state?.projection && !named && <Compared state={state} />}
+      {state?.projection &&
+        !named &&
+        (compare && !stopped ? (
+          <CompareMenu state={state} api={compare.api} colorMode={colorMode} onCompare={compare.onCompare}>
+            <Compared state={state} />
+          </CompareMenu>
+        ) : (
+          <Compared state={state} />
+        ))}
       {end}
       {stopped && <Stopped className="pj:absolute pj:inset-x-0 pj:top-full pj:h-dvh" />}
     </header>

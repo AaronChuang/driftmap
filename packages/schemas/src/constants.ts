@@ -20,6 +20,7 @@ export const vocabularyNames = [
   'runtime-policy/v0',
   'agentic-workflows/v0',
   'scenarios/v0',
+  'code-model/v0',
 ] as const
 /** A vocabulary name, such as `dependency-injection/v0`, from `vocabularyNames`. */
 export type Vocabulary = (typeof vocabularyNames)[number]

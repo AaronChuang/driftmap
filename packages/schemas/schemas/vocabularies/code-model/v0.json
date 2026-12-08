@@ -1,0 +1,282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.projections.githubnext.com/vocabularies/code-model/v0.json",
+  "title": "Projections vocabulary code-model/v0",
+  "description": "A program's own types and members as its compiler sees them: calls in order, reads, writes and assignments between members, ORM writes, raw SQL and calls that leave the process. Defined in docs/models/code-model.md.",
+  "allOf": [
+    {"$ref": "https://schemas.projections.githubnext.com/extraction/v0.json"},
+    {
+      "type": "object",
+      "required": ["vocabularies"],
+      "properties": {"vocabularies": {"contains": {"const": "code-model/v0"}}}
+    },
+    {"$ref": "#/$defs/refinement"}
+  ],
+  "$defs": {
+    "refinement": {
+      "description": "What `code-model/v0` adds to an extraction that declares it.",
+      "type": "object",
+      "properties": {
+        "schema": {"enum": ["architecture/v0"]},
+        "entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "allOf": [
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["type"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "typeKind": {
+                          "description": "What kind of type: `class`, `interface`, `record class`, `struct`, `enum`, …",
+                          "type": "string"
+                        },
+                        "namespace": {
+                          "description": "Its namespace or module; null at the top level.",
+                          "type": ["string", "null"]
+                        },
+                        "signature": {
+                          "description": "Its name as the language writes it, with type parameters.",
+                          "type": "string"
+                        },
+                        "project": {"description": "The project it belongs to (joined models).", "type": "string"},
+                        "stub": {
+                          "description": "Whether it stands for a referenced project's type, until that project's model is joined.",
+                          "type": "boolean"
+                        },
+                        "assembly": {"description": "The assembly or package a stub comes from.", "type": "string"}
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["member"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "memberKind": {
+                          "description": "What kind of member.",
+                          "enum": ["field", "property", "event", "constructor", "method"]
+                        },
+                        "signature": {"description": "Its declaration as the language writes it.", "type": "string"},
+                        "type": {"description": "A field's, property's or event's type.", "type": "string"},
+                        "returns": {"description": "A method's return type.", "type": "string"},
+                        "sourceHash": {
+                          "description": "A digest of its declaration's text: a change to the text changes the member.",
+                          "type": "string"
+                        },
+                        "entry": {
+                          "description": "Where a flow starts: a web action or a hosted service (joined models), or a UI event or lifecycle hook.",
+                          "enum": ["http", "background", "ui"]
+                        },
+                        "triggers": {
+                          "description": "What starts a `ui` entry: a template event and its element (`(click) <button>`), or a lifecycle hook.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "route": {
+                          "description": "The route a web action answers, without the application's path base (`api/orders/{id}`).",
+                          "type": "string"
+                        },
+                        "httpMethod": {
+                          "description": "The HTTP method a web action answers, when it names one.",
+                          "type": "string"
+                        },
+                        "reads": {
+                          "description": "The IDs of the members it reads (joined models).",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "stub": {
+                          "description": "Whether it stands for a referenced project's member.",
+                          "type": "boolean"
+                        },
+                        "assembly": {"description": "The assembly or package a stub comes from.", "type": "string"}
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["sql"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "api": {
+                          "description": "The API that runs it: `ef`, `dapper` or `command`.",
+                          "type": "string"
+                        },
+                        "text": {
+                          "description": "The statement as the compiler knows it; null when it is computed at run time.",
+                          "type": ["string", "null"]
+                        },
+                        "tables": {
+                          "description": "The tables its text names, inferred.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "via": {
+                          "description": "The member it was passed on through, when a caller supplied the text.",
+                          "type": ["string", "null"]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["external"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "category": {
+                          "description": "How the call leaves the process.",
+                          "enum": ["http", "mail", "package"]
+                        },
+                        "method": {"description": "An HTTP request's method.", "type": ["string", "null"]},
+                        "target": {
+                          "description": "An HTTP request's address, or the expression it comes from.",
+                          "type": ["string", "null"]
+                        },
+                        "assembly": {"description": "The package a call goes into.", "type": ["string", "null"]},
+                        "via": {
+                          "description": "The member it was sent through, when a caller supplied its address.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "allOf": [
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["calls"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "order": {
+                          "description": "Its place among the calls the method makes, from 0.",
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["assigns"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "in": {
+                          "description": "The ID of the member the assignment happens in.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["sets"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "value": {"description": "The constant or enum member it sets.", "type": "string"}
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["persists"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "operation": {
+                          "description": "The ORM operation: `Add`, `Update`, `Remove`, `ExecuteUpdate`, …",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["holds"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "member": {
+                          "description": "The ID of the field or property that holds it.",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["requests"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "external": {
+                          "description": "The ID of the HTTP request (`external`) that reaches the action.",
+                          "type": "string"
+                        },
+                        "candidate": {
+                          "description": "Whether other actions match the request too.",
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

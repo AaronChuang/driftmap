@@ -160,7 +160,7 @@ pub struct ViewShow {
     /// The projection [default: the one shown, else the only one the repository defines]
     #[arg(short = 'p', long, value_name = "ID")]
     pub projection: Option<String>,
-    /// What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id> [default: the suggested pair]
+    /// What to compare: branch, uncommitted, last-commit, now, release or bookmark:<id> [default: the pair shown, else now]
     #[arg(long, value_name = "CHOICE", conflicts_with_all = ["before", "after"])]
     pub choice: Option<String>,
     /// The Before revision: a branch, tag or commit, or working-tree
@@ -365,6 +365,11 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     let url = match (running, start) {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked).
         (Some(record), Some((true, _))) if !record.trust => start_viewer(root, true, None).await?,
+        // A viewer another build started is replaced the same way: the new one stops it and takes its address.
+        (Some(record), Some((trust, _))) if record.build.as_deref() != Some(assets::build_identity()) => {
+            eprintln!("Replacing the viewer started by another build of projections.");
+            start_viewer(root, trust || record.trust, None).await?
+        }
         (Some(record), _) => record.url,
         (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
         (None, None) => bail!(
@@ -456,6 +461,12 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             eprintln!("Replacing the viewer running without trust.");
             replacing = record.address();
         }
+        // A viewer another build started would show what that build extracts and renders.
+        Some(record) if record.build.as_deref() != Some(assets::build_identity()) => {
+            stop_viewer(&root, &record).await?;
+            eprintln!("Replacing the viewer started by another build of projections.");
+            replacing = record.address();
+        }
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -504,7 +515,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         },
     )?;
     let url = viewer.url().to_owned();
-    // What to show first: as asked, else the suggested pair when the repository defines one projection. Recorded only
+    // What to show first: as asked, else the current state when the repository defines one projection. Recorded only
     // then, so what another process shows through it (`view show --choice now` starting it) is never undone by this.
     if let Err(error) = viewer.show(&input).await
         && asked
@@ -517,6 +528,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             url: url.clone(),
             pid: std::process::id(),
             trust: args.trust,
+            build: Some(crate::assets::build_identity().to_owned()),
         },
     )?;
     // A named viewer's page is the server's URL with its name.

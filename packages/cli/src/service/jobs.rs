@@ -83,10 +83,16 @@ impl Job {
             JobState::Failed { diagnostics } => (diagnostics, None),
         };
         let notices: &[String] = collected.map_or(&[], |collected| &collected.notices);
+        // Clients poll a running job; its tools' output is for reading once it has ended.
+        let outputs = if state.finished() {
+            self.runner.outputs.lock().unwrap_or_else(|e| e.into_inner()).clone()
+        } else {
+            Vec::new()
+        };
         let mut value = json!({
             "id": self.id,
             "status": state.name(),
-            "outputs": *self.runner.outputs.lock().unwrap_or_else(|e| e.into_inner()),
+            "outputs": outputs,
             "diagnostics": diagnostics,
             "notices": notices,
         });

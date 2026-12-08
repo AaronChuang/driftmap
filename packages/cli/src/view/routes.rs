@@ -39,6 +39,7 @@ const READS: &[&str] = &[
     "/api/changes",
     "/api/definitions",
     "/api/revisions",
+    "/api/source",
     "/api/pairs",
     "/api/scenarios",
     "/api/comparator",
@@ -214,10 +215,7 @@ async fn endpoint(shared: &Arc<Shared>, request: Request, method: &Method, path:
         (Method::POST, "/view/choose") => {
             let input = body(request).await?;
             let view = shared.view(&input).map_err(refused)?;
-            let projection = input["projection"]
-                .as_str()
-                .ok_or_else(|| refused("Name the projection to show".to_owned()))?;
-            let state = choose(shared, &view, projection).await.map_err(refused)?;
+            let state = choose(shared, &view, &input).await.map_err(refused)?;
             json_response(StatusCode::OK, &json!({"state": state.json()}))
         }
         (Method::POST, "/control/show") => {

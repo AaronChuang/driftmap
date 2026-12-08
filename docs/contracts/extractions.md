@@ -100,6 +100,10 @@ for domain vocabularies:
   described in [one model for renderer scenarios](../models/scenarios-model.md),
   produced by the `renderer-scenarios` extractor and read by the `gallery`
   renderer.
+- Code models use the `type`, `member`, `sql` and `external` vocabulary
+  described in [one model for code](../models/code-model.md), produced by the
+  `dotnet-code-model` extractor, joined by `feature-model` and read by the
+  `feature-slice` renderer.
 
 The Engine strictly rejects invalid Unicode, duplicate JSON object keys,
 nonfinite numbers, and integers outside the JavaScript safe-integer range,

@@ -6,6 +6,7 @@ import {rendererLimits} from './frame.js'
 import {parseLegend} from './legend.js'
 import type {RendererMessage} from './messages.js'
 import {anchorRect, scrollPosition} from './positions.js'
+import {sourceRequest} from './source-message.js'
 import {steps} from './steps-message.js'
 import {parseSummaryItems} from './summary/items.js'
 import {envelopeKeys, finite, isEnvelope, isPropertyPath, keys, rendererNamePattern, text, isGeneration} from './validation.js'
@@ -113,6 +114,7 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     const {renderer} = message
     return typeof renderer === 'string' && rendererNamePattern.test(renderer) ? {type: 'document-request', renderer} : undefined
   },
+  'source-request': sourceRequest,
 }
 
 /**

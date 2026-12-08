@@ -88,6 +88,10 @@ registry!(
     projections_extractor_github_agentic_workflows => STATIC_TIMEOUT_MS,
     projections_extractor_tetragon_policies => 180_000,
     projections_extractor_dotnet_public_api => 300_000,
+    projections_extractor_dotnet_code_model => 300_000,
+    projections_extractor_dotnet_feature_model => 300_000,
+    projections_extractor_feature_model => 300_000,
+    projections_extractor_typescript_code_model => 180_000,
     projections_extractor_dotnet_di => 300_000,
     projections_extractor_nestjs_di => 180_000,
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,
@@ -371,6 +375,17 @@ pub fn collect(id: &str, cx: &Context) -> Result<Value> {
 /// Whether `id` names a built-in extractor.
 pub fn exists(id: &str) -> bool {
     find(id).is_some()
+}
+
+/// The built-in extractions the built-in `id` joins, named as its request's
+/// `upstream` will hold them, when it is one that composes others from its
+/// `inputs`; `None` for any other.
+pub fn upstream(id: &str, inputs: &Value) -> Option<Vec<(String, Value)>> {
+    match id {
+        projections_extractor_dotnet_feature_model::ID => Some(projections_extractor_dotnet_feature_model::upstream(inputs)),
+        projections_extractor_feature_model::ID => Some(projections_extractor_feature_model::upstream(inputs)),
+        _ => None,
+    }
 }
 
 /// The renderer a built-in extractor's extraction is shown with.

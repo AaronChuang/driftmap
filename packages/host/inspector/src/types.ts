@@ -109,10 +109,19 @@ export interface InspectorRevision {
   dirty?: boolean
   /** ISO 8601 commit date. */
   date?: string
+  /** The tags that point at a commit. */
+  tags?: string[]
+  /** How many files the working tree changes, added and deleted ones included. */
+  changedFiles?: number
 }
-/** The revisions `InspectorApi.revisions` lists: the working tree first, then `HEAD`'s history, newest first. */
+/**
+ * The revisions `InspectorApi.revisions` lists: the working tree first, then `HEAD`'s history, newest first; or a
+ * local branch's history, without the working tree.
+ */
 export interface InspectorRevisionList {
   revisions: InspectorRevision[]
+  /** The branch whose history is listed; absent when `HEAD` is detached. */
+  branch?: string | null
 }
 /** A job to start (`InspectorApi.run`): extract the projection at `before`, or, with `after`, compare the two. */
 export interface InspectorRunRequest {

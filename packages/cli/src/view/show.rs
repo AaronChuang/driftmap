@@ -76,9 +76,22 @@ pub(super) async fn show(shared: &Shared, view: &NamedView, input: &Value, choos
     Ok(view.state.borrow().clone())
 }
 
-/// The person chose another projection in a page's title menu: the viewer shows it, comparing what it compared.
-pub(super) async fn choose(shared: &Shared, view: &NamedView, projection: &str) -> Result<ViewState, String> {
-    show(shared, view, &serde_json::json!({"projection": projection}), Chooser::Person).await
+/// The person chose in a page: another projection from the title menu, comparing what it compared, or what to compare
+/// (`choice`, or `before` and `after`) for the projection shown.
+pub(super) async fn choose(shared: &Shared, view: &NamedView, input: &Value) -> Result<ViewState, String> {
+    let mut chosen = serde_json::Map::new();
+    for key in ["projection", "choice", "before", "after"] {
+        if let Some(value) = input[key].as_str() {
+            chosen.insert(key.to_owned(), Value::String(value.to_owned()));
+        }
+    }
+    if chosen.is_empty() {
+        return Err("Name the projection to show, or what to compare".to_owned());
+    }
+    if chosen.contains_key("choice") && (chosen.contains_key("before") || chosen.contains_key("after")) {
+        return Err("Give a choice, or before and after, not both".to_owned());
+    }
+    show(shared, view, &Value::Object(chosen), Chooser::Person).await
 }
 
 /// The projection the input names, else the one shown, else the repository's only one.
@@ -96,7 +109,7 @@ fn projection(input: &Value, current: &ViewState, listed: &[&Value]) -> Result<S
     }
 }
 
-/// The pair to show: the input's revisions, its choice, the one shown, or the suggested one.
+/// The pair to show: the input's revisions, its choice, the one shown, or the current state.
 async fn pair(service: &Service, input: &Value, current: &ViewState, projection: &str) -> Result<Pair, String> {
     let (before, after) = (input["before"].as_str(), input["after"].as_str());
     if before.is_some() || after.is_some() {
@@ -118,9 +131,10 @@ async fn pair(service: &Service, input: &Value, current: &ViewState, projection:
             current.compared.clone(),
             current.sides.clone(),
         ),
+        // Nothing shown yet and nothing asked: the current state, with no comparison until one is chosen.
         None => {
-            let (choice, before, after, words) = state::suggested(&pairs);
-            (choice, before, after, words, None)
+            let (before, after, words) = state::choice_pair("now", &pairs).map_err(|error| format!("{error:#}"))?;
+            (Some("now".to_owned()), before, after, words, None)
         }
     })
 }

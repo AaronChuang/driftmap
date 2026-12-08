@@ -1,0 +1,14 @@
+{
+  "protocolVersion": 0,
+  "schema": "architecture/v0",
+  "entities": [
+    { "id": "code:T:Fixture.Store", "kind": "type", "label": "Store", "data": { "typeKind": "class", "namespace": "Fixture", "signature": "Fixture.Store" } },
+    { "id": "code:M:Fixture.Store.Save", "kind": "member", "label": "Save", "data": { "memberKind": "method", "signature": "Fixture.Store.Save()", "returns": "void" } },
+    { "id": "code:M:Fixture.Store.Log", "kind": "member", "label": "Log", "data": { "memberKind": "method", "signature": "Fixture.Store.Log()", "returns": "void" } }
+  ],
+  "relationships": [
+    { "id": "contains:code:T:Fixture.Store->code:M:Fixture.Store.Save", "kind": "contains", "from": "code:T:Fixture.Store", "to": "code:M:Fixture.Store.Save" },
+    { "id": "contains:code:T:Fixture.Store->code:M:Fixture.Store.Log", "kind": "contains", "from": "code:T:Fixture.Store", "to": "code:M:Fixture.Store.Log" },
+    { "id": "calls:code:M:Fixture.Store.Save->code:M:Fixture.Store.Log", "kind": "calls", "from": "code:M:Fixture.Store.Save", "to": "code:M:Fixture.Store.Log", "data": { "order": 0 } }
+  ]
+}

@@ -24,11 +24,16 @@ import type {ComparisonDocument, ExtractionDocument} from '@githubnext/projectio
 export interface InspectorApi {
   definitions: (ref: string, signal?: AbortSignal) => Promise<InspectorDefinitionList>
   /** Working tree first, then HEAD history, at most `limit` (1-100) entries. */
-  revisions: (signal?: AbortSignal, limit?: number) => Promise<InspectorRevisionList>
+  revisions: (signal?: AbortSignal, limit?: number, branch?: string) => Promise<InspectorRevisionList>
   /** The comparator the projection's definition at `ref` (default: the working tree) declares. */
   comparator: (projectionId: string, ref?: string, signal?: AbortSignal) => Promise<InspectorComparator>
   /** A comparator file at `ref`, by path, to try as a projection's comparator. */
   rulesFile?: (path: string, ref?: string, signal?: AbortSignal) => Promise<InspectorComparator>
+  /**
+   * Lines `from` to `to` of a project file at `revision` (a commit, or `working-tree`), joined by `\n`, for a renderer
+   * that shows a declaration's text. Absent from runners that read no files.
+   */
+  source?: (revision: string, path: string, from: number, to: number, signal?: AbortSignal) => Promise<string>
   /** Renderer bundles the server provides, or `null` when the server does not list them. */
   renderers: (signal?: AbortSignal) => Promise<InspectorRendererList | null>
   run: (request: InspectorRunRequest, signal?: AbortSignal) => Promise<InspectorJob>

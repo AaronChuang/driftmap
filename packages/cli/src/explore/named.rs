@@ -121,8 +121,12 @@ fn target(id: &str, inputs: &Value) -> Option<Value> {
     if let Some(target) = super::lockfiles::target(id, inputs) {
         return Some(json!(target));
     }
+    if id == "efcore-schema" {
+        // Its context: the project and, when set, which DbContext in it.
+        return Some(json!([inputs.get("project"), inputs.get("context")]));
+    }
     let input = extractors::per_file_input(id)
-        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-di" | "efcore-schema").then_some("project"))?;
+        .or_else(|| matches!(id, "dotnet-public-api" | "dotnet-code-model" | "dotnet-di").then_some("project"))?;
     Some(inputs.get(input).cloned().unwrap_or(Value::Null))
 }
 

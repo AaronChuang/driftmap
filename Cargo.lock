@@ -1583,10 +1583,13 @@ dependencies = [
  "projections-extractor-command-output",
  "projections-extractor-django-migrations",
  "projections-extractor-django-schema",
+ "projections-extractor-dotnet-code-model",
  "projections-extractor-dotnet-di",
+ "projections-extractor-dotnet-feature-model",
  "projections-extractor-dotnet-public-api",
  "projections-extractor-ecto-schema",
  "projections-extractor-efcore-schema",
+ "projections-extractor-feature-model",
  "projections-extractor-github-actions-jobs",
  "projections-extractor-github-agentic-workflows",
  "projections-extractor-go-dependencies",
@@ -1613,6 +1616,7 @@ dependencies = [
  "projections-extractor-terraform-infrastructure",
  "projections-extractor-terraform-modules",
  "projections-extractor-tetragon-policies",
+ "projections-extractor-typescript-code-model",
  "projections-extractor-typescript-public-api",
  "projections-extractor-workspace-dependencies",
  "projections-extractor-xcode-modules",
@@ -1664,11 +1668,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-dotnet-code-model"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "projections-extractor-dotnet-support",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
 name = "projections-extractor-dotnet-di"
 version = "0.3.6"
 dependencies = [
  "anyhow",
  "projections-extractor-dotnet-support",
+ "projections-extractor-sdk",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-dotnet-feature-model"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "projections-extractor-feature-model",
  "projections-extractor-sdk",
  "serde_json",
 ]
@@ -1719,6 +1743,15 @@ name = "projections-extractor-elixir-support"
 version = "0.3.6"
 dependencies = [
  "anyhow",
+]
+
+[[package]]
+name = "projections-extractor-feature-model"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
 ]
 
 [[package]]
@@ -2022,6 +2055,16 @@ dependencies = [
  "projections-engine",
  "projections-extractor-sdk",
  "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-typescript-code-model"
+version = "0.3.6"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "projections-extractor-typescript-support",
  "serde_json",
 ]
 

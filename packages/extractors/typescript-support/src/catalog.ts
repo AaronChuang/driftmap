@@ -8,6 +8,8 @@ export async function collectBuiltin(context: ExtractorContext): Promise<Extract
       return (await import('./typescript.js')).collectTypeScript(context)
     case 'nestjs-di':
       return (await import('./nestjs.js')).collectNest(context)
+    case 'typescript-code-model':
+      return (await import('./codemodel.js')).collectCodeModel(context)
     default:
       throw new Error(`The Node extractor helper does not implement ${extractor}`)
   }

@@ -1,5 +1,6 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api` and `nestjs-di`).
+//! TypeScript compiler extractors (`typescript-public-api`, `nestjs-di` and
+//! `typescript-code-model`).
 
 use anyhow::{Result, anyhow, ensure};
 use projections_extractor_sdk::{Context, Failure, MAX_REQUEST_BYTES, execute_reporting, parse_json};

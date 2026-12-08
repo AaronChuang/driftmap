@@ -33,6 +33,10 @@ fn schema(id: &str) -> Option<(&'static str, &'static str)> {
             include_str!("../../../schemas/schemas/vocabularies/scenarios/v0.json"),
             "vocabularies-scenarios",
         ),
+        "code-model/v0" => (
+            include_str!("../../../schemas/schemas/vocabularies/code-model/v0.json"),
+            "vocabularies-code-model",
+        ),
         _ => return None,
     })
 }

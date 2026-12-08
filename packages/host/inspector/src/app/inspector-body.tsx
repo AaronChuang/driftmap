@@ -1,7 +1,7 @@
 import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'react'
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
-import {FailureCard, InvalidDefinitions} from './cards.js'
+import {FailureCard, InvalidDefinitions, ViewerFailureDetails, failureDiagnostics} from './cards.js'
 import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, PresenceBanner, PresentedView} from './page.js'
 import {shownPresence} from './projection-status.js'
 import {refName, type RowState} from './revisions.js'
@@ -77,7 +77,20 @@ function Problems({error, onDismissError, viewer, bare, invalid, failures, pair}
       {error && !viewer && <ErrorBanner error={error} onDismiss={onDismissError} />}
       {!bare && invalid.length > 0 && <InvalidDefinitions invalid={invalid} />}
       {viewer && failures.failedSides.length > 0 && !(pair.subject && pair.document) && (
-        <PlainMessage text="The extractor didn't run. The agent has the details." />
+        <>
+          <PlainMessage text="The extractor didn't run. The agent has the details." />
+          {failures.failedSides.map(({side, ref}) => {
+            const row = failures.projectionRows[ref]
+            const job = failures.jobs.find(item => item.id === row?.jobId)
+            return (
+              <ViewerFailureDetails
+                key={ref}
+                summary={`${side} (${refName(ref)}): show what failed`}
+                messages={failureDiagnostics(job, row?.error).map(diagnostic => diagnostic.message)}
+              />
+            )
+          })}
+        </>
       )}
     </>
   )
@@ -98,7 +111,12 @@ export function InspectorBody(props: InspectorBodyProps) {
     <>
       <Problems {...props} />
       {!viewer && !viewShown && failureCards}
-      {pair.outcome.status === 'failed' && viewer && <PlainMessage text="These can't be compared. The agent has the details." />}
+      {pair.outcome.status === 'failed' && viewer && (
+        <>
+          <PlainMessage text="These can't be compared. The agent has the details." />
+          <ViewerFailureDetails summary="Show what failed" messages={[pair.outcome.error.message]} />
+        </>
+      )}
       {pair.outcome.status === 'failed' && !viewer && <ComparisonFailure error={pair.outcome.error} onRetry={pair.retry} />}
       {chosen && status === 'computing' && !pair.subject && (
         <Loading className="ph-computing" label="Computing the comparison in this browser…" />

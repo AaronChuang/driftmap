@@ -1,0 +1,151 @@
+# One model for code
+
+Status: **draft**. Two built-in extractors write this model,
+[`dotnet-code-model`](../../packages/extractors/dotnet-code-model/README.md)
+(C#) and
+[`typescript-code-model`](../../packages/extractors/typescript-code-model/README.md)
+(TypeScript, with Angular's entries), and
+[`feature-model`](../../packages/extractors/feature-model/README.md) joins it
+with the database and dependency-injection models. The
+[feature-slice renderer](../../packages/renderers/feature-slice/README.md)
+presents the joined model. Extractors for other languages (TypeScript first)
+write the same vocabulary, so the joining and the renderer work for them
+unchanged.
+
+The model answers the questions a reviewer of a large change asks before reading
+a diff line by line: which entry points does this change reach, which methods
+run on the way, what data moves between members, and what the flow writes to a
+database or sends out of the process.
+
+## Ground rules
+
+- **Read from the compiler, not from text.** An extractor uses the language's
+  own compiler (Roslyn for C#, the TypeScript compiler for TypeScript) on the
+  project's own build, so overloads, generics, extension methods and interfaces
+  resolve as the program does. Nothing is run.
+- **A project's own code.** Types and members of the project, and of the
+  projects it references in the same repository, are entities. A referenced
+  project's members appear as stubs (`data.stub: true`) until its own model is
+  joined; framework and package code is not modeled, except where a call leaves
+  the process (`external`).
+- **Stable identity.** An entity's ID names its symbol, the same in every
+  revision: for C#, `code:` followed by the symbol's documentation comment ID
+  (`code:M:Shop.Store.Save(Shop.Order)`); for TypeScript, `ts:`, `T` (type), `M`
+  (method or constructor) or `P` (data member), the file and the name
+  (`ts:M:src/app/store.service.ts#StoreService.save`); a file's top-level
+  functions and variables are members of a `module` type, the file
+  (`ts:M:src/app/site.ts#login`). A joined model may shorten IDs, the same
+  symbol always to the same short ID.
+- **No positions in data.** Line numbers move whenever code above them moves,
+  and a comparison would report every member below an edit as modified. Where a
+  declaration is lives in `evidence`, which comparisons ignore; `data` holds
+  only what the code means.
+- **Text known at compile time.** SQL statements and HTTP addresses are recorded
+  when the compiler can know them: constants, interpolated and concatenated
+  strings (other parts shown as `{expression}`), locals assigned once,
+  `Uri.TryCreate` and `new Uri`, and properties the code sets to constants (each
+  such value, marked `candidate`). Anything else is recorded as unknown, never
+  guessed.
+
+## Entities
+
+| Kind       | What it is                                                                         | `data`                                                                                                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model)                                                                                                  |
+| `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model) |
+| `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                       |
+| `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                 |
+
+Every entity also carries `accessibility`, and `stub` and `assembly` when it
+stands for a referenced project's symbol.
+
+A method's or property's `evidence` holds `declaration` (its first line and
+column) and `declaration-end` (its last line): a renderer reads its text from
+the repository at the revision shown, and `sourceHash`, a digest of that text,
+makes a change to it a change of the member.
+
+## Relationships
+
+| Kind         | From → to                         | Meaning                                                              | `data`                          |
+| ------------ | --------------------------------- | -------------------------------------------------------------------- | ------------------------------- |
+| `contains`   | type → member, type → nested type | Declares                                                             |                                 |
+| `inherits`   | type → type                       | Base class                                                           |                                 |
+| `implements` | type → type                       | Interface                                                            |                                 |
+| `holds`      | type → type                       | A field or property of that type (composition)                       | `member`                        |
+| `uses`       | type → type                       | A parameter of that type                                             |                                 |
+| `calls`      | member → member                   | A call, in the order the method makes it                             | `order`                         |
+| `reads`      | member → member                   | Reads a field or property                                            |                                 |
+| `writes`     | member → member                   | Writes a field or property                                           |                                 |
+| `assigns`    | member → member                   | `target = source`: data moving between members                       | `in` (the member it happens in) |
+| `sets`       | member → member                   | `target = constant`: a state value, not data moving                  | `value`                         |
+| `persists`   | member → type                     | An ORM write of an entity type (`Add`, `Update`, `ExecuteUpdate`, …) | `operation`                     |
+| `runs`       | member → sql                      | Runs a statement                                                     |                                 |
+| `contacts`   | member → external                 | Leaves the process                                                   |                                 |
+| `requests`   | member → member                   | An HTTP request reaches a web action (joined model)                  | `external`, `candidate`         |
+
+A field's or property's initializer (`_loaded = new(() => Load())`) belongs to
+that member: its calls and reads are the member's. A method passed on as a
+callback (`subscribe(this.load)`) is called from where it is passed.
+
+## Entries
+
+`data.entry` marks the members a flow starts from:
+
+- `http`: a web controller's public action (C#, set when the model is joined).
+- `background`: a hosted service's `ExecuteAsync` or `StartAsync` (C#, set when
+  joined).
+- `ui`: an Angular component's or directive's method that a template event
+  (`(click)="save()"`), a `@HostListener` or a lifecycle hook (`ngOnInit`, …)
+  calls (TypeScript, set by the code model, which reads the component's
+  template). `data.triggers` lists what calls it: `(click) <button>`,
+  `ngOnInit`. Templates are read as text, for their binding syntax only.
+
+## The joined model
+
+`feature-model` joins one revision's code models, database schemas and
+dependency-injection containers into one extraction:
+
+- `table`, `column` and `relation` from the database model, and `maps` (property
+  → column) from the ORM's mapping; a primary key's columns carry
+  `data.primaryKey`, since the key itself doesn't join;
+- `resolves` (interface type → implementation type, `lifetime`, `application`)
+  from the container, and `dispatches` (interface member → implementing member),
+  so a flow follows a call through an interface;
+- `data.entry` on the .NET members a flow starts from (see Entries); a
+  TypeScript code model's own entries stay;
+- `data.reads` on each member: the IDs it reads, in place of `reads`
+  relationships, which would add more items than every other kind together;
+- members no relationship connects are left out, and IDs are shortened.
+
+## Requests between languages
+
+A web action carries the route it answers (`data.route`, its attributes
+combined, or the conventional `{controller}/{action}`; constraints dropped,
+`[controller]` and `[action]` replaced) and its method (`data.httpMethod`). The
+application's path base is deployment configuration and is not part of the
+route.
+
+A request whose address is made of the sender's own parameters
+(`fetch(`${BASE}/api/${path}`)` in a `siteFetch(path)` helper) is also recorded
+at each caller that passes a known value, with `via` naming the helper, as raw
+SQL passed on to a helper is.
+
+The joined model links a member that sends a request to each action whose route
+its address ends with (`requests`): segments compare case-insensitively, a route
+parameter matches any segment, and an unknown part of the address (`{baseUrl}`)
+matches any segment or, leading the address, the rest of the route. A relative
+address (`api/attachment`, resolved against the page's own address) may also
+stand for the end of a longer route (`portal/api/attachment`): the path the page
+is served at is deployment configuration. Such a match, like one through an
+unknown part, is not exact. Exact matches win; a request several actions match
+is linked to each as a `candidate`, and one more than three match is left
+unlinked. A flow follows `requests`, so a change on the server reaches the pages
+that call it.
+
+## Not modeled
+
+- Reflection, dynamic dispatch and code generated at run time.
+- Values computed at run time: a SQL text or address built from them is recorded
+  as unknown or as the expression it comes from.
+- Package internals: a call into a package is a step of the flow only when it
+  leaves the process (`external`).

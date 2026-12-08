@@ -1,0 +1,175 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  architectureDiagram,
+  buildArchitectureModel,
+  childrenOf,
+  fitArchitecture,
+  trailOf,
+} from '../node_modules/.cache/test/architecture.js'
+
+const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
+const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
+const web = 'src/Web/Web.csproj'
+const lib = 'src/Lib/Lib.csproj'
+const app = 'client/tsconfig.app.json'
+
+// A page requests a web controller, which calls two services in its own project; one of them calls a library and
+// runs a statement, the other contacts an outside service through a package.
+const entities = [
+  row('Page', 'type', 'HomePage', {project: app, namespace: 'client/src/app/home/home.page'}),
+  row('page.init', 'member', 'ngOnInit'),
+  row('Ctl', 'type', 'AuthController', {project: web, namespace: 'Web.Controllers'}),
+  row('ctl.login', 'member', 'Login', {}, 'modified'),
+  row('Svc', 'type', 'AuthService', {project: web, namespace: 'Web.Services'}),
+  row('svc.run', 'member', 'Run'),
+  row('Mail', 'type', 'MailService', {project: web, namespace: 'Web.Services'}),
+  row('mail.send', 'member', 'Send'),
+  row('Util', 'type', 'Text', {project: lib, namespace: 'Lib'}),
+  row('util.clean', 'member', 'Clean'),
+  row('sql', 'sql', 'SELECT 1'),
+  row('sdk', 'external', 'Sdk: Mail.Send', {category: 'package', assembly: 'Sdk'}),
+  row('http', 'external', 'POST /api/login', {category: 'http'}),
+]
+const relationships = [
+  ...[
+    ['Page', 'page.init'],
+    ['Ctl', 'ctl.login'],
+    ['Svc', 'svc.run'],
+    ['Mail', 'mail.send'],
+    ['Util', 'util.clean'],
+  ].map(([from, to], index) => link(`c${index}`, 'contains', from, to)),
+  link('r1', 'requests', 'page.init', 'ctl.login', {external: 'http'}),
+  link('k1', 'contacts', 'page.init', 'http'),
+  link('a1', 'calls', 'ctl.login', 'svc.run', {order: 0}, 'added'),
+  link('a2', 'calls', 'ctl.login', 'mail.send', {order: 1}),
+  link('a3', 'calls', 'svc.run', 'util.clean', {order: 0}),
+  link('a4', 'calls', 'svc.run', 'util.clean', {order: 1}),
+  link('s1', 'runs', 'svc.run', 'sql'),
+  link('k2', 'contacts', 'mail.send', 'sdk'),
+]
+const model = buildArchitectureModel(entities, relationships)
+const lines = drawn => {
+  const label = Object.fromEntries(drawn.diagram.components.map(each => [each.id, each.label]))
+  return drawn.diagram.connections.map(each => [label[each.from], label[each.to], each.label, each.variant ?? null, each.change ?? null])
+}
+
+test('projects: each pair by how many calls it carries, a request across languages as HTTP, with its changes', () => {
+  const drawn = architectureDiagram(model, {level: 'projects'}, {comparing: true})
+  assert.deepEqual(lines(drawn).sort(), [
+    ['Web', 'Lib', '2', null, null],
+    ['Web', 'Sdk', '1', 'dashed', null],
+    ['Web', '資料庫', '1', null, null],
+    ['client', 'Web', 'HTTP · 1', 'emphasis', null],
+  ])
+  assert.equal(drawn.diagram.components.find(each => each.label === 'Web').change, 'modified')
+  assert.ok(!drawn.diagram.components.some(each => each.label.includes('HTTP')), 'the outside call a request stands for is the request')
+  assert.deepEqual(drawn.drill.get(drawn.diagram.components.find(each => each.label === 'Web').id), {
+    scope: {level: 'project', project: web},
+  })
+})
+
+test('a project: its namespaces inside a region, what calls in above them, what they call below', () => {
+  const drawn = architectureDiagram(model, {level: 'project', project: web}, {comparing: true})
+  assert.deepEqual(lines(drawn).sort(), [
+    ['Web.Controllers', 'Web.Services', '2（+1）', null, 'modified'],
+    ['Web.Services', 'Lib', '2', null, null],
+    ['Web.Services', 'Sdk', '1', 'dashed', null],
+    ['Web.Services', '資料庫', '1', null, null],
+    ['client', 'Web.Controllers', 'HTTP · 1', 'emphasis', null],
+  ])
+  const y = Object.fromEntries(drawn.diagram.components.map(each => [each.label, each.pos[1]]))
+  assert.ok(y.client < y['Web.Controllers'] && y['Web.Controllers'] < y['Web.Services'] && y['Web.Services'] < y.Lib && y.Lib < y['資料庫'])
+  assert.deepEqual(
+    drawn.diagram.boundaries.map(each => [each.label, each.wraps.length]),
+    [['Web', 2]],
+  )
+})
+
+test('a namespace: its types, each leading to its class diagram', () => {
+  const drawn = architectureDiagram(model, {level: 'namespace', project: web, namespace: 'Web.Services'})
+  const service = drawn.diagram.components.find(each => each.label === 'AuthService')
+  assert.deepEqual(drawn.drill.get(service.id), {type: 'Svc'})
+  assert.deepEqual(
+    childrenOf(model, {level: 'namespace', project: web, namespace: 'Web.Services'}, false).map(each => each.label),
+    ['AuthService', 'MailService'],
+  )
+  assert.deepEqual(
+    trailOf({level: 'namespace', project: web, namespace: 'Web.Services'}).map(each => each.label),
+    ['全部專案', 'Web', 'Web.Services'],
+  )
+})
+
+test('a diagram is made to fit: labels Archify finds overlapping are dropped, then blocked lines are spread and left out', () => {
+  const made = []
+  const fitted = fitArchitecture(
+    spacing => {
+      made.push(spacing)
+      return {
+        connections: [
+          {from: 'a', to: 'b', label: '1'},
+          {from: 'b', to: 'c', label: '2'},
+        ],
+      }
+    },
+    diagram => {
+      if (diagram.connections[0]?.label) {
+        throw Object.assign(new Error('overlap'), {
+          archifyDiagnostics: [{code: 'architecture/connection-label-overlap', subject: {collection: 'connections', index: 0}}],
+        })
+      }
+      if (diagram.connections.length > 1) {
+        throw Object.assign(new Error('blocked'), {
+          archifyDiagnostics: [
+            {code: 'layout/constraint', message: '[clean-flow/edge-through-node] architecture connections[1] "b" -> "c" crosses'},
+          ],
+        })
+      }
+      return '<svg/>'
+    },
+  )
+  assert.deepEqual(made, [1, 1.8, 2.6])
+  assert.deepEqual(fitted, {svg: '<svg/>', unlabelled: 1, omitted: 1})
+})
+
+test("Archify draws a project's diagram with the browser's replacements for Node", async () => {
+  const {compileArchitecture} = await import('../vendor/archify/renderers/architecture/architecture-compiler.mjs')
+  const {svg} = fitArchitecture(
+    spacing => architectureDiagram(model, {level: 'project', project: web}, {comparing: true, spacing}).diagram,
+    diagram => {
+      const compiled = compileArchitecture(structuredClone(diagram))
+      compiled.validateArchitecture()
+      return compiled.renderSvg()
+    },
+  )
+  assert.match(svg, /Web\.Services/u)
+  assert.match(svg, /data-change="modified"/u)
+})
+
+test('in a comparison what changed is kept first, however quiet', () => {
+  // Fourteen types call a hub; the one with the fewest calls changed.
+  const types = Array.from({length: 14}, (_, index) => index)
+  const many = buildArchitectureModel(
+    [
+      row('Hub', 'type', 'Hub', {project: web, namespace: 'Web.Busy'}),
+      row('hub.run', 'member', 'Run'),
+      ...types.flatMap(index => [
+        row(`T${index}`, 'type', `Caller${index}`, {project: web, namespace: 'Web.Busy'}),
+        row(`t${index}.run`, 'member', 'Run', {}, index === 13 ? 'modified' : 'unchanged'),
+      ]),
+    ],
+    [
+      link('ch', 'contains', 'Hub', 'hub.run'),
+      ...types.flatMap(index => [
+        link(`c${index}`, 'contains', `T${index}`, `t${index}.run`),
+        ...Array.from({length: 14 - index}, (_, call) => link(`k${index}-${call}`, 'calls', `t${index}.run`, 'hub.run', {order: call})),
+      ]),
+    ],
+  )
+  const labels = comparing =>
+    architectureDiagram(many, {level: 'namespace', project: web, namespace: 'Web.Busy'}, {comparing}).diagram.components.map(
+      each => each.label,
+    )
+  assert.ok(labels(true).includes('Caller13'))
+  assert.ok(!labels(false).includes('Caller13'), 'without a comparison the quietest is folded into the rest')
+})

@@ -26,7 +26,8 @@ export interface InspectorSummary {
   /** `live` extractions from the runner, or a saved `artifact` or scenario. */
   source: 'live' | 'artifact'
   projection?: {id: string; title: string}
-  projections: {id: string; title: string}[]
+  /** The repository's projections, review ones first; the rest are `advanced` once a review projection is defined. */
+  projections: {id: string; title: string; advanced?: boolean}[]
   pair: {before?: string; after?: string}
   /** The pair's extraction state; `ok` once a saved artifact is presented. `trust` means the projection's extractor needs the runner's `--trust`. */
   status: 'idle' | 'extracting' | 'failed' | 'ok' | 'trust'

@@ -4,6 +4,7 @@ import type {ProjectionStatus} from '../shell/switcher.js'
 import type {InspectorDefinitionList} from '../types.js'
 import type {Marks} from './pairs.js'
 import {resultsOf, type RowState} from './revisions.js'
+import {projectionGroups} from './projection-groups.js'
 import type {Rows} from './use-extractions.js'
 
 /** What the handle reads when a host calls it: the latest render's. */
@@ -77,7 +78,11 @@ export function inspectorSummary(
   return {
     source: state.showing === 'artifact' ? 'artifact' : 'live',
     ...(state.projection ? {projection: {id: state.projection, title: titleOf(state, state.projection)}} : {}),
-    projections: (state.definitions?.definitions ?? []).map(item => ({id: item.id, title: item.title ?? item.id})),
+    projections: projectionGroups(state.definitions?.definitions ?? []).map(({definition, advanced}) => ({
+      id: definition.id,
+      title: definition.title ?? definition.id,
+      ...(advanced ? {advanced} : {}),
+    })),
     pair:
       state.showing === 'live'
         ? {...(state.marked.a ? {before: state.marked.a} : {}), ...(state.marked.b ? {after: state.marked.b} : {})}

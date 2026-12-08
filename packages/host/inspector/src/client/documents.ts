@@ -40,8 +40,11 @@ export function assertRevisionList(value: unknown): asserts value is InspectorRe
         typeof revision.title !== 'string' ||
         (revision.kind !== undefined && revision.kind !== 'working-tree' && revision.kind !== 'commit') ||
         (revision.dirty !== undefined && typeof revision.dirty !== 'boolean') ||
-        (revision.date !== undefined && typeof revision.date !== 'string'),
-    )
+        (revision.date !== undefined && typeof revision.date !== 'string') ||
+        (revision.tags !== undefined && (!Array.isArray(revision.tags) || revision.tags.some(tag => typeof tag !== 'string'))) ||
+        (revision.changedFiles !== undefined && typeof revision.changedFiles !== 'number'),
+    ) ||
+    (value.branch !== undefined && value.branch !== null && typeof value.branch !== 'string')
   ) {
     throw new Error('The local runner returned an invalid revision list')
   }

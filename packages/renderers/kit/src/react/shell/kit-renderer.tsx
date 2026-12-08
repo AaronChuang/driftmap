@@ -3,6 +3,7 @@ import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/inte
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
 import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
 import {AbsentDomain} from '../absent.js'
+import type {SourceRange} from '@githubnext/projections-renderer-sdk/client'
 import {RendererBoundary} from '../components.js'
 import {LegendContext} from '../legend-context.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
@@ -94,6 +95,10 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   const onError = useCallback((message: string) => client?.error(message), [client])
   const requestDocument = useCallback(
     (name: string) => client?.requestDocument(name) ?? Promise.reject(new Error('The renderer is not connected')),
+    [client],
+  )
+  const requestSource = useCallback(
+    (range: SourceRange) => client?.requestSource(range) ?? Promise.reject(new Error('The renderer is not connected')),
     [client],
   )
   const reportLegend = useLegendReport(client)
@@ -242,6 +247,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
                                 colorMode={renderer.environment?.theme.colorMode ?? init.theme.colorMode}
                                 environment={environment!}
                                 requestDocument={requestDocument}
+                                requestSource={requestSource}
                               />
                             </TouchedRows>
                           </KindNouns>

@@ -34,6 +34,7 @@ pub fn descriptor() -> Descriptor {
             "factoryMethod": "Optional static factory method",
             "environment": "Context environment; default Development",
             "dotnet": "The dotnet executable path, not a shell command; default dotnet on PATH",
+            "runtime": "Runtime identifier to build with; default none, so the assembly loads on this machine",
             "snapshot": "Pre-exported DI state",
         }),
         template_inputs: Some(json!({"project":"src/App/App.csproj"})),

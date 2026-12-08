@@ -72,7 +72,7 @@ impl Runner {
         Ok(identity)
     }
 
-    /// The persistent cache key of an extraction: the definition digest (and
+    /// The persistent cache key of an extraction: this executable's build, the definition digest (and
     /// a nested definition's project), the examined tree (and the definition revision's, when it differs), the
     /// access mode and the environment the extractor receives.
     pub(super) fn cache_key(
@@ -101,6 +101,7 @@ impl Runner {
         let mut key = json!({
             "version": 1,
             "projections": env!("CARGO_PKG_VERSION"),
+            "build": crate::assets::build_identity(),
             "definitionDigest": digest,
             "tree": self.keyed_tree(examined, definition, digest, files_only)?,
             "program": program_tree,
@@ -163,12 +164,24 @@ impl Runner {
 
     /// The tree an extraction is keyed by: the scope's subtrees when the scope
     /// is enforced (a built-in reading files through the SDK) or `check`
-    /// verified it, so an edit outside it is a hit; otherwise the whole tree.
+    /// verified it, or the files a .NET built-in's project build reads, so an
+    /// edit outside them is a hit; otherwise the whole tree.
     fn keyed_tree(&self, examined: &Revision, definition: &Value, digest: &str, files_only: bool) -> Result<String> {
         if let Some(scope) = effective_scope(definition)
             && (files_only || self.scope_verified(definition, digest)?)
         {
             return self.scoped_tree(examined, &scope);
+        }
+        // A .NET project's extraction depends on the files its build reads, which the project names.
+        if let Some(project) = super::dotnet_scope::project(definition)
+            && let Ok(project) = crate::project::resolve(project)
+        {
+            let tree = self.identity(examined)?;
+            let root = self.repository_root()?;
+            let read = |path: &str| self.git_text(&root, &["show", &format!("{tree}:{path}")]).ok();
+            if let Some(scope) = super::dotnet_scope::scope(&project, read) {
+                return self.scoped_tree(examined, &scope);
+            }
         }
         self.identity(examined)
     }

@@ -1,4 +1,4 @@
-import {useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react'
+import {Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react'
 import {activeOption, stepOption} from './switcher-index.js'
 import {Button, ScopedRoot, ToolbarButton, cn} from '@githubnext/projections-host/ui/components'
 import {Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, PanelLeft, Search, ShieldAlert} from 'lucide-react'
@@ -11,6 +11,8 @@ export interface SwitcherItem {
   id: string
   title: string
   status?: ProjectionStatus | undefined
+  /** Listed after the others under "Advanced": a raw extraction or a single-aspect view. */
+  advanced?: boolean | undefined
 }
 
 const statuses: Record<ProjectionStatus, {text: string; icon: (className: string) => ReactNode}> = {
@@ -297,33 +299,43 @@ export function SwitcherPopup({
             )}
             {shown.map((item, position) => {
               const isCurrent = item.id === current
+              const advancedStart = item.advanced && !shown[position - 1]?.advanced
               return (
-                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- options are chosen with the keys through the search field, which keeps focus (`aria-activedescendant`), and with a click.
-                <div
-                  key={item.id}
-                  id={`${id}-option-${position}`}
-                  role="option"
-                  aria-selected={position === active}
-                  aria-current={isCurrent ? 'true' : undefined}
-                  aria-label={`${item.title}, ${item.id}${item.status ? `, ${statusText(item.status)}` : ''}${isCurrent ? ', current' : ''}`}
-                  data-projection={item.id}
-                  data-status={item.status}
-                  onMouseMove={() => setIndex(position)}
-                  onClick={() => onChoose(item.id)}
-                  className={cn(
-                    'pj:flex pj:min-h-10 pj:cursor-pointer pj:items-center pj:gap-2 pj:rounded-md pj:px-2 pj:py-1',
-                    position === active && 'pj:bg-accent pj:text-accent-foreground',
+                <Fragment key={item.id}>
+                  {advancedStart && (
+                    <div
+                      role="presentation"
+                      className="pj:mt-1 pj:border-t pj:px-2 pj:pt-2 pj:pb-1 pj:text-[11px] pj:font-semibold pj:text-muted-foreground"
+                    >
+                      Advanced
+                    </div>
                   )}
-                >
-                  <span aria-hidden="true" className="pj:inline-flex pj:size-4 pj:shrink-0 pj:items-center pj:justify-center">
-                    {isCurrent && <Check className="pj:size-4" />}
-                  </span>
-                  <span className="pj:flex pj:min-w-0 pj:flex-1 pj:flex-col">
-                    <span className="pj:truncate pj:text-sm pj:font-medium">{item.title}</span>
-                    <code className="pj:truncate pj:font-mono pj:text-[11px] pj:text-muted-foreground">{item.id}</code>
-                  </span>
-                  <StatusDot status={item.status} label />
-                </div>
+                  {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- options are chosen with the keys through the search field, which keeps focus (`aria-activedescendant`), and with a click. */}
+                  <div
+                    id={`${id}-option-${position}`}
+                    role="option"
+                    aria-selected={position === active}
+                    aria-current={isCurrent ? 'true' : undefined}
+                    aria-label={`${item.title}, ${item.id}${item.status ? `, ${statusText(item.status)}` : ''}${isCurrent ? ', current' : ''}`}
+                    data-projection={item.id}
+                    data-status={item.status}
+                    onMouseMove={() => setIndex(position)}
+                    onClick={() => onChoose(item.id)}
+                    className={cn(
+                      'pj:flex pj:min-h-10 pj:cursor-pointer pj:items-center pj:gap-2 pj:rounded-md pj:px-2 pj:py-1',
+                      position === active && 'pj:bg-accent pj:text-accent-foreground',
+                    )}
+                  >
+                    <span aria-hidden="true" className="pj:inline-flex pj:size-4 pj:shrink-0 pj:items-center pj:justify-center">
+                      {isCurrent && <Check className="pj:size-4" />}
+                    </span>
+                    <span className="pj:flex pj:min-w-0 pj:flex-1 pj:flex-col">
+                      <span className="pj:truncate pj:text-sm pj:font-medium">{item.title}</span>
+                      <code className="pj:truncate pj:font-mono pj:text-[11px] pj:text-muted-foreground">{item.id}</code>
+                    </span>
+                    <StatusDot status={item.status} label />
+                  </div>
+                </Fragment>
               )
             })}
             {onPin && (

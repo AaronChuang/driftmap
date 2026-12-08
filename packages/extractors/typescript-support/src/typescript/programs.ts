@@ -109,7 +109,8 @@ function configurations(
 /**
  * The checked programs of the selected configurations (each entry point in its owner's, given `owners`). Each pass builds them
  * from the loaded texts and loads what the compiler asked for; the passes repeat
- * until resolution settles.
+ * until resolution settles. Without `check`, only option and syntax errors are collected: a caller that only queries the
+ * checker needs no type errors, and checking every file, installed declarations included, is the expensive step.
  */
 export async function buildPrograms(
   files: SourceFiles,
@@ -118,6 +119,7 @@ export async function buildPrograms(
   entryFiles: string[],
   owners?: Map<string, string>,
   adopt = false,
+  check = true,
 ): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]}> {
   // Loaded texts never change, so each configuration parses (and binds) a file once
   // across resolution passes, as the language service's document registry does.
@@ -147,7 +149,7 @@ export async function buildPrograms(
     // Should it ever consult a file resolution missed, the pass simply repeats.
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
-      diagnostics.push(...program.getSemanticDiagnostics())
+      if (check) diagnostics.push(...program.getSemanticDiagnostics())
     }
     if (!(await files.loadRequested())) {
       settled = true

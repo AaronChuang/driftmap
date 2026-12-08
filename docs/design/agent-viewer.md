@@ -150,9 +150,12 @@ projection switcher (decision 3). Picking another projection posts
 `open_projection` with only a projection name: it keeps the current pair, clears
 mode and selection, updates that viewer's state for all mirrored pages, and sets
 `chosenBy` to `person` (vs. `agent`) so `current_view` tells the agent who
-picked it. Nothing else from the page can change what's displayed; the server
-only serves projections defined in the working tree and enforces the same trust
-rules for renderer builds.
+picked it. The page's comparison picker posts to the same route what to compare
+instead: a `choice` (`now`, `uncommitted`, `last-commit`, `branch`, `release`,
+`bookmark:<id>`), or `before` and `after` revisions, for the projection shown,
+again as `open_projection` would take them. Nothing else from the page can
+change what's displayed; the server only serves projections defined in the
+working tree and enforces the same trust rules for renderer builds.
 
 **Live updates.** By default the viewer uses the working-tree definition, so
 editing a definition, extractor input, or renderer automatically re-extracts and
@@ -532,8 +535,8 @@ window would just duplicate it with fewer capabilities.
   redirects to it.
 - Strictly read-only: no write routes are exposed and the page has no editing
   UI. The only state change a page can request beyond interaction reports is
-  switching to another working-tree projection (`view/choose`), which grants
-  nothing `open_projection` doesn't already allow.
+  switching to another working-tree projection or another pair of revisions
+  (`view/choose`), which grants nothing `open_projection` doesn't already allow.
 - Repository code only runs with `--trust`, matching the rest of the CLI. A
   viewer launched via `open_projection` in `projections mcp` inherits the MCP
   server's trust; `projections view show` enables trust only when passed

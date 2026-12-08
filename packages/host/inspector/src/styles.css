@@ -366,3 +366,169 @@ body {
 .pi-viewer-header .pi-viewer-mark {
   margin-inline-start: -3px;
 }
+/*
+ * What is compared, as the header's button that opens the comparison picker (viewer/compare.tsx): the pills it shows,
+ * with an icon before and a chevron after, and the title menu's wash on hover and while open.
+ */
+.pi-viewer-header .pi-viewer-compare {
+  height: 24px;
+  margin-block: calc(0.5cap - 12px);
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pi-viewer-header .pi-viewer-compare:hover,
+.pi-viewer-header .pi-viewer-compare[data-state='open'] {
+  background: color-mix(in oklab, var(--pj-foreground) 5%, transparent);
+}
+.pi-viewer-header .pi-viewer-compare:focus-visible {
+  outline: 2px solid var(--pj-ring);
+  outline-offset: 0;
+}
+.pi-viewer-header .pi-viewer-compare .pi-viewer-compared {
+  max-width: none;
+}
+.pi-viewer-header .pi-viewer-compare-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--pj-muted-foreground);
+}
+.pi-viewer-header .pi-viewer-compare[data-state='open'] .pi-viewer-chevron {
+  transform: rotate(180deg);
+}
+/* The picker: the choices as a grid of buttons, the timeline as a rail of points, and the marked pair. */
+.pi-compare-shortcuts {
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+.pi-compare .pi-compare-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--pj-border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+}
+.pi-compare .pi-compare-option:hover {
+  background: color-mix(in oklab, var(--pj-foreground) 5%, transparent);
+}
+.pi-compare .pi-compare-option[aria-pressed='true'] {
+  border-color: var(--pj-primary);
+}
+.pi-compare .pi-compare-branch {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--pj-border);
+  border-radius: 6px;
+  background: var(--pj-popover);
+  color: inherit;
+  font: inherit;
+}
+.pi-compare .pi-compare-rail {
+  position: relative;
+  display: flex;
+  margin: 0;
+  padding: 4px 0 8px;
+  overflow-x: auto;
+  list-style: none;
+}
+/* The rail's line runs through the points' dots. */
+.pi-compare .pi-compare-rail > li {
+  position: relative;
+  flex: 0 0 76px;
+}
+.pi-compare .pi-compare-rail > li::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 19px;
+  height: 2px;
+  background: var(--pj-border);
+}
+.pi-compare .pi-compare-rail > li:first-child::before {
+  inset-inline-start: 50%;
+}
+.pi-compare .pi-compare-rail > li:last-child::before {
+  inset-inline-end: 50%;
+}
+.pi-compare .pi-compare-point {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 2px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pi-compare .pi-compare-point:hover {
+  background: color-mix(in oklab, var(--pj-foreground) 5%, transparent);
+}
+.pi-compare .pi-compare-dot {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--pj-muted-foreground);
+  border-radius: 9999px;
+  background: var(--pj-popover);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.pi-compare .pi-compare-point[data-working-tree] .pi-compare-dot {
+  border-style: dashed;
+}
+.pi-compare .pi-compare-point[data-mark='A'] .pi-compare-dot {
+  border-color: var(--pj-modified);
+  background: var(--pj-modified);
+  color: var(--pj-popover);
+}
+.pi-compare .pi-compare-point[data-mark='B'] .pi-compare-dot {
+  border-color: var(--pj-primary);
+  background: var(--pj-primary);
+  color: var(--pj-primary-foreground);
+}
+.pi-compare .pi-compare-tag {
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 4px;
+  border: 1px solid var(--pj-border);
+  border-radius: 4px;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-compare .pi-compare-go {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--pj-primary);
+  color: var(--pj-primary-foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pi-compare .pi-compare-go:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

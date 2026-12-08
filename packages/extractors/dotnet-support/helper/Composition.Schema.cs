@@ -25,6 +25,20 @@ internal static partial class Composition
         return Get(service, designTimeModel.FullName!, "Model")!;
     }
 
+    /// <summary>
+    /// The `dotnet-code-model` ID of the CLR property or field a column's property maps to, so the schema and the code
+    /// model join; null for a shadow property, which has none.
+    /// </summary>
+    private static string? PropertyId(object property)
+    {
+        static string TypeName(Type type) => ((type.IsGenericType ? type.GetGenericTypeDefinition() : type).FullName ?? type.Name).Replace('+', '.');
+        if (Get(property, Metadata + "IProperty", "PropertyInfo", false) is PropertyInfo { DeclaringType: { } declaring } info)
+            return $"code:P:{TypeName(declaring)}.{info.Name}";
+        if (Get(property, Metadata + "IProperty", "FieldInfo", false) is FieldInfo { DeclaringType: { } owner } field)
+            return $"code:F:{TypeName(owner)}.{field.Name}";
+        return null;
+    }
+
     private static Graph Schema(object value)
     {
         var model = Model(value);
@@ -69,7 +83,10 @@ internal static partial class Composition
                     ["stored"] = Column(column, "IsStored"), ["collation"] = Column(column, "Collation"), ["comment"] = Column(column, "Comment"),
                     ["valueGeneration"] = Items(Column(column, "PropertyMappings"))
                         .Select(mapping => Get(Get(mapping, Metadata + "IColumnMapping", "Property")!, Metadata + "IProperty", "ValueGenerated")!.ToString()!)
-                        .Distinct().Order(StringComparer.Ordinal).ToArray()
+                        .Distinct().Order(StringComparer.Ordinal).ToArray(),
+                    ["properties"] = Items(Column(column, "PropertyMappings"))
+                        .Select(mapping => PropertyId(Get(mapping, Metadata + "IColumnMapping", "Property")!))
+                        .OfType<string>().Distinct().Order(StringComparer.Ordinal).ToArray(),
                 });
                 graph.Link("contains", id, columnId);
             }

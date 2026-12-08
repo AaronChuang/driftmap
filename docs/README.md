@@ -94,6 +94,7 @@ single renderer and comparator can work for all of them:
 - [One model for runtime security policies](models/runtime-policy-model.md)
 - [One model for agentic workflows](models/agentic-workflow-model.md)
 - [One model for renderer scenarios](models/scenarios-model.md)
+- [One model for code](models/code-model.md) (draft)
 - [API compatibility](models/api-compatibility.md)
 
 ## Contribute and maintain

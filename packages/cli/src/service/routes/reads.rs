@@ -36,6 +36,7 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
             report(state, move |runner| runner.working_identity(&id)).await?
         }
         "/api/revisions" => revisions(state, query).await?,
+        "/api/source" => source(state, query).await?,
         "/api/explore" => explore(state).await?,
         "/api/sweep" => {
             let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());
@@ -104,7 +105,7 @@ async fn report(
     Ok(json_response(StatusCode::OK, report))
 }
 
-/// `/api/revisions`: the latest `limit` (1-100, default 20) revisions.
+/// `/api/revisions?limit=&branch=`: the latest `limit` (1-100, default 20) revisions of `HEAD` or a local branch.
 async fn revisions(state: &ServiceState, query: Option<&str>) -> Result<Response, HttpError> {
     let limit = match query_value(query, "limit")? {
         Some(value) => value
@@ -114,12 +115,32 @@ async fn revisions(state: &ServiceState, query: Option<&str>) -> Result<Response
             .ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, "limit must be 1-100"))?,
         None => 20,
     };
+    let branch = query_value(query, "branch")?;
     let revisions = if state.document.is_some() {
-        json!([])
+        json!({"revisions": []})
     } else {
-        blocking_runner(state, move |runner| runner.revisions(limit)).await?
+        blocking_runner(state, move |runner| runner.revisions(limit, branch.as_deref())).await?
     };
-    Ok(json_response(StatusCode::OK, json!({"revisions": revisions})))
+    Ok(json_response(StatusCode::OK, revisions))
+}
+
+/// `/api/source?revision=&path=&from=&to=`: lines of a project file at a commit or in the working tree, for a
+/// renderer that shows a declaration's text (`source-request`).
+async fn source(state: &ServiceState, query: Option<&str>) -> Result<Response, HttpError> {
+    let text = |name: &str| -> Result<String, HttpError> {
+        query_value(query, name)?.ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, &format!("{name} is required")))
+    };
+    let line = |name: &str| -> Result<usize, HttpError> {
+        text(name)?
+            .parse::<usize>()
+            .map_err(|_| HttpError::new(StatusCode::BAD_REQUEST, &format!("{name} must be a line number")))
+    };
+    if state.document.is_some() {
+        return Err(HttpError::new(StatusCode::NOT_FOUND, "A saved document has no repository to read files from"));
+    }
+    let (revision, path, from, to) = (text("revision")?, text("path")?, line("from")?, line("to")?);
+    let lines = blocking_runner(state, move |runner| runner.source_lines(&revision, &path, from, to)).await?;
+    Ok(json_response(StatusCode::OK, json!({"text": lines})))
 }
 
 /// `/api/explore`: what explore proposes now, so adopting one shows at once.

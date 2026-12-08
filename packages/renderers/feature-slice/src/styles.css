@@ -1,0 +1,272 @@
+/* Every visual value is a host theme token; a change's hue comes from the kit's `data-change` and `data-change-hue`. */
+.fs-view {
+  display: grid;
+  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  box-sizing: border-box;
+  padding-block-end: var(--pk-stage-padding-bottom, 0);
+  gap: var(--projections-space-3);
+  min-width: 0;
+  font-size: var(--projections-font-size-xs);
+}
+.fs-empty,
+.fs-none {
+  color: var(--muted);
+}
+.fs-heading {
+  margin: 0 0 var(--projections-space-2);
+  font-weight: var(--projections-font-weight-semibold);
+  color: var(--muted);
+}
+.fs-entries ul,
+.fs-flow,
+.fs-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fs-entry {
+  display: flex;
+  gap: var(--projections-space-2);
+  align-items: baseline;
+  width: 100%;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border: var(--projections-border-width) solid transparent;
+  border-radius: var(--projections-radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.fs-entry:hover {
+  background: var(--hover);
+}
+.fs-entry[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.fs-entry-kind {
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
+.fs-entry-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fs-entry-count {
+  color: var(--muted);
+}
+.fs-entries {
+  min-height: 0;
+  overflow: auto;
+}
+.fs-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: var(--projections-space-3);
+  min-width: 0;
+}
+.fs-column {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--projections-space-2);
+  border: var(--projections-border-width) solid var(--divider);
+  border-radius: var(--projections-radius);
+  background: var(--raised);
+}
+.fs-step,
+.fs-flow-item,
+.fs-assign,
+.fs-column-item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  align-items: baseline;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border-inline-start: var(--projections-border-width-thick) solid transparent;
+  border-radius: var(--projections-radius-sm);
+}
+.fs-step {
+  padding-inline-start: calc(var(--projections-space-2) + var(--fs-depth, 0) * var(--projections-space-3));
+}
+.fs-step[data-change],
+.fs-flow-item[data-change],
+.fs-assign[data-change],
+.fs-column-item[data-change] {
+  border-inline-start-color: var(--pk-region-edge);
+  background: var(--pk-region-fill);
+}
+.fs-step[data-touched] .fs-name {
+  font-weight: var(--projections-font-weight-semibold);
+}
+[data-lit] {
+  outline: var(--projections-focus-ring-width) solid var(--accent);
+}
+.fs-name {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.fs-via,
+.fs-count,
+.fs-repeat,
+.fs-where {
+  color: var(--muted);
+}
+.fs-where {
+  flex-basis: 100%;
+}
+.fs-badge,
+.fs-operation {
+  padding: 0 var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+  color: var(--pk-change-ink, var(--muted));
+  background: var(--pk-region-fill, var(--inset));
+}
+.fs-table {
+  margin-block-end: var(--projections-space-3);
+}
+.fs-table-name {
+  display: flex;
+  gap: var(--projections-space-1);
+  margin: 0 0 var(--projections-space-1);
+  font-family: var(--font-mono);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.fs-operations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  margin: 0 0 var(--projections-space-1);
+}
+
+.fs-where-inline {
+  color: var(--muted);
+  font-weight: normal;
+}
+/* The selected member's code, under the columns, scrolling on its own. */
+.fs-source {
+  grid-column: 1 / -1;
+  max-height: 45vh;
+  overflow: auto;
+  padding: var(--projections-space-2);
+  border: var(--projections-border-width) solid var(--divider);
+  border-radius: var(--projections-radius);
+  background: var(--raised);
+}
+.fs-code {
+  margin: 0;
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+.fs-code-line {
+  display: block;
+}
+.fs-code-line[data-line='added'] {
+  background: var(--pk-region-fill);
+}
+.fs-code-line[data-line='removed'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* A column's heading stays at its top while the column scrolls. */
+.fs-column > .fs-heading,
+.fs-entries > .fs-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: var(--projections-space-1);
+  background: var(--raised);
+}
+.fs-entries > .fs-heading {
+  background: var(--canvas, var(--raised));
+}
+
+.fs-unused {
+  margin-block-start: var(--projections-space-3);
+}
+.fs-data-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  align-items: baseline;
+  margin: 0 0 var(--projections-space-2);
+}
+
+.fs-scope {
+  display: flex;
+  gap: var(--projections-space-1);
+  margin-block-end: var(--projections-space-1);
+}
+.fs-scope button {
+  flex: 1;
+  padding: var(--projections-space-1);
+  border: var(--projections-border-width) solid var(--divider);
+  border-radius: var(--projections-radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.fs-scope button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.fs-search {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border: var(--projections-border-width) solid var(--divider);
+  border-radius: var(--projections-radius-sm);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+}
+.fs-entries > .fs-heading > p {
+  margin: 0 0 var(--projections-space-1);
+}
+
+.fs-entry-note {
+  display: block;
+  font-size: var(--projections-font-size-xs);
+  color: var(--muted);
+}
+
+.fs-reachers {
+  margin: 0 0 var(--projections-space-2);
+}
+
+.fs-reachers > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.fs-reachers ul {
+  list-style: none;
+  margin: var(--projections-space-1, 0.25rem) 0 0;
+  padding: 0;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+
+.fs-reachers button {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  padding: 0.125rem 0.25rem;
+}
+
+.fs-reachers button:hover,
+.fs-reachers button:focus-visible {
+  text-decoration: underline;
+}
+
+.fs-reachers .fs-entry-kind {
+  margin-inline-end: var(--projections-space-2);
+}

@@ -192,12 +192,20 @@ export type HostMessage =
    * or the `error` that says why the host won't supply it (an unknown or custom renderer, or a host that supplies none).
    */
   | ({type: 'document'} & RendererDocument)
+  /**
+   * Lines of a repository file at one side's revision, answering the renderer's `source-request` with the same `key`:
+   * `text` (the lines joined by `\n`), or the `error` that says why the host won't supply them.
+   */
+  | ({type: 'source'} & RendererSource)
 
 /**
  * A built-in renderer's document as the host supplies it (`document`): the bundle's `index.html` text, exactly as the
  * host would load it into its own frame, or why the host can't supply it. Exactly one of `html` and `error`.
  */
 export type RendererDocument = {renderer: string} & ({html: string; error?: never} | {error: string; html?: never})
+
+/** Lines of a file as the host supplies them (`source`), or why it can't. Exactly one of `text` and `error`. */
+export type RendererSource = {key: string} & ({text: string; error?: never} | {error: string; text?: never})
 
 /**
  * What a renderer supports, declared once in `ready` (`ConnectOptions.capabilities`). Hosts send the optional messages
@@ -400,6 +408,13 @@ export type RendererMessage =
    * by name from its own registry: never a URL or path, and never a custom renderer.
    */
   | {type: 'document-request'; renderer: string}
+  /**
+   * Asks the host for lines `from` to `to` (1-based, inclusive, at most `rendererLimits.sourceLines`) of the
+   * repository file `path` (relative to the project, as extractions name files) at the `before` or `after` revision.
+   * The host answers with `source` carrying the same `key` (1 to 64 letters, digits or `_.:-`), or never, when it
+   * reads no files.
+   */
+  | {type: 'source-request'; key: string; side: 'before' | 'after'; path: string; from: number; to: number}
 
 /** A host message as posted to the frame: the message with the protocol version and channel. */
 export type HostEnvelope = Envelope & HostMessage

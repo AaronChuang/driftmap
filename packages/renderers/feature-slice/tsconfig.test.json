@@ -1,0 +1,5 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {"rootDir": "src", "outDir": "node_modules/.cache/test", "declaration": false, "sourceMap": false, "lib": ["ES2023"]},
+  "include": ["src/slice.ts", "src/diff.ts"]
+}

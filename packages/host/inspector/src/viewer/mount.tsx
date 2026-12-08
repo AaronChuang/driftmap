@@ -18,6 +18,8 @@ import {viewerConnection, type Answer} from './lifecycle.js'
 import {openRendererDocuments} from './documents.js'
 import {markReady, pageId, pairKey, settle, unapplied, type ViewerPage} from './page.js'
 import {ViewerHeader, ViewerShown, createStore, mountWaiting} from './chrome.js'
+import type {CompareChoice} from './compare.js'
+import {createInspectorClient} from '../client/create.js'
 import {ViewerPane} from './pane.js'
 import {pageView} from './page-view.js'
 import {statusText, type MountedViewer, type MountViewerOptions, type ViewerState} from './state.js'
@@ -206,6 +208,18 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
     }
   }
 
+  /** Shows what the person chose to compare for the projection shown: the viewer's state follows, as for `choose`. */
+  async function compare(choice: CompareChoice) {
+    store.set({failed: undefined})
+    try {
+      await transport.request({method: 'POST', path: '/view/choose', body: {...named, ...choice}, signal: abort.signal})
+    } catch {
+      if (!abort.signal.aborted) store.set({failed: "Couldn't show that comparison"})
+    }
+  }
+  // The repository's revisions and pairs, for the header's comparison picker.
+  const api = createInspectorClient({transport})
+
   /** The repository's projections and the page's color mode, for the title's menu, when they change. */
   let listed = ''
   function list(handle: InspectorHandle) {
@@ -256,7 +270,14 @@ export function mountViewer(element: HTMLElement, options: MountViewerOptions = 
       view: 'inspect',
       chrome: 'viewer',
       ...(options.assets ? {assets: options.assets} : {}),
-      banner: <ViewerHeader store={store} end={options.headerEnd} onChoose={projection => void choose(projection)} />,
+      banner: (
+        <ViewerHeader
+          store={store}
+          end={options.headerEnd}
+          onChoose={projection => void choose(projection)}
+          compare={first.document ? undefined : {api, onCompare: choice => void compare(choice)}}
+        />
+      ),
       aside: <ViewerPane store={store} onChoose={projection => void choose(projection)} />,
       utilityArea: true,
       toolbarStart: <ViewerShown store={store} />,
