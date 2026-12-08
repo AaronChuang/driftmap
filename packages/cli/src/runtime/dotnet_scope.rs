@@ -4,8 +4,11 @@
 
 use std::collections::BTreeSet;
 
+use anyhow::Result;
 use regex::Regex;
 use serde_json::Value;
+
+use super::{Runner, revision::Revision};
 
 /// Built-ins that build one project named by `inputs.project`.
 const PROJECT_BUILT_INS: [&str; 4] = ["dotnet-code-model", "dotnet-di", "efcore-schema", "dotnet-public-api"];
@@ -21,10 +24,27 @@ const BUILD_FILES: [&str; 7] = [
     "nuget.config",
 ];
 
+impl Runner {
+    /// The paths a .NET built-in's extraction of `definition` reads at `examined`, when it builds one project whose
+    /// files can be followed; its cache key then covers those paths only.
+    pub(super) fn dotnet_scope(&self, examined: &Revision, definition: &Value) -> Result<Option<Vec<String>>> {
+        let Some(project) = project(definition) else { return Ok(None) };
+        let Ok(project) = crate::project::resolve(project) else {
+            return Ok(None);
+        };
+        let tree = self.identity(examined)?;
+        let root = self.repository_root()?;
+        let read = |path: &str| self.git_text(&root, &["show", &format!("{tree}:{path}")]).ok();
+        Ok(scope(&project, read))
+    }
+}
+
 /// The project a definition's built-in builds, as written in its inputs.
 pub(super) fn project(definition: &Value) -> Option<&str> {
     let extractor = definition["extractor"].as_str()?;
-    PROJECT_BUILT_INS.contains(&extractor).then(|| definition["inputs"]["project"].as_str())?
+    PROJECT_BUILT_INS
+        .contains(&extractor)
+        .then(|| definition["inputs"]["project"].as_str())?
 }
 
 /// The repository paths the extraction of `project` reads, given `read` for a file's text at the examined revision.
@@ -81,7 +101,11 @@ fn ancestors(directory: &str) -> impl Iterator<Item = &str> {
 }
 
 fn join(directory: &str, name: &str) -> String {
-    if directory.is_empty() { name.to_owned() } else { format!("{directory}/{name}") }
+    if directory.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{directory}/{name}")
+    }
 }
 
 /// `path` resolved against `directory` as a repository path; None for an MSBuild property, an absolute path or one
@@ -121,7 +145,14 @@ mod tests {
             _ => None,
         };
         let scope = scope("src/Web/Web.csproj", files).unwrap();
-        for path in ["src/Web", "src/Common", "build/shared.props", "Directory.Build.props", "src/Directory.Build.props", "src/Common/global.json"] {
+        for path in [
+            "src/Web",
+            "src/Common",
+            "build/shared.props",
+            "Directory.Build.props",
+            "src/Directory.Build.props",
+            "src/Common/global.json",
+        ] {
             assert!(scope.contains(&path.to_owned()), "missing {path}: {scope:?}");
         }
         assert!(!scope.contains(&"src".to_owned()), "a parent directory is not scope as a whole");
@@ -137,7 +168,13 @@ mod tests {
 
     #[test]
     fn only_project_built_ins_name_a_project() {
-        assert_eq!(project(&json!({"extractor": "dotnet-di", "inputs": {"project": "a/A.csproj"}})), Some("a/A.csproj"));
-        assert_eq!(project(&json!({"extractor": "dotnet-feature-model", "inputs": {"project": "a/A.csproj"}})), None);
+        assert_eq!(
+            project(&json!({"extractor": "dotnet-di", "inputs": {"project": "a/A.csproj"}})),
+            Some("a/A.csproj")
+        );
+        assert_eq!(
+            project(&json!({"extractor": "dotnet-feature-model", "inputs": {"project": "a/A.csproj"}})),
+            None
+        );
     }
 }

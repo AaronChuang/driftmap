@@ -9,6 +9,7 @@ use std::io::Read as _;
 use std::path::Path;
 
 mod contexts;
+mod feature;
 
 /// The most of one file read for evidence of a host.
 const MAX_FILE: u64 = 1024 * 1024;
@@ -68,7 +69,7 @@ pub(super) fn candidates(
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
         "efcore-schema" => return Some(contexts::candidates(root, descriptor, matched, files, authored)),
-        "dotnet-feature-model" => return Some(feature(descriptor, files, authored)),
+        "dotnet-feature-model" => return Some(feature::candidates(descriptor, files, authored)),
         _ => return None,
     };
     let mut found = super::per_file(descriptor, "project", &projects, authored);
@@ -78,42 +79,6 @@ pub(super) fn candidates(
         candidate["basis"]["project"] = serde_json::json!(file.rsplit_once('/').map_or("", |(directory, _)| directory));
     }
     Some(found)
-}
-
-/// One `dotnet-feature-model` candidate joining the whole repository: every C# project but tests, harnesses and
-/// benchmarks, every `DbContext` file with its project, and every application (a `Program.cs` or `Startup.cs` beside
-/// exactly one `.csproj`).
-fn feature(descriptor: &Value, files: &[String], authored: &[&Value]) -> Vec<Value> {
-    use serde_json::json;
-    let projects: Vec<&String> = files.iter().filter(|file| file.ends_with(".csproj") && !harness(file)).collect();
-    if projects.is_empty() {
-        return Vec::new();
-    }
-    let contexts: Vec<Value> = files
-        .iter()
-        .filter(|file| file.ends_with("DbContext.cs"))
-        .filter_map(|file| {
-            let project = project_above(file, files).filter(|project| !harness(project))?;
-            let name = file.rsplit('/').next().unwrap_or(file);
-            Some(json!({"project": project, "context": name.strip_suffix(".cs").unwrap_or(name)}))
-        })
-        .collect();
-    let mut applications: Vec<&String> = files
-        .iter()
-        .filter(|file| matches!(file.rsplit('/').next(), Some("Program.cs" | "Startup.cs")))
-        .filter_map(|file| project_beside(file, files))
-        .filter(|project| !harness(project))
-        .collect();
-    applications.dedup();
-    let id = descriptor["id"].as_str().unwrap_or_default();
-    let mut definition = descriptor["template"].clone();
-    definition["inputs"] = json!({"projects": projects, "contexts": contexts, "applications": applications});
-    let adopted = authored
-        .iter()
-        .find(|item| item["id"] == id || item["extractor"] == id)
-        .and_then(|item| item["id"].as_str());
-    let basis = json!({"pattern": "**/*.csproj", "count": projects.len(), "examples": projects.iter().take(3).collect::<Vec<_>>()});
-    vec![super::candidate(descriptor, id, basis, adopted, definition)]
 }
 
 /// The directory of a repository-relative path; `""` at the top.
@@ -243,26 +208,6 @@ mod tests {
         assert_eq!(di[0]["definition"]["inputs"]["project"], "src/Api/Api.csproj");
         assert_eq!(di[0]["id"], "dotnet-di-api");
         assert!(candidates(root.path(), &descriptor("prisma-schema"), &[], &files, &[]).is_none());
-        // The feature model joins every project but tests, each context and each application.
-        let files: Vec<String> = [
-            "src/Web/Web.csproj",
-            "src/Web/Program.cs",
-            "src/Web/Data/WebDbContext.cs",
-            "src/Lib/Lib.csproj",
-            "test/Web.Tests/Web.Tests.csproj",
-            "test/Web.Tests/Program.cs",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        let feature = candidates(root.path(), &descriptor("dotnet-feature-model"), &[], &files, &[]).unwrap();
-        assert_eq!(
-            feature[0]["definition"]["inputs"],
-            serde_json::json!({
-                "projects": ["src/Web/Web.csproj", "src/Lib/Lib.csproj"],
-                "contexts": [{"project": "src/Web/Web.csproj", "context": "WebDbContext"}],
-                "applications": ["src/Web/Web.csproj"],
-            })
-        );
         // Projects sharing a name each get their own ID.
         let files: Vec<String> = ["a/App.csproj", "b/App.csproj", "c/App.csproj"].map(str::to_owned).to_vec();
         let same: Vec<_> = files.iter().map(|file| ("**/*.csproj", file)).collect();

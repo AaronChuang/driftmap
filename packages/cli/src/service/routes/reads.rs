@@ -136,7 +136,10 @@ async fn source(state: &ServiceState, query: Option<&str>) -> Result<Response, H
             .map_err(|_| HttpError::new(StatusCode::BAD_REQUEST, &format!("{name} must be a line number")))
     };
     if state.document.is_some() {
-        return Err(HttpError::new(StatusCode::NOT_FOUND, "A saved document has no repository to read files from"));
+        return Err(HttpError::new(
+            StatusCode::NOT_FOUND,
+            "A saved document has no repository to read files from",
+        ));
     }
     let (revision, path, from, to) = (text("revision")?, text("path")?, line("from")?, line("to")?);
     let lines = blocking_runner(state, move |runner| runner.source_lines(&revision, &path, from, to)).await?;

@@ -15,7 +15,10 @@ impl Runner {
     /// at `revision`: a commit's object ID, or `working-tree` for the file on disk. Joined by `\n`; lines past the
     /// file's end are left out.
     pub fn source_lines(&self, revision: &str, path: &str, from: usize, to: usize) -> Result<String> {
-        ensure!(from >= 1 && to >= from && to - from < MAX_SOURCE_LINES, "Ask for 1 to {MAX_SOURCE_LINES} lines, from line 1 on");
+        ensure!(
+            from >= 1 && to >= from && to - from < MAX_SOURCE_LINES,
+            "Ask for 1 to {MAX_SOURCE_LINES} lines, from line 1 on"
+        );
         let relative = crate::project::resolve(path).with_context(|| format!("{path} is not a file of this project"))?;
         let root = self.repository_root()?;
         let text = if revision == "working-tree" {

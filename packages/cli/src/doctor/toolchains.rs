@@ -36,7 +36,13 @@ const TOOLCHAINS: [Toolchain; 4] = [
     Toolchain {
         name: "dotnet",
         programs: &["dotnet"],
-        builtins: &["dotnet-code-model", "dotnet-di", "dotnet-public-api", "efcore-schema", "nuget-dependencies"],
+        builtins: &[
+            "dotnet-code-model",
+            "dotnet-di",
+            "dotnet-public-api",
+            "efcore-schema",
+            "nuget-dependencies",
+        ],
         variables: &["DOTNET_ROOT", "NUGET_PACKAGES"],
     },
 ];

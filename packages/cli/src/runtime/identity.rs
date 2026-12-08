@@ -172,16 +172,8 @@ impl Runner {
         {
             return self.scoped_tree(examined, &scope);
         }
-        // A .NET project's extraction depends on the files its build reads, which the project names.
-        if let Some(project) = super::dotnet_scope::project(definition)
-            && let Ok(project) = crate::project::resolve(project)
-        {
-            let tree = self.identity(examined)?;
-            let root = self.repository_root()?;
-            let read = |path: &str| self.git_text(&root, &["show", &format!("{tree}:{path}")]).ok();
-            if let Some(scope) = super::dotnet_scope::scope(&project, read) {
-                return self.scoped_tree(examined, &scope);
-            }
+        if let Some(scope) = self.dotnet_scope(examined, definition)? {
+            return self.scoped_tree(examined, &scope);
         }
         self.identity(examined)
     }

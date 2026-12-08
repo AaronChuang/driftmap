@@ -32,7 +32,10 @@ pub fn parts(inputs: &Value) -> Vec<(String, Value)> {
     for (n, context) in list(&inputs["contexts"]).enumerate() {
         parts.push((
             format!("schema-{}", n + 1),
-            part("efcore-schema", &[("project", &context["project"]), ("context", &context["context"])]),
+            part(
+                "efcore-schema",
+                &[("project", &context["project"]), ("context", &context["context"])],
+            ),
         ));
     }
     for (n, application) in list(&inputs["applications"]).enumerate() {
@@ -93,7 +96,6 @@ impl Model {
     }
 }
 
-
 /// The code model ID of a DI type ID (`Assembly:Namespace.Type+Nested`1[...]`), or `None`
 /// for a generic parameter.
 pub(crate) fn code_type(type_id: &str) -> Option<String> {
@@ -111,9 +113,15 @@ mod tests {
 
     #[test]
     fn di_type_ids_become_code_model_ids() {
-        assert_eq!(code_type("App:App.Services.Notifier").as_deref(), Some("code:T:App.Services.Notifier"));
+        assert_eq!(
+            code_type("App:App.Services.Notifier").as_deref(),
+            Some("code:T:App.Services.Notifier")
+        );
         assert_eq!(code_type("App:App.Outer+Inner").as_deref(), Some("code:T:App.Outer.Inner"));
-        assert_eq!(code_type("App:App.IRepo`1[App:App.Customer]").as_deref(), Some("code:T:App.IRepo`1"));
+        assert_eq!(
+            code_type("App:App.IRepo`1[App:App.Customer]").as_deref(),
+            Some("code:T:App.IRepo`1")
+        );
         assert_eq!(code_type("!0"), None);
     }
 

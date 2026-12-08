@@ -20,16 +20,8 @@ impl Runner {
     /// `provenance.execution`, which says whether it went stale and which build
     /// outputs it read.
     pub(super) fn upstream_runs(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<(Option<Value>, Vec<Value>)> {
-        // A command names its upstream built-ins; a built-in that composes others names
-        // them from its inputs, and they get the toolchain variables it is granted.
-        let composed = definition["extractor"]
-            .as_str()
-            .and_then(|id| projections_extractor_catalog::upstream(id, &definition["inputs"]));
-        let granted = composed.is_some();
-        let entries: Map<String, Value> = match (definition["extractor"]["upstream"].as_object(), composed) {
-            (Some(entries), _) => entries.clone(),
-            (None, Some(parts)) => parts.into_iter().collect(),
-            (None, None) => return Ok((None, Vec::new())),
+        let Some((entries, granted)) = super::composed::entries(definition) else {
+            return Ok((None, Vec::new()));
         };
         ensure!(
             self.isolation.is_none(),
@@ -38,7 +30,10 @@ impl Runner {
         let mut extractions = Map::new();
         let mut runs = Vec::new();
         for (name, entry) in &entries {
-            let upstream = upstream_definition(definition, name, entry, granted)?;
+            let mut upstream = upstream_definition(definition, name, entry)?;
+            if granted {
+                super::composed::grant(&mut upstream, definition);
+            }
             let document = self.extract(examined, &upstream, program).with_context(|| {
                 format!(
                     "The upstream extraction {name} ({}) failed",
@@ -57,10 +52,8 @@ impl Runner {
 /// The definition an upstream built-in runs with: its extractor and inputs, and
 /// the downstream definition's scope and timeout, so it reads no more than the
 /// command may and fails within the same time, and the prepare steps it names
-/// (`execution.prepare`), so an upstream that reads a checkout runs no others. With
-/// `granted`, a composing built-in's parts also get the environment variables it is
-/// granted, since they run the toolchain it doesn't.
-fn upstream_definition(definition: &Value, name: &str, entry: &Value, granted: bool) -> Result<Value> {
+/// (`execution.prepare`), so an upstream that reads a checkout runs no others.
+fn upstream_definition(definition: &Value, name: &str, entry: &Value) -> Result<Value> {
     let extractor = entry["extractor"]
         .as_str()
         .context("extractor.upstream entries name a built-in extractor")?;
@@ -76,10 +69,9 @@ fn upstream_definition(definition: &Value, name: &str, entry: &Value, granted: b
     }
     let mut execution = Map::new();
     // The downstream definition's size limits, and the prepare steps it selects, hold its upstream extractions too.
-    let shared = ["scope", "buildOutputs", "timeoutMs", "maxOutputBytes", "maxEntities", "prepare"];
-    for key in shared.iter().chain(granted.then_some(&"environment")) {
-        if let Some(value) = definition["execution"].get(*key) {
-            execution.insert((*key).to_owned(), value.clone());
+    for key in ["scope", "buildOutputs", "timeoutMs", "maxOutputBytes", "maxEntities", "prepare"] {
+        if let Some(value) = definition["execution"].get(key) {
+            execution.insert(key.to_owned(), value.clone());
         }
     }
     if !execution.is_empty() {
@@ -104,7 +96,6 @@ mod tests {
             &definition,
             "crates",
             &json!({"extractor": "cargo-dependencies", "inputs": {"a": 1}}),
-            false,
         )
         .unwrap();
         assert_eq!(
@@ -116,24 +107,7 @@ mod tests {
                     "prepare": ["install"]},
             })
         );
-        let bare = upstream_definition(&json!({"id": "t"}), "npm", &json!({"extractor": "workspace-dependencies"}), false).unwrap();
+        let bare = upstream_definition(&json!({"id": "t"}), "npm", &json!({"extractor": "workspace-dependencies"})).unwrap();
         assert!(bare.get("execution").is_none() && bare.get("inputs").is_none());
-    }
-
-    #[test]
-    fn a_composing_built_ins_parts_also_get_its_granted_variables() {
-        let definition = json!({
-            "id": "features", "renderer": "architecture", "extractor": "dotnet-feature-model",
-            "execution": {"timeoutMs": 300000, "environment": ["HOME", "NUGET_PACKAGES"]},
-        });
-        let part = upstream_definition(
-            &definition,
-            "code-1",
-            &json!({"extractor": "dotnet-code-model", "inputs": {"project": "Web/Web.csproj"}}),
-            true,
-        )
-        .unwrap();
-        assert_eq!(part["id"], "features.code-1");
-        assert_eq!(part["execution"], json!({"timeoutMs": 300000, "environment": ["HOME", "NUGET_PACKAGES"]}));
     }
 }

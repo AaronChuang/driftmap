@@ -34,7 +34,10 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
     let directory = path(inputs, "tsconfig").map_or_else(|| ".".to_owned(), |tsconfig| parent(&tsconfig));
-    under(&directory, &["**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/package.json"])
+    under(
+        &directory,
+        &["**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/package.json"],
+    )
 }
 
 pub fn requires_trust(_inputs: &Value) -> bool {
