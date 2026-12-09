@@ -4,6 +4,7 @@
 use super::{
     COMPARATOR, COMPARATOR_TESTS, Extractor, RENDERER, Renderer, Report, detect_language, fill,
     package::{VENDOR_DIRECTORY, renderer_manifest},
+    sources::command_sources,
 };
 use crate::extractors;
 use anyhow::{Context, Result, ensure};
@@ -53,7 +54,29 @@ impl Draft<'_> {
                 }
             }
             Extractor::Command(command) => {
+                let own = self.declared(&self.component);
+                let git = crate::runtime::Runner::new(self.root.to_path_buf(), false);
+                // One of the revision's files or folders: what Git lists there, tracked or untracked and not ignored.
+                let listed = |path: &str| {
+                    git.git_text(
+                        self.root,
+                        &[
+                            "--literal-pathspecs",
+                            "ls-files",
+                            "--cached",
+                            "--others",
+                            "--exclude-standard",
+                            "--",
+                            path,
+                        ],
+                    )
+                    .is_ok_and(|listing| !listing.is_empty())
+                };
+                let sources = command_sources(&command, &crate::project::directory(self.root), &own, listed);
                 self.definition["extractor"] = json!({"command": command});
+                if !sources.is_empty() {
+                    self.definition["extractor"]["sources"] = json!(sources);
+                }
                 replace_version_attributes(&mut self.definition, &Value::Null);
             }
             Extractor::Starter(language) => {
