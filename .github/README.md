@@ -31,8 +31,9 @@ Projections decides what to extract from the code and what differs between two
 versions; Archify decides how to draw it as a diagram people can read. The two
 were unrelated, and Driftmap connects them:
 
-- **Extracting what the diagrams need**: code-model extractors (C#, TypeScript)
-  gather a project's types, members, calls and data access into one code model,
+- **Extracting what the diagrams need**: code-model extractors (C#, TypeScript,
+  Java and Kotlin, Python, Go) gather a project's types, members, calls and data
+  access into one code model,
   in a format Driftmap defines (`code-model/v0`), so Projections can compare the
   models of two versions.
 - **Feeding Archify**: a Projections renderer turns the code model and its
@@ -57,25 +58,63 @@ it, Driftmap adds a set of projections aimed at understanding architecture:
   sequence, ER and data-flow diagrams. Clicking a type or member shows its
   source and how it changed, and you can always go back a level.
 - **Code-model extraction**: types, members, call order, reads and writes, ORM
-  writes and SQL come from the compilers' own analysis (Roslyn for C#, the
-  TypeScript compiler for TypeScript). Several projects and DbContexts are
-  joined into one model.
+  writes, SQL and outgoing HTTP requests. C# and TypeScript are read with their
+  compilers' own analysis (Roslyn, the TypeScript compiler); Java, Kotlin,
+  Python and Go are read from their sources with tree-sitter, so they need no
+  toolchain installed. Several projects and DbContexts are joined into one
+  model.
+- **Entry points per framework**: web actions with their full routes (ASP.NET
+  Core, Spring, FastAPI, Gin, chi, net/http), background jobs, and front-end
+  entries (Angular templates, React events and effects, Vue templates and
+  `setup`), so a sequence diagram starts where a request or a click does.
 - **Feature slices**: from an entry point (an API or a background job), follow
   the calls and the data down to the table columns that get written.
 - **Comparison menu**: choose the two versions to compare right in the viewer,
   by branch or by picking two commits on a timeline, with tags shown. The
   diagrams above come first; Projections' raw extractions are under "Advanced".
 
-**C#** and **TypeScript** are supported today. Other languages (Java, Python, Go
-and more) are planned.
+Supported today:
 
-## Requirements
+| Language              | Frameworks and libraries read                                         |
+| --------------------- | --------------------------------------------------------------------- |
+| C#                    | ASP.NET Core, Entity Framework Core, dependency injection             |
+| TypeScript            | Angular, React, Vue (`<script setup>`), `fetch`, axios, HttpClient   |
+| Java, Kotlin          | Spring (MVC, Data JPA, JDBC, RestTemplate, WebClient, Feign)          |
+| Python                | FastAPI, SQLAlchemy, SQLModel, requests, httpx, Celery tasks          |
+| Go                    | net/http, chi, Gin, database/sql, sqlx, GORM                          |
+
+The app and its diagrams are in English or Traditional Chinese (**Language**
+menu).
+
+## Desktop app
+
+Download the installer from
+[Releases](https://github.com/AaronChuang/driftmap/releases): a `.dmg` for macOS
+on Apple Silicon (M1 or later), an `.exe` installer for Windows x64. Open it,
+choose a repository, and Driftmap finds its projects and draws them.
+
+The app is not signed yet:
+
+- **macOS**: open it once, then allow it in System Settings → Privacy &
+  Security → Open Anyway (or run
+  `xattr -dr com.apple.quarantine /Applications/Driftmap.app`).
+- **Windows**: choose More info → Run anyway when SmartScreen warns.
+
+What a repository needs:
+
+- Java, Kotlin, Python and Go: nothing.
+- C#: the .NET 8 SDK.
+- TypeScript, Angular, React, Vue: Node.js, and the project's own packages
+  installed (`npm install`, or the project's package manager) before opening
+  it. TypeScript 5 or 6.
+
+## Build from source
+
+Requirements:
 
 - Node.js 26.12.1 or later
 - Rust 1.97.1 (`rust-toolchain.toml` has rustup install it)
 - .NET 8 SDK, to analyze C# projects
-
-## Build and run
 
 ```bash
 git clone https://github.com/AaronChuang/driftmap.git
@@ -87,7 +126,8 @@ cd /path/to/your-repo
 /path/to/driftmap/packages/cli/dist/projections view
 ```
 
-For now you build it yourself; desktop apps for Windows and macOS are planned.
+To build the desktop app as well, see
+[apps/desktop/README.md](../apps/desktop/README.md).
 
 ## Documentation
 

@@ -11,7 +11,8 @@ sidecar. Opening a repository:
    their own toolchains;
 2. when it defines no projections, writes Driftmap's two to `.projections/`
    (architecture diagrams and feature slices of one feature model, from its C#
-   projects and TypeScript programs) and adds `.projections/` to the
+   projects, TypeScript programs, Maven and Gradle projects, Python projects and
+   Go modules) and adds `.projections/` to the
    repository's `info/exclude`;
 3. starts `projections view --trust` in it and shows the viewer in the window.
 
@@ -42,6 +43,13 @@ The app's own `npm run build` and `npm run dev` copy the CLI already built; they
 don't build it. After changing an extractor or renderer, run `npm run build`
 from the repository's root again first, or the app keeps the old CLI.
 
-The app is unsigned. On macOS, open it the first time from the Finder with
-Control-click → Open (or allow it in System Settings → Privacy & Security); on
-Windows, choose More info → Run anyway in the SmartScreen prompt.
+The app is unsigned. On macOS, open it once, then allow it in System Settings →
+Privacy & Security → Open Anyway (or run
+`xattr -dr com.apple.quarantine /Applications/Driftmap.app`); on Windows, choose
+More info → Run anyway in the SmartScreen prompt.
+
+## Release
+
+The **Driftmap desktop** workflow (`.github/workflows/driftmap-desktop.yml`, run
+by hand) builds the macOS and Windows installers; given a version, it publishes
+them as a prerelease tagged `driftmap-v<version>`.
