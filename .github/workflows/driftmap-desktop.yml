@@ -88,10 +88,13 @@ jobs:
           cat > notes.md <<'NOTES'
           Driftmap's desktop app: macOS on Apple Silicon (`.dmg`) and Windows x64 (`.exe` installer).
 
-          The app is not signed. On macOS, open it the first time from the Finder with Control-click → Open, or allow it in
-          System Settings → Privacy & Security. On Windows, choose More info → Run anyway when SmartScreen warns.
+          The app is not signed. On macOS, open it once, then allow it in System Settings → Privacy & Security → Open Anyway
+          (or run `xattr -dr com.apple.quarantine /Applications/Driftmap.app`). On Windows, choose More info → Run anyway
+          when SmartScreen warns.
 
-          Reading a repository needs its own toolchains: the .NET SDK for C# projects, Node.js for TypeScript ones.
+          Java, Kotlin, Python and Go projects are read from their sources and need nothing installed. C# projects need the
+          .NET SDK. TypeScript, React, Vue and Angular projects need Node.js and their own packages installed (`npm install`
+          or the project's package manager) before Driftmap opens them.
           NOTES
           gh release create "driftmap-v$VERSION" installers/* --repo "$REPOSITORY" --target "$COMMIT" \
             --prerelease --title "Driftmap $VERSION" --notes-file notes.md
