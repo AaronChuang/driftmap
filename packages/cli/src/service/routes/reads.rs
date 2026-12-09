@@ -128,12 +128,12 @@ async fn revisions(state: &ServiceState, query: Option<&str>) -> Result<Response
 /// renderer that shows a declaration's text (`source-request`).
 async fn source(state: &ServiceState, query: Option<&str>) -> Result<Response, HttpError> {
     let text = |name: &str| -> Result<String, HttpError> {
-        query_value(query, name)?.ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, &format!("{name} is required")))
+        query_value(query, name)?.ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} is required")))
     };
     let line = |name: &str| -> Result<usize, HttpError> {
         text(name)?
             .parse::<usize>()
-            .map_err(|_| HttpError::new(StatusCode::BAD_REQUEST, &format!("{name} must be a line number")))
+            .map_err(|_| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} must be a line number")))
     };
     if state.document.is_some() {
         return Err(HttpError::new(

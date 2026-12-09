@@ -78,6 +78,25 @@ rules:
       select: renderers
       field: data.capabilities
       none-of: [fs, network, process]
+    exceptions:
+      - entity: npm:@githubnext/projections-renderer-archify
+        field: data.capabilities
+        value: fs
+        reason: >-
+          The vendored Archify imports Node built-ins for its command line, which the renderer never runs; the bundle
+          replaces each with a module in src/archify/shims that does no I/O (vite.config.ts).
+      - entity: npm:@githubnext/projections-renderer-archify
+        field: data.capabilities
+        value: network
+        reason: >-
+          The vendored Archify imports Node built-ins for its command line, which the renderer never runs; the bundle
+          replaces each with a module in src/archify/shims that does no I/O (vite.config.ts).
+      - entity: npm:@githubnext/projections-renderer-archify
+        field: data.capabilities
+        value: process
+        reason: >-
+          The vendored Archify imports Node built-ins for its command line, which the renderer never runs; the bundle
+          replaces each with a module in src/archify/shims that does no I/O (vite.config.ts).
 
   - id: presentation-never-reaches-collection
     description: >-
