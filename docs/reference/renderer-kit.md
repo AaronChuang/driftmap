@@ -2547,6 +2547,17 @@ isSortable<T>(column: SortableColumn<T>): boolean
 
 Whether a column can be sorted: it has a comparison, or a value to compare, and isn't marked unsortable.
 
+### `joinedRuns`
+
+```ts
+joinedRuns(segment: string): Array<SegmentPart>
+```
+
+`segment` (one of `textSegments`) in parts, each run of two or more separators (`--`, `::`, `__`) a part of its own,
+`joined`. `textBreaks` never breaks inside such a run, but a browser's own line breaking may (Chromium breaks
+`--body-file` between its hyphens), so `BreakableText` sets each one whole. Joined, the parts are `segment`; a
+segment with no such run is one part.
+
 ### `joinSplines`
 
 ```ts
@@ -3870,6 +3881,19 @@ opens, it is placed again whenever the view settles to another size. Content fit
 start places content opened at the text floor (see `openingFloorPx`), opened on a focus, or a stage that can't be
 fitted yet, such as one laid out before its pane has a height.
 
+### `SegmentPart`
+
+```ts
+interface SegmentPart
+```
+
+One part of a segment (`joinedRuns`): its text, and whether it is a run of separators set whole.
+
+| Member | Signature | Description |
+|---|---|---|
+| `joined` | `joined: boolean` | Whether it is a run of two or more separators, set whole. |
+| `text` | `text: string` | The part's text. |
+
 ### `settle`
 
 ```ts
@@ -4589,8 +4613,9 @@ A cell's value, as a column reads it from one version of a row: what it sorts by
 textBreaks(text: string): Array<number>
 ```
 
-Where `text` may break across lines, as indices a new line may start at, in order: after a space or one of
-`, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right before a closing `)` or `]`), before
+Where `text` may break across lines, as indices a new line may start at, in order: after a space or line break,
+whatever follows it; after one of `, . _ / - :` (after a run of them, so `::` and `__` stay whole, and never right
+before a closing `)` or `]`); before
 a capital that starts a word inside a camelCase or PascalCase identifier (`order|Service`, `HTTP|Server`, but
 `IClock` whole), and before a `(`, `[` or `<` that opens an argument list, index or generic after a name
 (`categorize|(transactions)`, `List|<Order>`, `items|[0]`). Nowhere else: a line never breaks inside a word, and a
@@ -5274,7 +5299,9 @@ Code({ children, className }: { children: ReactNode; className?: string }): Elem
 ```
 
 Code inside running text or a value: an expression, a path, a version. Set in the monospace font in the color of the
-text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names.
+text around it, with no fill or edge, so it adds one treatment, not three. `Identifier` is the same for names. Its
+text, at its top level or in a fragment there, wraps only between its words and separators (`BreakableText`), never
+inside a word, as an identifier's does.
 
 ### `ContentView`
 

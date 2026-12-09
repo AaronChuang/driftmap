@@ -1,5 +1,6 @@
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
-import {Children, cloneElement, Fragment, isValidElement, type ReactElement, type ReactNode} from 'react'
+import {Children, Fragment, isValidElement, type ReactNode} from 'react'
+import {joinedRuns} from '../separator-runs.js'
 import {textBreaks, textSegments} from '../wrap.js'
 
 /** Segments at least this long are set whole, cut with an ellipsis where a line is narrower (see `BreakableText`). */
@@ -11,6 +12,24 @@ const longSegment = 12
  */
 function Break() {
   return <span className="pk-wbr" />
+}
+
+/**
+ * A segment as it is, with each run of separators in it (`--`, `::`) set whole (`pk-joined`, `joinedRuns`): the
+ * browser's own line breaking would otherwise break inside some, between the hyphens of `--body-file`.
+ */
+function Segment({segment}: {segment: string}) {
+  const parts = joinedRuns(segment)
+  if (!parts.some(part => part.joined)) return segment
+  return keyed(parts, part => part.text).map(([key, part]) =>
+    part.joined ? (
+      <span key={key} className="pk-joined">
+        {part.text}
+      </span>
+    ) : (
+      <Fragment key={key}>{part.text}</Fragment>
+    ),
+  )
 }
 
 /**
@@ -83,7 +102,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
     // Still in its element: the text around it may allow breaking anywhere (`overflow-wrap: anywhere`).
     return (
       <span className="pk-breakable">
-        {text}
+        <Segment segment={text} />
         {suffix}
         {trailing}
       </span>
@@ -97,7 +116,7 @@ export function BreakableText({text, next, suffix}: {text: string; next?: string
           {whole(segment, index) ? (
             <Unbreakable segment={segment} title={text} {...(inside && index === segments.length - 1 ? {suffix} : {})} />
           ) : (
-            segment
+            <Segment segment={segment} />
           )}
         </Fragment>
       ))}
@@ -112,19 +131,41 @@ export function breakable(value: ReactNode, suffix?: ReactNode): ReactNode {
   return typeof value === 'string' ? <BreakableText text={value} {...(suffix !== undefined ? {suffix} : {})} /> : value
 }
 
-/** Each string in `children`, at its top level or in a fragment there, as data text (`breakable`). */
-function breakableStrings(children: ReactNode): ReactNode {
-  if (typeof children === 'string') return breakable(children)
-  return Children.map(children, child =>
-    isValidElement<{children?: ReactNode}>(child) && child.type === Fragment
-      ? cloneElement(child as ReactElement<{children?: ReactNode}>, {}, breakableStrings(child.props.children))
-      : breakable(child),
+/** Children as React lays them out: an array, a fragment's children spread in place, or one child. */
+function flatChildren(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap(child =>
+    isValidElement<{children?: ReactNode}>(child) && child.type === Fragment ? flatChildren(child.props.children) : [child],
   )
 }
 
 /**
- * Content in a component's font (`font`): set as code, each string in it, at its top level or in a fragment there, is
- * data text that wraps only between its words (`breakable`), as an `Identifier` among it does, so the text around an
+ * Each run of text in `children` (strings and numbers next to each other, at the top level or in a fragment there)
+ * as one piece of data text (`breakable`), so a line breaks between two of them only where it would in their joined
+ * text (`{'-'}{'-body-file'}` stays whole); elements are drawn as they are.
+ */
+function breakableStrings(children: ReactNode): ReactNode {
+  if (typeof children === 'string') return breakable(children)
+  const runs: ReactNode[] = []
+  let text = ''
+  const flush = () => {
+    if (text) runs.push(<BreakableText key={`text:${runs.length}`} text={text} />)
+    text = ''
+  }
+  for (const child of flatChildren(children)) {
+    if (typeof child === 'string' || typeof child === 'number') {
+      text += String(child)
+      continue
+    }
+    flush()
+    runs.push(child)
+  }
+  flush()
+  return runs
+}
+
+/**
+ * Content in a component's font (`font`): set as code, each run of text in it (strings and numbers, at its top level or
+ * in a fragment there, `breakableStrings`) is data text that wraps only between its words, as an `Identifier` among it does, so the text around an
  * identifier never breaks inside a word where its box allows breaking anywhere. Elements are drawn as they are, and so
  * is content in words.
  */
