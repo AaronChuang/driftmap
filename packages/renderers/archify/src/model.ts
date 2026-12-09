@@ -37,6 +37,10 @@ export interface Type {
   members: Member[]
   /** Whether it or any of its members changed. */
   changed: boolean
+  /** Where it is declared, in its After version, else its Before one. */
+  evidence?: unknown
+  /** Its Before version, for a type both versions have. */
+  before?: {data: Record<string, unknown>; evidence?: unknown} | undefined
 }
 
 /** A relationship between two types, the strongest one per direction; its status when every edge behind it agrees. */
@@ -304,6 +308,8 @@ export function buildModel(entities: readonly Row[], relationships: readonly Row
         data: row.data,
         members: [],
         changed: row.status !== 'unchanged',
+        evidence: row.evidence,
+        before: row.before,
       })
     }
   }

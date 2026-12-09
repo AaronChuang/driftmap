@@ -20,6 +20,17 @@ export function declaredOf(evidence: unknown): Declared | null {
   return {path: start.source, from: start.location.line, to: end.location.line, column: start.location.column ?? 1}
 }
 
+/** Where an item is: the file and line of its `declaration` evidence, else of any evidence that names a file. */
+export function locatedOf(evidence: unknown): {path: string; line: number} | null {
+  if (!Array.isArray(evidence)) return null
+  const located = evidence.filter((item): item is {kind?: string; source: string; location: {line: number}} => {
+    const entry = item as {source?: unknown; location?: {line?: unknown}} | null
+    return typeof entry?.source === 'string' && typeof entry.location?.line === 'number'
+  })
+  const found = located.find(item => item.kind === 'declaration') ?? located[0]
+  return found ? {path: found.source, line: found.location.line} : null
+}
+
 /** Lines read from a file as a declaration's text: each without the indentation its first line starts at. */
 export function declarationText(lines: string, column: number): string {
   const indent = Math.max(0, column - 1)

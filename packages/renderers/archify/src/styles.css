@@ -2,19 +2,110 @@
    the host's, so a change keeps the kit's hues (added green, modified amber, removed red) in either color scheme. */
 .ad-view {
   display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  /* The panels' widths are set on the element, as the reader drags them. */
+  grid-template-columns: 16rem minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   box-sizing: border-box;
-  padding-block-end: var(--pk-stage-padding-bottom, 0);
+  padding: var(--projections-space-2) var(--projections-space-3) var(--pk-stage-padding-bottom, 0);
   gap: var(--projections-space-3);
   min-width: 0;
   font-size: var(--projections-font-size-xs);
 }
 .ad-side {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--projections-space-3);
   min-height: 0;
+  min-width: 0;
+  padding: var(--projections-space-2) var(--projections-space-3) var(--projections-space-2) var(--projections-space-1);
+}
+.ad-side[hidden] {
+  display: none;
+}
+.ad-hide {
+  align-self: flex-start;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
+  cursor: pointer;
+}
+.ad-hide[data-edge='end'] {
+  align-self: flex-end;
+}
+.ad-hide:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ad-resize {
+  position: absolute;
+  inset-block: 0;
+  z-index: 3;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.ad-resize[data-edge='end'] {
+  inset-inline-end: calc(var(--projections-space-3) / -2 - 4px);
+}
+.ad-resize[data-edge='start'] {
+  inset-inline-start: calc(var(--projections-space-3) / -2 - 4px);
+}
+.ad-resize::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.ad-resize:hover::after,
+.ad-resize:focus-visible::after,
+.ad-resize:active::after {
+  background: var(--accent);
+}
+.ad-reveal {
+  display: flex;
+  align-items: flex-start;
+  padding-block-start: var(--projections-space-2);
+}
+.ad-reveal button {
+  font: inherit;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-2) var(--projections-space-1);
+  cursor: pointer;
+}
+.ad-reveal button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--projections-space-1);
+}
+.ad-reveal-label {
+  writing-mode: vertical-rl;
+}
+.ad-reveal button:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ad-detail-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-1);
+  min-height: 0;
+  min-width: 0;
+}
+.ad-detail-wrap > .ad-detail {
+  flex: 1;
 }
 .ad-side > .ad-types {
   flex: 1;
@@ -215,9 +306,8 @@
 }
 .ad-type-name {
   font-family: var(--font-mono);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  /* Long names wrap at their word boundaries (see Name) rather than being cut off. */
+  overflow-wrap: break-word;
 }
 .ad-type-place {
   color: var(--muted);
@@ -242,6 +332,7 @@
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  padding-block: var(--projections-space-2);
 }
 .ad-toolbar {
   display: flex;
@@ -326,11 +417,23 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  cursor: grab;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-2);
+}
+.ad-scroll[data-panning] {
+  cursor: grabbing;
+  user-select: none;
+}
+.ad-scroll [data-node-id] {
+  cursor: pointer;
 }
 .ad-problems {
   color: var(--muted);
 }
-.ad-canvas {
+.ad-canvas,
+.ad-minimap-canvas {
   /* Archify's names for its palette, from the host's. */
   --text-muted: var(--muted);
   --text-dim: var(--subtle);
@@ -350,11 +453,39 @@
   cursor: default;
 }
 .ad-stage {
+  /* A diagram smaller than the view sits in its middle; a larger one scrolls from its top left. */
   position: relative;
+  display: flex;
+  box-sizing: border-box;
   width: max-content;
+  min-width: 100%;
+  min-height: 100%;
 }
 .ad-canvas {
+  flex: none;
+  margin: auto;
   user-select: none;
+}
+.ad-floating {
+  position: fixed;
+  z-index: 10;
+  display: grid;
+  gap: 2px;
+  max-width: 32rem;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+  pointer-events: none;
+}
+.ad-floating-name {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-floating-detail {
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .ad-actions {
   position: absolute;
@@ -388,10 +519,71 @@
   color: var(--muted);
   padding-inline: var(--projections-space-2);
 }
-.ad-canvas svg {
+.ad-canvas svg,
+.ad-minimap-canvas svg {
   display: block;
   width: 100%;
   height: 100%;
+}
+.ad-scroll-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ad-minimap {
+  position: absolute;
+  opacity: 0.9;
+  inset-block-end: var(--projections-space-3);
+  inset-inline-end: var(--projections-space-3);
+  z-index: 4;
+  overflow: hidden;
+  background: var(--canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+  touch-action: none;
+}
+.ad-minimap-canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.ad-minimap-view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.ad-route {
+  position: absolute;
+  inset-block-start: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-3);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-2);
+  max-width: calc(100% - 2 * var(--projections-space-3));
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: var(--projections-radius-sm);
+}
+.ad-route-cards {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-route button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-2);
+  cursor: pointer;
 }
 .ad-canvas [data-node-id],
 .ad-canvas [data-edge-from] {
@@ -402,16 +594,13 @@
 }
 
 /* The picked type's detail, a third column beside the diagram. */
-.ad-view[data-detail] {
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr) minmax(18rem, 24rem);
-}
 .ad-detail {
   display: flex;
   flex-direction: column;
   gap: var(--projections-space-3);
   min-height: 0;
   overflow-y: auto;
-  padding-inline-start: var(--projections-space-3);
+  padding: var(--projections-space-2) var(--projections-space-2) var(--projections-space-2) var(--projections-space-3);
   border-inline-start: 1px solid var(--border);
 }
 .ad-detail-head {
@@ -431,7 +620,7 @@
 }
 .ad-detail-name {
   margin: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-family: var(--font-mono);
   font-size: inherit;
   font-weight: var(--projections-font-weight-semibold);
@@ -503,10 +692,8 @@
 }
 .ad-detail-item {
   min-width: 0;
-  overflow: hidden;
   font-family: var(--font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 .ad-detail-where {
   flex-shrink: 0;
@@ -595,4 +782,53 @@
 .ad-failed pre {
   max-height: 240px;
   overflow: auto;
+}
+/* The whole file a type is in, over the view. */
+.ad-file-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: var(--projections-space-4);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.ad-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-2);
+  box-sizing: border-box;
+  width: min(72rem, 100%);
+  height: min(100%, 56rem);
+  padding: var(--projections-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+  font-size: var(--projections-font-size-xs);
+}
+.ad-file-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--projections-space-2);
+  min-width: 0;
+}
+.ad-file-head > div {
+  min-width: 0;
+}
+.ad-file-code {
+  flex: 1;
+  min-height: 0;
+}
+.ad-line-number {
+  display: inline-block;
+  min-width: 4ch;
+  margin-inline-end: var(--projections-space-2);
+  color: var(--muted);
+  text-align: end;
+  user-select: none;
+}
+.ad-code-line[data-declared] {
+  outline: 1px solid var(--accent);
+  background: var(--accent-soft);
 }

@@ -1,0 +1,131 @@
+import {useEffect, useRef, useState, type PointerEvent} from 'react'
+import {t} from './words.js'
+
+/** A side panel's width in pixels and whether the reader hid it. */
+export interface Panel {
+  width: number
+  hidden: boolean
+}
+
+/** The list on the left and the details on the right, as the reader last left them. */
+export interface Panels {
+  side: Panel
+  detail: Panel
+}
+
+const defaults: Panels = {side: {width: 256, hidden: false}, detail: {width: 352, hidden: false}}
+
+/** How narrow and how wide each panel can be dragged. */
+export const limits = {side: {min: 160, max: 480}, detail: {min: 240, max: 720}} as const
+
+const storageKey = 'driftmap.archify.panels'
+
+/** The panels as last saved in this browser; the defaults when nothing is saved or the page can't read storage. */
+function saved(): Panels {
+  try {
+    const value: unknown = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? 'null')
+    if (!value || typeof value !== 'object') return defaults
+    const read = (name: 'side' | 'detail'): Panel => {
+      const panel = (value as Record<string, Partial<Panel> | undefined>)[name]
+      const width = typeof panel?.width === 'number' ? panel.width : defaults[name].width
+      return {
+        width: Math.min(limits[name].max, Math.max(limits[name].min, width)),
+        hidden: panel?.hidden === true,
+      }
+    }
+    return {side: read('side'), detail: read('detail')}
+  } catch {
+    return defaults
+  }
+}
+
+/** The panels' widths and visibility, kept for the next visit where the page may use storage. */
+export function usePanels(): [Panels, (change: (panels: Panels) => Panels) => void] {
+  const [panels, setPanels] = useState(saved)
+  useEffect(() => {
+    try {
+      globalThis.localStorage?.setItem(storageKey, JSON.stringify(panels))
+    } catch {
+      // A sandboxed page may have no storage: the layout then lasts for this visit only.
+    }
+  }, [panels])
+  return [panels, setPanels]
+}
+
+/**
+ * A handle on a panel's inner edge that the reader drags to resize it (double-click restores its width). `edge` says
+ * which side of the panel the handle is on: dragging away from the panel widens it.
+ */
+export function ResizeHandle({
+  label,
+  width,
+  min,
+  max,
+  edge,
+  onResize,
+}: {
+  label: string
+  width: number
+  min: number
+  max: number
+  edge: 'end' | 'start'
+  onResize: (width: number) => void
+}) {
+  const start = useRef<{x: number; width: number} | null>(null)
+  const clamp = (value: number) => Math.round(Math.min(max, Math.max(min, value)))
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+    start.current = {x: event.clientX, width}
+    event.currentTarget.setPointerCapture(event.pointerId)
+    event.preventDefault()
+  }
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!start.current) return
+    const moved = event.clientX - start.current.x
+    onResize(clamp(start.current.width + (edge === 'end' ? moved : -moved)))
+  }
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    start.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+  }
+  return (
+    <div
+      className="ad-resize"
+      data-edge={edge}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={width}
+      tabIndex={0}
+      title={t('拖曳調整寬度，按兩下還原', 'Drag to resize; double-click to restore')}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={() => onResize(edge === 'end' ? defaults.side.width : defaults.detail.width)}
+      onKeyDown={event => {
+        const step = event.shiftKey ? 48 : 16
+        const grow = edge === 'end' ? 'ArrowRight' : 'ArrowLeft'
+        const shrink = edge === 'end' ? 'ArrowLeft' : 'ArrowRight'
+        if (event.key === grow) onResize(clamp(width + step))
+        else if (event.key === shrink) onResize(clamp(width - step))
+        else return
+        event.preventDefault()
+      }}
+    />
+  )
+}
+
+/** The slim strip a hidden panel leaves, whose button shows it again. */
+export function Reveal({label, edge, onShow}: {label: string; edge: 'start' | 'end'; onShow: () => void}) {
+  return (
+    <div className="ad-reveal" data-edge={edge}>
+      <button type="button" onClick={onShow} aria-label={label} title={label}>
+        {edge === 'start' ? '›' : '‹'}
+        <span className="ad-reveal-label">{label}</span>
+      </button>
+    </div>
+  )
+}

@@ -1,10 +1,12 @@
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useMemo, useRef, useState} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import type {Member, Type} from './model.js'
 import type {Entry} from './sequence.js'
 import type {Table} from './database.js'
-import {declarationText, declaredOf, lineDiff, type Declared} from './source.js'
+import {declarationText, declaredOf, lineDiff, locatedOf, type Declared} from './source.js'
+import {FileView} from './file.js'
+import {Name} from './name.js'
 import {t} from './words.js'
 
 type RequestSource = RendererProps<typeof accepts>['requestSource']
@@ -62,6 +64,9 @@ export function TypeDetail({
   const shown = members.find(each => each.id === member) ?? (changed ? members[0] : undefined)
   const [allEntries, setAllEntries] = useState(false)
   const listedEntries = allEntries ? entries : entries.slice(0, 5)
+  // The type whose file is open; another type selected closes it.
+  const [fileOf, setFileOf] = useState<string | null>(null)
+  const located = locatedOf(type.evidence) ?? locatedOf(type.before?.evidence)
   return (
     <aside className="ad-detail" aria-label={t(`${type.label} 的細節`, `Details of ${type.label}`)}>
       <div className="ad-detail-head">
@@ -75,7 +80,7 @@ export function TypeDetail({
               .join(' · ')}
           </p>
           <h2 className="ad-detail-name" title={type.label}>
-            {type.label}
+            <Name text={type.label} />
           </h2>
           {place ? (
             <p className="ad-detail-place" title={place}>
@@ -87,6 +92,23 @@ export function TypeDetail({
           ✕
         </button>
       </div>
+
+      {located ? (
+        <section aria-label={t('原始碼', 'Source')}>
+          <p className="ad-detail-heading">{t('原始碼', 'Source')}</p>
+          <div className="ad-detail-links">
+            <button type="button" onClick={() => setFileOf(type.id)}>
+              <span>{comparing ? t('看整個檔案的前後差異', 'The whole file, before and after') : t('看整個檔案', 'The whole file')}</span>
+              <span className="ad-detail-where" title={located.path}>
+                {located.path.split('/').pop()}
+              </span>
+            </button>
+          </div>
+        </section>
+      ) : null}
+      {fileOf === type.id ? (
+        <FileView type={type} comparing={comparing} requestSource={requestSource} onClose={() => setFileOf(null)} />
+      ) : null}
 
       <section aria-label={t('在其他圖查看', 'In other diagrams')}>
         <p className="ad-detail-heading">{t('在其他圖查看', 'In other diagrams')}</p>
@@ -106,7 +128,7 @@ export function TypeDetail({
           {(links.tables ?? []).map(table => (
             <button key={table.id} type="button" onClick={table.open}>
               <span className="ad-detail-item" title={table.label}>
-                {t('資料表', 'Table')} {table.label}
+                {t('資料表', 'Table')} <Name text={table.label} />
               </span>
               <span className="ad-detail-where">ERD</span>
             </button>
@@ -122,7 +144,7 @@ export function TypeDetail({
                 <li key={entry.id}>
                   <button type="button" onClick={() => links.entry(entry.id)} data-change={entry.changed ? 'modified' : undefined}>
                     <span className="ad-detail-item" title={`${entry.ownerLabel}.${entry.label}`}>
-                      {entry.ownerLabel}.{entry.label}
+                      <Name text={`${entry.ownerLabel}.${entry.label}`} />
                     </span>
                     <span className="ad-detail-where">{t('循序圖', 'Sequence')}</span>
                   </button>
@@ -156,7 +178,7 @@ export function TypeDetail({
                   onClick={() => onMember(each.id === shown?.id ? null : each.id)}
                 >
                   <span className="ad-detail-item" title={signatureOf(each)}>
-                    {each.label}
+                    <Name text={each.label} />
                   </span>
                   {comparing && each.status !== 'unchanged' ? <span className="ad-detail-where">{changeWords()[each.status]}</span> : null}
                 </button>
@@ -227,8 +249,13 @@ function MemberSource({member, comparing, requestSource}: {member: Member; compa
   }, [member.id, sides, comparing, requestSource])
   const where = sides.after ?? sides.before
   const current = text?.id === member.id ? text : null
+  // The code shows under a long list of members: bring it into view when a member is chosen.
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => {
+    section.current?.scrollIntoView({block: 'nearest', behavior: 'smooth'})
+  }, [member.id, current])
   return (
-    <section className="ad-source" aria-label={t(`${member.label} 的程式碼`, `Code of ${member.label}`)}>
+    <section ref={section} className="ad-source" aria-label={t(`${member.label} 的程式碼`, `Code of ${member.label}`)}>
       <p className="ad-detail-heading">
         {member.label}
         {current && comparing && !current.error && current.before !== current.after
@@ -332,7 +359,7 @@ export function TableDetail({
               .join(' · ')}
           </p>
           <h2 className="ad-detail-name" title={table.label}>
-            {table.label}
+            <Name text={table.label} />
           </h2>
           {table.context ? <p className="ad-detail-place">{table.context}</p> : null}
         </div>
@@ -415,7 +442,7 @@ export function TableDetail({
                   <li key={entry.id}>
                     <button type="button" onClick={() => openFlow(entry.id)} data-change={entry.changed ? 'modified' : undefined}>
                       <span className="ad-detail-item" title={`${entry.ownerLabel}.${entry.label}`}>
-                        {entry.ownerLabel}.{entry.label}
+                        <Name text={`${entry.ownerLabel}.${entry.label}`} />
                       </span>
                       <span className="ad-detail-where">{t('資料流', 'Data flow')}</span>
                     </button>

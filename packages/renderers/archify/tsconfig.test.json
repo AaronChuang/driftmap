@@ -1,5 +1,5 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": {"rootDir": "src", "outDir": "node_modules/.cache/test", "declaration": false, "sourceMap": false, "lib": ["ES2023"]},
-  "include": ["src/model.ts", "src/sequence.ts", "src/architecture.ts", "src/database.ts", "src/dataflow.ts"]
+  "include": ["src/model.ts", "src/sequence.ts", "src/architecture.ts", "src/database.ts", "src/dataflow.ts", "src/path.ts"]
 }

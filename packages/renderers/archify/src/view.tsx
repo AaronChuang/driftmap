@@ -12,6 +12,8 @@ import {
   renderSequenceDiagram,
 } from './archify/render.js'
 import {DiagramPane} from './pane.js'
+import {Name} from './name.js'
+import {Reveal, ResizeHandle, limits, usePanels} from './panels.js'
 import {speak, t} from './words.js'
 import {FailedParts, failedParts} from './failed.js'
 import {SavingContext} from './export.js'
@@ -530,6 +532,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const [typeScope, setTypeScope] = useState<'changed' | 'all'>('changed')
   const [typeQuery, setTypeQuery] = useState('')
   const [onlyUnused, setOnlyUnused] = useState(false)
+  const [panels, setPanels] = usePanels()
+  const setPanel = (name: 'side' | 'detail', change: Partial<{width: number; hidden: boolean}>) =>
+    setPanels(current => ({...current, [name]: {...current[name], ...change}}))
   const unusedTypes = useMemo(() => types.filter(type => code.unusedTypes.has(type.id)).length, [types, code])
   const [chosen, setChosen] = useState<string | null>(null)
   const [allMembers, setAllMembers] = useState(false)
@@ -715,6 +720,18 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const pickedTable = picked ? database.tables.get(picked) : undefined
   const [pickedColumn, setPickedColumn] = useState<string | null>(null)
   const pickedPlace = picked ? structure.types.get(picked) : undefined
+  // A type's or table's whole name and where it is, floated over a diagram's card.
+  const nameOfSubject = (id: string | undefined): {name: string; detail?: string | undefined} | undefined => {
+    if (!id) return undefined
+    const type = code.types.get(id)
+    if (type) {
+      const namespace = typeof type.data.namespace === 'string' ? type.data.namespace : undefined
+      return {name: type.label, detail: [namespace, placeOf(type)].filter(Boolean).join(' · ') || undefined}
+    }
+    const table = database.tables.get(id)
+    return table ? {name: table.label, detail: table.context || undefined} : undefined
+  }
+  const namesIn = (cards: ReadonlyMap<string, string>) => (card: string) => nameOfSubject(cards.get(card))
   const pickCard = (cards: ReadonlyMap<string, string>) => (card: string | null) => {
     const type = card ? cards.get(card) : undefined
     if (type) pick(type)
@@ -877,8 +894,37 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   )
   return (
     <SavingContext value={saving}>
-      <div className="ad-view" style={{height}} data-detail={detail ? '' : undefined}>
-        <aside className="ad-side">
+      <div
+        className="ad-view"
+        style={{
+          height,
+          gridTemplateColumns: [
+            panels.side.hidden ? 'auto' : `${panels.side.width}px`,
+            'minmax(0, 1fr)',
+            ...(detail ? [panels.detail.hidden ? 'auto' : `${panels.detail.width}px`] : []),
+          ].join(' '),
+        }}
+      >
+        {panels.side.hidden ? (
+          <Reveal edge="start" label={t('顯示左側清單', 'Show the list')} onShow={() => setPanel('side', {hidden: false})} />
+        ) : null}
+        <aside className="ad-side" hidden={panels.side.hidden}>
+          <ResizeHandle
+            edge="end"
+            label={t('左側清單的寬度', 'Width of the list')}
+            width={panels.side.width}
+            {...limits.side}
+            onResize={width => setPanel('side', {width})}
+          />
+          <button
+            type="button"
+            className="ad-hide"
+            data-edge="start"
+            onClick={() => setPanel('side', {hidden: true})}
+            title={t('隱藏左側清單', 'Hide the list')}
+          >
+            ‹ {t('隱藏', 'Hide')}
+          </button>
           <FailedParts parts={failed} />
           <DiagramNav tab={tab} setTab={setTab} changes={changes} database={database.tables.size > 0} />
           {tab === 'class' ? (
@@ -911,7 +957,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         onClick={() => choose(type.id)}
                       >
                         <span className="ad-type-name" title={type.label}>
-                          {type.label}
+                          <Name text={type.label} />
                           {code.unusedTypes.has(type.id) ? (
                             <span className="ad-unused-tag" title={t('沒有其他型別引用它', 'No other type refers to it')}>
                               {t('未被引用？', 'Unreferenced?')}
@@ -964,7 +1010,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                       onClick={() => follow(child.drill)}
                     >
                       <span className="ad-type-name" title={child.label}>
-                        {child.label}
+                        <Name text={child.label} />
                       </span>
                       <span className="ad-type-place" title={child.detail}>
                         {[
@@ -1003,7 +1049,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         onClick={() => setEntryChosen(each.id)}
                       >
                         <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
-                          {each.ownerLabel}.{each.label}
+                          <Name text={`${each.ownerLabel}.${each.label}`} />
                         </span>
                         <span className="ad-type-place" title={each.detail}>
                           {[entryWords()[each.kind], each.detail].filter(Boolean).join(' · ')}
@@ -1056,7 +1102,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         }}
                       >
                         <span className="ad-type-name" title={each.label}>
-                          {each.label}
+                          <Name text={each.label} />
                         </span>
                         <span className="ad-type-place">
                           {[each.context.replace(/DbContext$/u, ''), t(`${each.columns.length} 個欄位`, `${each.columns.length} columns`)]
@@ -1095,7 +1141,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         onClick={() => setEntryChosen(each.id)}
                       >
                         <span className="ad-type-name" title={`${each.ownerLabel}.${each.label}`}>
-                          {each.ownerLabel}.{each.label}
+                          <Name text={`${each.ownerLabel}.${each.label}`} />
                         </span>
                         <span className="ad-type-place" title={each.detail}>
                           {[entryWords()[each.kind], each.detail].filter(Boolean).join(' · ')}
@@ -1123,6 +1169,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               centre="t0"
               select={cardIn(classDrawn.typeOf, picked)}
               onPick={pickCard(classDrawn.typeOf)}
+              nameOf={namesIn(classDrawn.typeOf)}
               controls={
                 <>
                   {classDrawn.hidden || allMembers ? (
@@ -1168,6 +1215,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               edges={sequenceDrawn.diagram.messages}
               select={cardIn(sequenceDrawn.typeOf, picked)}
               onPick={pickCard(sequenceDrawn.typeOf)}
+              nameOf={namesIn(sequenceDrawn.typeOf)}
               controls={
                 <>
                   {sequenceDrawn.reached.length ? (
@@ -1208,6 +1256,16 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               edges={architectureDrawn.diagram.connections}
               select={cardIn(architectureTypes, picked)}
               onPick={pickCard(architectureTypes)}
+              nameOf={card => {
+                const drill = architectureDrawn.drill.get(card)
+                if (!drill) return undefined
+                if ('type' in drill) return nameOfSubject(drill.type)
+                return drill.scope.level === 'namespace'
+                  ? {name: drill.scope.namespace, detail: drill.scope.project}
+                  : drill.scope.level === 'project'
+                    ? {name: drill.scope.project}
+                    : undefined
+              }}
               controls={
                 <>
                   {scope.level !== 'projects' ? (
@@ -1282,6 +1340,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               centre={erdFocus && erdDrawn.drawn ? cardIn(erdTables, erdFocus) : undefined}
               select={cardIn(erdTables, picked)}
               onPick={pickCard(erdTables)}
+              nameOf={namesIn(erdTables)}
               controls={
                 erdDrawn.drawn?.rest ? (
                   <span className="ad-note">
@@ -1311,6 +1370,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               edges={flowMade.diagram.flows}
               select={cardIn(flowMade.subjectOf, picked)}
               onPick={pickCard(flowMade.subjectOf)}
+              nameOf={namesIn(flowMade.subjectOf)}
               controls={
                 <>
                   {[
@@ -1364,7 +1424,30 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
             </p>
           ) : null}
         </section>
-        {detail}
+        {detail && panels.detail.hidden ? (
+          <Reveal edge="end" label={t('顯示細節', 'Show the details')} onShow={() => setPanel('detail', {hidden: false})} />
+        ) : null}
+        {detail && !panels.detail.hidden ? (
+          <div className="ad-detail-wrap">
+            <ResizeHandle
+              edge="start"
+              label={t('細節欄的寬度', 'Width of the details')}
+              width={panels.detail.width}
+              {...limits.detail}
+              onResize={width => setPanel('detail', {width})}
+            />
+            <button
+              type="button"
+              className="ad-hide"
+              data-edge="end"
+              onClick={() => setPanel('detail', {hidden: true})}
+              title={t('隱藏細節，選取保留', 'Hide the details; the selection stays')}
+            >
+              {t('隱藏', 'Hide')} ›
+            </button>
+            {detail}
+          </div>
+        ) : null}
       </div>
     </SavingContext>
   )
