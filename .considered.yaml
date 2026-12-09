@@ -62,6 +62,7 @@ exclude:
     # language packs rework them; until then they are measured by hand, not here.
     - 'packages/extractors/dotnet-support/helper/CodeModel.cs'
     - 'packages/extractors/feature-model/src/**'
+    - 'packages/extractors/source-code-model/src/**'
     - 'packages/extractors/typescript-support/src/codemodel/**'
     - 'packages/renderers/archify/src/**'
     - 'packages/renderers/feature-slice/src/**'
