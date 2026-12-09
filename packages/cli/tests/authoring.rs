@@ -459,6 +459,99 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     );
 }
 
+/// A renderer package on another SDK is told the tarball of the matching SDK this machine has: the one
+/// `PROJECTIONS_RENDERER_PACKAGES` holds, or the one shipped in the `packages` directory beside the executable, as the
+/// rolling `cli-main` build ships it. It copies it into its `vendor/` directory and installs it from there.
+#[test]
+fn check_names_the_matching_sdk_tarball_this_machine_has() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(
+        root,
+        &["init", "flags", "--extractor", "workspace-dependencies", "--renderer", "custom"],
+    ));
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    manifest["dependencies"]["@githubnext/projections-sdk"] =
+        json!("https://github.com/githubnext/projections/releases/download/v0.3.6/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let file = format!("githubnext-projections-sdk-{}.tgz", env!("CARGO_PKG_VERSION"));
+    let warning = |projections: &Path, packages: Option<&Path>| -> String {
+        let mut command = Command::new(projections);
+        command
+            .args(["check", "-p", "flags", "--no-render", "--json"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_RENDERER_PACKAGES");
+        if let Some(packages) = packages {
+            command.env("PROJECTIONS_RENDERER_PACKAGES", packages);
+        }
+        let check: Value = serde_json::from_slice(&command.output().unwrap().stdout).unwrap();
+        let steps = check["projections"][0]["steps"].as_array().unwrap();
+        let step = steps
+            .iter()
+            .find(|step| step["id"] == "renderer-package")
+            .unwrap_or_else(|| panic!("{steps:?}"));
+        step["message"].as_str().unwrap().to_owned()
+    };
+
+    // A renderer init scaffolded from such a pack overrides the SDK too, which npm would hold to: the fix drops it.
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!("file:vendor/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let packs = tempfile::tempdir().unwrap();
+    let packs = projections_extractor_sdk::canonical(packs.path()).unwrap();
+    fs::write(packs.join(&file), "").unwrap();
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(&packs));
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into .github/projections/flags/renderer/vendor/, then run npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/{file} there",
+            packs.join(&file).display()
+        )),
+        "{message}"
+    );
+    manifest["overrides"].as_object_mut().unwrap().remove("@githubnext/projections-sdk");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    // A relative directory with nothing packed yet is where this run found it, quoted for the shell.
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(Path::new("sdk packs")));
+    let destination = message
+        .split_once("--pack-destination '")
+        .and_then(|(_, rest)| rest.split_once("' in the checkout this projections was built from, then copy "))
+        .map(|(destination, _)| Path::new(destination).to_path_buf())
+        .unwrap_or_else(|| panic!("{message}"));
+    // As the run saw its working directory, which may be spelled differently (Windows' short names).
+    assert!(destination.is_absolute(), "{message}");
+    assert_eq!(destination.file_name().unwrap(), "sdk packs", "{message}");
+    assert_eq!(
+        projections_extractor_sdk::canonical(destination.parent().unwrap()).unwrap(),
+        projections_extractor_sdk::canonical(root).unwrap(),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "so pack it into {} first with npm pack --workspace packages/sdk",
+            destination.display()
+        )),
+        "{message}"
+    );
+
+    // A build shipped with its SDK beside it, copied out of the checkout it was built in.
+    let shipped = tempfile::tempdir().unwrap();
+    let shipped = projections_extractor_sdk::canonical(shipped.path()).unwrap();
+    let projections = shipped.join(Path::new(env!("CARGO_BIN_EXE_projections")).file_name().unwrap());
+    fs::copy(env!("CARGO_BIN_EXE_projections"), &projections).unwrap();
+    fs::create_dir_all(shipped.join("packages")).unwrap();
+    fs::write(shipped.join("packages").join(&file), "").unwrap();
+    let message = warning(&projections, None);
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball shipped beside this projections) into .github/projections/flags/renderer/vendor/, then run npm install ./vendor/{file} there",
+            shipped.join("packages").join(&file).display()
+        )),
+        "{message}"
+    );
+}
+
 #[test]
 fn a_development_build_outside_its_checkout_says_it_has_no_renderer_sdk_before_scaffolding_one() {
     // The build, copied out of the checkout it was built in, as one copied onto another machine is.
