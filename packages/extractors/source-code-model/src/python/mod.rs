@@ -12,6 +12,7 @@ mod flow;
 mod index;
 pub mod ir;
 mod lower;
+mod text;
 mod types;
 
 use anyhow::Result;

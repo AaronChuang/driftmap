@@ -76,7 +76,7 @@ makes a change to it a change of the member.
 | `inherits`   | type → type                       | Base class                                                           |                                 |
 | `implements` | type → type                       | Interface                                                            |                                 |
 | `holds`      | type → type                       | A field or property of that type (composition)                       | `member`                        |
-| `uses`       | type → type                       | A parameter of that type                                             |                                 |
+| `uses`       | type → type                       | A parameter of that type; a value of it the type's code creates      |                                 |
 | `calls`      | member → member                   | A call, in the order the method makes it                             | `order`                         |
 | `reads`      | member → member                   | Reads a field or property                                            |                                 |
 | `writes`     | member → member                   | Writes a field or property                                           |                                 |

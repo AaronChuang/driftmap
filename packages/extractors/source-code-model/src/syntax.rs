@@ -1,4 +1,4 @@
-//! Small helpers over tree-sitter's syntax trees.
+//! Small helpers over tree-sitter's syntax trees, and over the string literals the languages share.
 
 use tree_sitter::Node;
 
@@ -33,4 +33,42 @@ pub fn field_text<'a>(node: Node<'_>, field: &str, source: &'a str) -> Option<&'
 /// The first named child of a kind.
 pub fn child_of_kind<'tree>(node: Node<'tree>, kind: &str) -> Option<Node<'tree>> {
     named(node).into_iter().find(|child| child.kind() == kind)
+}
+
+/// Reads `\n`, `\t`, `\"` and the like.
+pub fn unescape(inner: &str) -> String {
+    let mut out = String::new();
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some('r') => {}
+            Some(other) => out.push(other),
+            None => out.push('\\'),
+        }
+    }
+    out
+}
+
+/// A text block's lines without their common indentation.
+pub fn dedent_block(block: &str) -> String {
+    let lines: Vec<&str> = block.lines().collect();
+    let indent = lines
+        .iter()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| line.len() - line.trim_start().len())
+        .min()
+        .unwrap_or(0);
+    lines
+        .iter()
+        .map(|line| line.get(indent..).unwrap_or("").trim_end())
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_end()
+        .to_owned()
 }

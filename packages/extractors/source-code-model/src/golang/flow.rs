@@ -7,17 +7,24 @@ use std::collections::BTreeMap;
 use serde_json::json;
 
 use super::effects;
-use super::index::{FnInfo, Index};
-use super::ir::{Expr, Kind, written};
+use super::index::{FnInfo, Index, package_id};
+use super::ir::{Expr, Kind, TypeRef, written};
 use super::routes::Routes;
 use super::types::{Callee, Place, Ty, Typed, Types};
+use super::{database, text};
 use crate::model::Builder;
+
+mod access;
 
 pub struct Flow<'i, 'a> {
     pub types: &'i Types<'i, 'a>,
     pub builder: &'i mut Builder,
     pub file: usize,
     pub member: String,
+    /// The routes' handlers and middleware: registering one passes it to the router, which calls it on a request.
+    routes: &'i Routes,
+    /// The type the code belongs to: its method's receiver, or its package.
+    owner: String,
     order: usize,
     locals: BTreeMap<String, Typed>,
 }
@@ -33,14 +40,14 @@ pub fn all(types: &Types<'_, '_>, builder: &mut Builder, routes: &Routes) {
     for package in index.packages.values() {
         for variable in package.variables.values() {
             let Some(value) = &variable.variable.value else { continue };
-            let mut flow = Flow::new(types, builder, variable.file, variable.id.clone());
+            let mut flow = Flow::new(types, builder, routes, variable.file, variable.id.clone());
             flow.walk(value, None);
         }
     }
 }
 
 fn function(types: &Types<'_, '_>, builder: &mut Builder, routes: &Routes, info: &FnInfo<'_>) {
-    let mut flow = Flow::new(types, builder, info.file, info.id.clone());
+    let mut flow = Flow::new(types, builder, routes, info.file, info.id.clone());
     for dependency in routes.dependencies.get(&info.id).into_iter().flatten() {
         flow.calls(dependency);
     }
@@ -51,6 +58,7 @@ fn function(types: &Types<'_, '_>, builder: &mut Builder, routes: &Routes, info:
             .get(&index.files[info.file].package)
             .and_then(|p| p.types.get(receiver.as_str()))
     {
+        flow.owner = index.types[*ty].id.clone();
         flow.locals.insert(name.clone(), Typed::Value(Ty::Own(*ty)));
     }
     for parameter in &info.function.parameters {
@@ -63,12 +71,14 @@ fn function(types: &Types<'_, '_>, builder: &mut Builder, routes: &Routes, info:
 }
 
 impl<'i, 'a> Flow<'i, 'a> {
-    fn new(types: &'i Types<'i, 'a>, builder: &'i mut Builder, file: usize, member: String) -> Self {
+    fn new(types: &'i Types<'i, 'a>, builder: &'i mut Builder, routes: &'i Routes, file: usize, member: String) -> Self {
         Flow {
             types,
             builder,
+            routes,
             file,
             member,
+            owner: package_id(&types.index.files[file].package),
             order: 0,
             locals: BTreeMap::new(),
         }
@@ -90,15 +100,15 @@ impl<'i, 'a> Flow<'i, 'a> {
     }
 
     pub fn known(&self, expr: &Expr) -> Option<String> {
-        effects::known(self.types, &self.place(), expr)
+        text::known(self.types, &self.place(), expr)
     }
 
     pub fn address(&self, expr: &Expr) -> String {
-        effects::template(self.types, &self.place(), expr, 0).0
+        text::template(self.types, &self.place(), expr, 0).0
     }
 
     pub fn table_of(&self, expr: &Expr) -> Option<String> {
-        effects::table_of(self.types, &self.place(), expr)
+        database::table_of(self.types, &self.place(), expr)
     }
 
     /// The own type an expression's value is, or holds a slice of.
@@ -133,6 +143,19 @@ impl<'i, 'a> Flow<'i, 'a> {
         let member = self.member.clone();
         self.builder
             .link("persists", &member, &target, operation, json!({"operation": operation}));
+    }
+
+    /// A value of an own type made here (`T{…}`, `&T{…}`, `new(T)`): its type is used by the code's owner.
+    fn creates(&mut self, written: &TypeRef) {
+        let mut ty = self.types.ty(self.file, written);
+        while let Some(Ty::Slice(element) | Ty::Map(element)) = ty {
+            ty = Some(*element);
+        }
+        if let Some(Ty::Own(at)) = ty {
+            let target = self.index().types[at].id.clone();
+            let owner = self.owner.clone();
+            self.builder.link("uses", &owner, &target, "creates", json!({}));
+        }
     }
 
     pub fn calls(&mut self, target: &str) {
@@ -219,6 +242,9 @@ impl<'i, 'a> Flow<'i, 'a> {
                 }
             }
             _ => {
+                if let Expr::Composite(ty, _) | Expr::Type(ty) = expr {
+                    self.creates(ty);
+                }
                 for child in expr.children() {
                     self.walk(child, Some(expr));
                 }
@@ -240,81 +266,6 @@ impl<'i, 'a> Flow<'i, 'a> {
             Callee::Foreign(path, name) => effects::call(self, None, Some((&path, &name)), &name, arguments),
             Callee::ForeignMethod(receiver, name) => effects::call(self, Some(&receiver), None, &name, arguments),
             Callee::Builtin(_) | Callee::Unknown => {}
-        }
-    }
-
-    /// The own field or package variable an expression means, unless a local hides it.
-    fn member_of(&self, expr: &Expr) -> Option<String> {
-        let index = self.index();
-        match expr {
-            Expr::Name(name) if !self.locals.contains_key(name) => {
-                let package = index.packages.get(&index.files[self.file].package)?;
-                package.variables.get(name.as_str()).map(|v| v.id.clone())
-            }
-            Expr::Select(operand, name) => match self.typed(operand) {
-                Typed::Value(Ty::Own(ty)) => index.field(ty, name).map(|(id, _)| id.clone()),
-                Typed::Package(path) => index.packages.get(&path)?.variables.get(name.as_str()).map(|v| v.id.clone()),
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-
-    /// Writing a field; `target = source` between members is data moving, `target = constant` (a named constant
-    /// too: `StatusPlaced`) sets a state.
-    fn write(&mut self, target: &Expr, value: Option<&Expr>) {
-        let Some(id) = self.member_of(target) else { return };
-        let member = self.member.clone();
-        self.builder.link("writes", &member, &id, "", json!({}));
-        let Some(value) = value else { return };
-        if let Some(source) = self.member_of(value) {
-            if self.is_constant(value) {
-                let written = written(value);
-                self.builder.link("sets", &member, &id, &written, json!({"value": written}));
-            } else {
-                self.builder.link("assigns", &source, &id, &member, json!({"in": member}));
-            }
-        } else if let Expr::Constant(text) | Expr::Text(text) = value {
-            let written = if matches!(value, Expr::Text(_)) {
-                format!("\"{text}\"")
-            } else {
-                text.clone()
-            };
-            self.builder.link("sets", &member, &id, &written, json!({"value": written}));
-        }
-    }
-
-    /// Whether an expression names a package constant.
-    fn is_constant(&self, expr: &Expr) -> bool {
-        let index = self.index();
-        let (package, name) = match expr {
-            Expr::Name(name) => (index.files[self.file].package.clone(), name),
-            Expr::Select(operand, name) => match self.typed(operand) {
-                Typed::Package(path) => (path, name),
-                _ => return false,
-            },
-            _ => return false,
-        };
-        index
-            .packages
-            .get(&package)
-            .and_then(|p| p.variables.get(name.as_str()))
-            .is_some_and(|v| v.variable.constant)
-    }
-
-    fn access(&mut self, expr: &Expr, parent: Option<&Expr>) {
-        let is_target = match parent {
-            Some(Expr::Assign(targets, _)) => targets.iter().any(|t| std::ptr::eq(t, expr)),
-            Some(Expr::Update(target)) => std::ptr::eq(&**target, expr),
-            _ => false,
-        };
-        let is_callee = matches!(parent, Some(Expr::Call(function, _)) if std::ptr::eq(&**function, expr));
-        if is_target || is_callee {
-            return;
-        }
-        if let Some(id) = self.member_of(expr) {
-            let member = self.member.clone();
-            self.builder.link("reads", &member, &id, "", json!({}));
         }
     }
 }

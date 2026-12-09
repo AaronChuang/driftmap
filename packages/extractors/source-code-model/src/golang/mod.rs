@@ -6,6 +6,7 @@
 //! methods. Routes are read by following routers (net/http, chi, Gin) from where they are made to where handlers are
 //! registered; `database/sql`, sqlx and GORM calls are statements and writes, `net/http` requests leave the process.
 
+mod database;
 mod declare;
 mod effects;
 mod flow;
@@ -13,6 +14,7 @@ mod index;
 pub mod ir;
 mod lower;
 mod routes;
+mod text;
 mod types;
 
 use std::collections::BTreeMap;

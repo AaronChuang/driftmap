@@ -169,3 +169,35 @@ fn statements_writes_and_requests_leave_the_process() {
         "go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0",
     );
 }
+
+#[test]
+fn a_function_passed_on_is_called_and_a_type_made_is_used() {
+    let shop = shop();
+    assert!(
+        linked(
+            &shop,
+            "calls",
+            "go:M:example.com/shop/health.init",
+            "go:M:example.com/shop/health.diskFree"
+        ),
+        "a function stored as a value is called from where it is stored"
+    );
+    assert!(
+        !linked(
+            &shop,
+            "calls",
+            "go:M:example.com/shop/health.Register",
+            "go:M:example.com/shop/health.check"
+        ),
+        "a handler registered on a router is the route's entry, not a call of the registering function"
+    );
+    assert!(
+        linked(
+            &shop,
+            "uses",
+            "go:T:example.com/shop/payments",
+            "go:T:example.com/shop/payments.Client"
+        ),
+        "a composite literal of an own type uses it"
+    );
+}

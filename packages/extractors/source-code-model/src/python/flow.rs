@@ -6,12 +6,14 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 
-use super::effects;
 use super::fastapi::Routes;
 use super::index::{FieldInfo, FnInfo, Index, Scope, Symbol};
 use super::ir::{Expr, Function, written};
 use super::types::{Callee, Place, Typed, Types};
+use super::{effects, text};
 use crate::model::Builder;
+
+mod access;
 
 pub struct Flow<'i, 'a> {
     pub types: &'i Types<'i, 'a>,
@@ -94,12 +96,12 @@ impl<'i, 'a> Flow<'i, 'a> {
     }
 
     pub fn known(&self, expr: &Expr) -> Option<String> {
-        effects::known(self.types, &self.place(), expr)
+        text::known(self.types, &self.place(), expr)
     }
 
     /// An address as far as it is known: unknown parts as `{expression}`.
     pub fn address(&self, expr: &Expr) -> String {
-        effects::template(self.types, &self.place(), expr, 0).0
+        text::template(self.types, &self.place(), expr, 0).0
     }
 
     pub fn tables(&self, arguments: &[super::ir::Argument]) -> Vec<String> {
@@ -218,24 +220,6 @@ impl<'i, 'a> Flow<'i, 'a> {
         }
     }
 
-    /// `target = value`: a local takes the value's type; an attribute is written.
-    fn bind(&mut self, target: &Expr, annotation: Option<&Expr>, value: &Expr) {
-        match target {
-            Expr::Name(name) => {
-                let mut typed = annotation.map_or(Typed::Unknown, |a| self.types.annotation(self.module, a));
-                if typed == Typed::Unknown {
-                    typed = self.typed(value);
-                }
-                self.locals.insert(name.clone(), typed);
-            }
-            Expr::Attr(object, _) => {
-                self.write(target, Some(value));
-                self.walk(object, Some(target));
-            }
-            _ => self.walk(target, None),
-        }
-    }
-
     fn call(&mut self, function: &Expr, arguments: &[super::ir::Argument]) {
         let callee = self.types.callee(&self.place(), function);
         match &callee {
@@ -260,8 +244,15 @@ impl<'i, 'a> Flow<'i, 'a> {
         }
     }
 
-    /// Constructing an own class calls its `__init__`, its own or one it inherits.
+    /// Constructing an own class calls its `__init__`, its own or one it inherits, and the class is used by the code's
+    /// class or module.
     fn construct(&mut self, class: usize) {
+        let owner = match self.class {
+            Some(at) => self.index().classes[at].id.clone(),
+            None => self.index().modules[self.module].id.clone(),
+        };
+        let target = self.index().classes[class].id.clone();
+        self.builder.link("uses", &owner, &target, "creates", json!({}));
         if let Some((_, init)) = self.index().method(class, "__init__") {
             let id = init.id.clone();
             self.calls(&id);
@@ -275,77 +266,7 @@ impl<'i, 'a> Flow<'i, 'a> {
             .link("persists", &member, &target, operation, json!({"operation": operation}));
     }
 
-    /// The own attribute or module variable an expression means, unless a local hides it.
-    fn member_of(&self, expr: &Expr) -> Option<&'i FieldInfo<'a>> {
-        let index = self.index();
-        match expr {
-            Expr::Name(name) if !self.locals.contains_key(name) => match index.symbol(self.module, name) {
-                Symbol::Variable(scope, variable) => index.variable(scope, &variable),
-                _ => None,
-            },
-            Expr::Attr(object, name) => match self.typed(object) {
-                Typed::Instance(class) | Typed::Class(class) => index.field(class, name).map(|(_, f)| f),
-                Typed::Module(module) => index.modules[module].variables.get(name.as_str()),
-                _ => None,
-            },
-            _ => None,
-        }
-    }
-
-    /// Writing an attribute; `target = source` between members is data moving, `target = constant` (an enum's
-    /// member too) sets a state.
-    fn write(&mut self, target: &Expr, value: Option<&Expr>) {
-        let Some(info) = self.member_of(target) else { return };
-        let member = self.member.clone();
-        self.builder.link("writes", &member, &info.id, "", json!({}));
-        let Some(value) = value else { return };
-        if let Some(source) = self.member_of(value) {
-            let is_enum = match value {
-                Expr::Attr(object, _) => matches!(self.typed(object), Typed::Class(class) if self.is_enum(class)),
-                _ => false,
-            };
-            if is_enum {
-                let written = written(value);
-                self.builder.link("sets", &member, &info.id, &written, json!({"value": written}));
-            } else {
-                self.builder.link("assigns", &source.id, &info.id, &member, json!({"in": member}));
-            }
-        } else if let Expr::Constant(text) | Expr::Text(text) = value {
-            let written = if matches!(value, Expr::Text(_)) {
-                format!("\"{text}\"")
-            } else {
-                text.clone()
-            };
-            self.builder.link("sets", &member, &info.id, &written, json!({"value": written}));
-        }
-    }
-
     pub fn is_enum(&self, class: usize) -> bool {
         super::declare::kind(self.index(), class) == "enum"
-    }
-
-    /// Reading an attribute or module variable; a property read calls it.
-    fn access(&mut self, expr: &Expr, parent: Option<&Expr>) {
-        let is_target = match parent {
-            Some(Expr::Assign(targets, _, _)) => targets.iter().any(|t| std::ptr::eq(t, expr)),
-            Some(Expr::Update(target, _)) => std::ptr::eq(&**target, expr),
-            _ => false,
-        };
-        let is_callee = matches!(parent, Some(Expr::Call(function, _)) if std::ptr::eq(&**function, expr));
-        if is_target || is_callee {
-            return;
-        }
-        if let Expr::Attr(object, name) = expr
-            && let Typed::Instance(class) | Typed::Class(class) = self.typed(object)
-            && let Some((owner, _)) = self.index().method(class, name)
-            && self.types.is_property(Scope::Class(owner), name)
-        {
-            self.calls_function(Scope::Class(owner), name);
-            return;
-        }
-        if let Some(info) = self.member_of(expr) {
-            let member = self.member.clone();
-            self.builder.link("reads", &member, &info.id, "", json!({}));
-        }
     }
 }

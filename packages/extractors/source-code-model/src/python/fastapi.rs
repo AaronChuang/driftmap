@@ -86,7 +86,7 @@ fn routers(types: &Types<'_, '_>) -> BTreeMap<Key, Router> {
             }
             let place = top(at);
             let prefix = keyword(arguments, "prefix")
-                .and_then(|p| super::effects::known(types, &place.borrow(), p))
+                .and_then(|p| super::text::known(types, &place.borrow(), p))
                 .unwrap_or_default();
             let dependencies = keyword(arguments, "dependencies")
                 .map(|d| depended(d).into_iter().map(|f| (at, f)).collect())
@@ -108,7 +108,7 @@ fn mounted(types: &Types<'_, '_>, at: usize, expr: &Expr, routers: &BTreeMap<Key
     {
         let place = top(at);
         let prefix = keyword(arguments, "prefix")
-            .and_then(|p| super::effects::known(types, &place.borrow(), p))
+            .and_then(|p| super::text::known(types, &place.borrow(), p))
             .unwrap_or_default();
         let dependencies = keyword(arguments, "dependencies")
             .map(|d| depended(d).into_iter().map(|f| (at, f)).collect())
@@ -178,7 +178,7 @@ fn action(
         let path = arguments
             .iter()
             .find(|a| a.name.is_none() || a.name.as_deref() == Some("path"))
-            .and_then(|a| super::effects::known(types, &place.borrow(), &a.value))
+            .and_then(|a| super::text::known(types, &place.borrow(), &a.value))
             .unwrap_or_default();
         let (prefix, mut dependencies) = full(&key, routers, mounts, 0);
         if let Some(own) = keyword(arguments, "dependencies") {

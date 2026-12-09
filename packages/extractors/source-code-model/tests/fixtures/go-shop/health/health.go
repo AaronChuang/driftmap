@@ -15,3 +15,14 @@ func check(w http.ResponseWriter, r *http.Request) {
 	defer resp.Body.Close()
 	w.WriteHeader(http.StatusOK)
 }
+
+// Probes run each registered check: a function passed on as a value.
+var probes = map[string]func() bool{}
+
+func init() {
+	probes["disk"] = diskFree
+}
+
+func diskFree() bool {
+	return true
+}

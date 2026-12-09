@@ -190,7 +190,7 @@ impl<'a> Index<'a> {
                 return Some(Method::Body(info));
             }
             if let Some((id, spec)) = self.types[at].specs.get(name) {
-                return Some(Method::Spec(id, *spec));
+                return Some(Method::Spec(id, spec));
             }
         }
         None

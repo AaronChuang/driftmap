@@ -267,6 +267,69 @@
     {
       "confidence": "authoritative",
       "data": {
+        "accessibility": "Private",
+        "memberKind": "method",
+        "returns": "bool",
+        "signature": "diskFree()",
+        "sourceHash": "5e1a9f905f9e6955",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 26
+          },
+          "source": "health/health.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 28
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/health.diskFree",
+      "kind": "member",
+      "label": "diskFree"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "method",
+        "signature": "init()",
+        "sourceHash": "69c1e545b25564b4",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 22
+          },
+          "source": "health/health.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 24
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/health.init",
+      "kind": "member",
+      "label": "init"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "accessibility": "Public",
         "entry": "http",
         "httpMethod": "GET",
@@ -969,6 +1032,37 @@
       "id": "go:P:example.com/shop/admin.handler.db",
       "kind": "member",
       "label": "db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "probes",
+        "sourceHash": "7e4b657c5c76fe67",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 20
+          },
+          "source": "health/health.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 38,
+            "line": 20
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/health.probes",
+      "kind": "member",
+      "label": "probes"
     },
     {
       "confidence": "authoritative",
@@ -1833,6 +1927,16 @@
     {
       "confidence": "authoritative",
       "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/health.init",
+      "id": "edge:calls:[\"go:M:example.com/shop/health.init\",\"go:M:example.com/shop/health.diskFree\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/health.diskFree"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
         "order": 1
       },
       "from": "go:M:example.com/shop/orders.Handler.Get",
@@ -2045,6 +2149,30 @@
       "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:M:example.com/shop/health.check\",\"member\"]",
       "kind": "contains",
       "to": "go:M:example.com/shop/health.check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/health",
+      "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:M:example.com/shop/health.diskFree\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/health.diskFree"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/health",
+      "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:M:example.com/shop/health.init\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/health.init"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/health",
+      "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:P:example.com/shop/health.probes\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/health.probes"
     },
     {
       "confidence": "authoritative",
@@ -2630,9 +2758,33 @@
       "confidence": "authoritative",
       "data": {},
       "from": "go:T:example.com/shop/admin",
+      "id": "edge:uses:[\"go:T:example.com/shop/admin\",\"go:T:example.com/shop/admin.handler\",\"creates\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/admin.handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin",
       "id": "edge:uses:[\"go:T:example.com/shop/admin\",\"go:T:example.com/shop/admin.handler\",\"parameter\"]",
       "kind": "uses",
       "to": "go:T:example.com/shop/admin.handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders\",\"go:T:example.com/shop/orders.Handler\",\"creates\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders\",\"go:T:example.com/shop/orders.Service\",\"creates\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Service"
     },
     {
       "confidence": "authoritative",
@@ -2653,6 +2805,14 @@
     {
       "confidence": "authoritative",
       "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders\",\"go:T:example.com/shop/orders.sqlStore\",\"creates\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.sqlStore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
       "from": "go:T:example.com/shop/orders.Service",
       "id": "edge:uses:[\"go:T:example.com/shop/orders.Service\",\"go:T:example.com/shop/orders.Order\",\"parameter\"]",
       "kind": "uses",
@@ -2665,6 +2825,14 @@
       "id": "edge:uses:[\"go:T:example.com/shop/orders.sqlStore\",\"go:T:example.com/shop/orders.Order\",\"parameter\"]",
       "kind": "uses",
       "to": "go:T:example.com/shop/orders.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/payments",
+      "id": "edge:uses:[\"go:T:example.com/shop/payments\",\"go:T:example.com/shop/payments.Client\",\"creates\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/payments.Client"
     },
     {
       "confidence": "authoritative",

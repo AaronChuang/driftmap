@@ -2136,6 +2136,30 @@
     {
       "confidence": "authoritative",
       "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:uses:[\"py:T:app.api.routes.orders\",\"py:T:app.services.orders.OrderService\",\"creates\"]",
+      "kind": "uses",
+      "to": "py:T:app.services.orders.OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.config",
+      "id": "edge:uses:[\"py:T:app.core.config\",\"py:T:app.core.config.Settings\",\"creates\"]",
+      "kind": "uses",
+      "to": "py:T:app.core.config.Settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:uses:[\"py:T:app.services.orders.OrderService\",\"py:T:app.clients.payments.PaymentClient\",\"creates\"]",
+      "kind": "uses",
+      "to": "py:T:app.clients.payments.PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
       "from": "py:T:app.services.orders.OrderService",
       "id": "edge:uses:[\"py:T:app.services.orders.OrderService\",\"py:T:app.models.OrderCreate\",\"parameter\"]",
       "kind": "uses",
