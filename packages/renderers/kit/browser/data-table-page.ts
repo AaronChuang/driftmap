@@ -11,6 +11,7 @@ import {DataTable, type DataTableColumn} from '../src/react/data-table.js'
 import {Fold} from '../src/react/fold.js'
 import {CardGrid, ContentView, EntityCard, Group, Stack} from '../src/react/layout-components.js'
 import {Tag} from '../src/react/type.js'
+import {ValueList} from '../src/react/facts.js'
 import '../react.css'
 
 interface Package {
@@ -35,6 +36,13 @@ export interface TableMode {
   settings?: boolean
   /** Every column fits its content (`width: 'fit'`), the first included, so none takes the spare width. */
   fit?: boolean
+  /**
+   * Adds a column of each package's exports as a list of values that wraps within it (`wrap`), after the name, and a
+   * column of its plain value (no `render`) that wraps too.
+   */
+  listed?: boolean
+  /** The first column is each package's summary, wrapping within it (`wrap`), and one row's long summary changed. */
+  headed?: boolean
 }
 
 declare global {
@@ -114,6 +122,24 @@ const longRows: TableRow<Package>[] = [
   },
 ]
 
+/** Each package's exports: more than fit on one line beside the table's other columns. */
+const exportsOf = (item: Package) => Array.from({length: item.files + 6}, (_, index) => `${item.name.toLowerCase()}_export_${index}`)
+// The exports as a list of values that wraps in its column, the column after the name, so others follow it.
+const [nameColumn, ...otherColumns] = columns
+const listedColumns: DataTableColumn<Package>[] = [
+  ...(nameColumn ? [nameColumn] : []),
+  {
+    id: 'exports',
+    label: 'Exports',
+    wrap: true,
+    value: item => exportsOf(item).join(', '),
+    render: item =>
+      h(ValueList, {label: `Exports of ${item.name}`, font: 'code', items: exportsOf(item).map(name => ({key: name, label: name}))}),
+  },
+  ...otherColumns,
+  {id: 'about', label: 'About', wrap: true, value: item => `${item.name} ${item.version} reads and checks every file it is given`},
+]
+
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
@@ -184,7 +210,21 @@ const settingRows: TableRow<Setting>[] = [
   status: 'added' as const,
 }))
 
-globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false, fit = false, settings = false}) => {
+/** The columns a mode shows: with the exports list, with the summary, or the plain ones. */
+function columnsOf({long = false, listed = false, headed = false}: TableMode): DataTableColumn<Package>[] {
+  if (listed) return listedColumns
+  if (headed) return [{id: 'summary', label: 'Summary', value: item => item.summary, wrap: true}, ...columns]
+  return long ? longColumns : columns
+}
+
+/** The rows a mode shows: with long summaries, with a run the Changes scope folds, or the plain ones. */
+function rowsOf({long = false, folded = false, headed = false}: TableMode): TableRow<Package>[] {
+  if (long || headed) return longRows
+  return folded ? foldedRows : rows
+}
+
+globalThis.showTable = mode => {
+  const {diff, progress, emphasis, folded = false, fit = false, settings = false} = mode
   if (settings) {
     flushSync(() => {
       root.render(
@@ -215,8 +255,8 @@ globalThis.showTable = ({diff, progress, emphasis, long = false, folded = false,
   }
   const table = h(DataTable<Package>, {
     label: 'Packages',
-    columns: (long ? longColumns : columns).map(column => (fit ? {...column, width: 'fit' as const} : column)),
-    rows: long ? longRows : folded ? foldedRows : rows,
+    columns: columnsOf(mode).map(column => (fit ? {...column, width: 'fit' as const} : column)),
+    rows: rowsOf(mode),
     comparing: true,
     diff,
     progress,
