@@ -33,9 +33,8 @@ were unrelated, and Driftmap connects them:
 
 - **Extracting what the diagrams need**: code-model extractors (C#, TypeScript,
   Java and Kotlin, Python, Go) gather a project's types, members, calls and data
-  access into one code model,
-  in a format Driftmap defines (`code-model/v0`), so Projections can compare the
-  models of two versions.
+  access into one code model, in a format Driftmap defines (`code-model/v0`), so
+  Projections can compare the models of two versions.
 - **Feeding Archify**: a Projections renderer turns the code model and its
   comparison into the input of each Archify diagram, marks what was added,
   modified or removed, and adjusts crowded diagrams (shortening long labels,
@@ -75,13 +74,13 @@ it, Driftmap adds a set of projections aimed at understanding architecture:
 
 Supported today:
 
-| Language              | Frameworks and libraries read                                         |
-| --------------------- | --------------------------------------------------------------------- |
-| C#                    | ASP.NET Core, Entity Framework Core, dependency injection             |
-| TypeScript            | Angular, React, Vue (`<script setup>`), `fetch`, axios, HttpClient   |
-| Java, Kotlin          | Spring (MVC, Data JPA, JDBC, RestTemplate, WebClient, Feign)          |
-| Python                | FastAPI, SQLAlchemy, SQLModel, requests, httpx, Celery tasks          |
-| Go                    | net/http, chi, Gin, database/sql, sqlx, GORM                          |
+| Language     | Frameworks and libraries read                                      |
+| ------------ | ------------------------------------------------------------------ |
+| C#           | ASP.NET Core, Entity Framework Core, dependency injection          |
+| TypeScript   | Angular, React, Vue (`<script setup>`), `fetch`, axios, HttpClient |
+| Java, Kotlin | Spring (MVC, Data JPA, JDBC, RestTemplate, WebClient, Feign)       |
+| Python       | FastAPI, SQLAlchemy, SQLModel, requests, httpx, Celery tasks       |
+| Go           | net/http, chi, Gin, database/sql, sqlx, GORM                       |
 
 The app and its diagrams are in English or Traditional Chinese (**Language**
 menu).
@@ -95,8 +94,8 @@ choose a repository, and Driftmap finds its projects and draws them.
 
 The app is not signed yet:
 
-- **macOS**: open it once, then allow it in System Settings → Privacy &
-  Security → Open Anyway (or run
+- **macOS**: open it once, then allow it in System Settings → Privacy & Security
+  → Open Anyway (or run
   `xattr -dr com.apple.quarantine /Applications/Driftmap.app`).
 - **Windows**: choose More info → Run anyway when SmartScreen warns.
 
@@ -105,8 +104,8 @@ What a repository needs:
 - Java, Kotlin, Python and Go: nothing.
 - C#: the .NET 8 SDK.
 - TypeScript, Angular, React, Vue: Node.js, and the project's own packages
-  installed (`npm install`, or the project's package manager) before opening
-  it. TypeScript 5 or 6.
+  installed (`npm install`, or the project's package manager) before opening it.
+  TypeScript 5 or 6.
 
 ## Build from source
 

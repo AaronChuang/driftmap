@@ -37,7 +37,8 @@ Projections 提供了抽取、比較、呈現的框架；Driftmap 在上面加�
 - **五種圖表**：同一份程式模型可以切換成架構圖、類別圖、循序圖、ERD 和資料流圖。點圖上的型別或成員可以看它的原始碼和前後差異，也能一路返回上一層。
 - **程式模型抽取**：取得型別、成員、呼叫順序、讀寫關係、ORM 寫入、SQL 和對外的 HTTP 請求。C# 和 TypeScript 用編譯器本身的分析結果（Roslyn、TypeScript
   compiler）；Java、Kotlin、Python、Go 用 tree-sitter 直接讀原始碼，不需要安裝對應的工具鏈。多個專案和 DbContext 會串成同一份模型。
-- **依框架找出進入點**：Web API 和它完整的路由（ASP.NET Core、Spring、FastAPI、Gin、chi、net/http）、背景工作，以及前端的入口（Angular 模板、React 的事件與 effect、Vue 的模板與
+- **依框架找出進入點**：Web API 和它完整的路由（ASP.NET
+  Core、Spring、FastAPI、Gin、chi、net/http）、背景工作，以及前端的入口（Angular 模板、React 的事件與 effect、Vue 的模板與
   `setup`），循序圖從請求或點擊的地方開始。
 - **功能切片**：從一個進入點（API、背景工作）沿著呼叫和資料往下追，看到最後被寫入的資料表欄位。
 - **比較選單**：在 viewer 裡直接挑要比較的兩個版本，可以選分支、從時間軸點兩個 commit，也看得到 tag。上面這些圖表排在前面，Projections 原始抽取結果放在「Advanced」。
@@ -56,8 +57,9 @@ App 和圖表可以切換繁體中文或英文（**語言**選單）。
 
 ## 桌面版
 
-到 [Releases](https://github.com/AaronChuang/driftmap/releases) 下載安裝檔：macOS（Apple
-Silicon，M1 以後）用 `.dmg`，Windows x64 用 `.exe`。打開後選一個 repository，Driftmap 會自己找出裡面的專案並畫出來。
+到 [Releases](https://github.com/AaronChuang/driftmap/releases)
+下載安裝檔：macOS（Apple Silicon，M1 以後）用 `.dmg`，Windows x64 用
+`.exe`。打開後選一個 repository，Driftmap 會自己找出裡面的專案並畫出來。
 
 App 目前還沒有簽章：
 
@@ -69,7 +71,8 @@ App 目前還沒有簽章：
 
 - Java、Kotlin、Python、Go：什麼都不用裝。
 - C#：.NET 8 SDK。
-- TypeScript、Angular、React、Vue：Node.js，而且打開前要先在專案裡裝好套件（`npm install` 或專案使用的套件管理工具）。TypeScript 需為 5 或 6 版。
+- TypeScript、Angular、React、Vue：Node.js，而且打開前要先在專案裡裝好套件（`npm install`
+  或專案使用的套件管理工具）。TypeScript 需為 5 或 6 版。
 
 ## 從原始碼建置
 
