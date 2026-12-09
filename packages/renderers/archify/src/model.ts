@@ -59,6 +59,22 @@ export interface Model {
 
 const strength: Record<RelationshipKind, number> = {inheritance: 4, realization: 3, association: 2, dependency: 1}
 
+/**
+ * Where a type is, as people name it: a C# type's project, otherwise its namespace (a Java package, a TypeScript
+ * file's folder), since a Java or TypeScript project's build file or tsconfig says little.
+ */
+export function placeOf(data: Row['data']): string | undefined {
+  const project = typeof data.project === 'string' ? data.project : undefined
+  const namespace = typeof data.namespace === 'string' && data.namespace ? data.namespace : undefined
+  if (project?.endsWith('.csproj')) return project.split('/').at(-1)
+  return namespace ?? project
+}
+
+/** Whether a type runs in a browser: a TypeScript program's, whose project is its tsconfig. */
+export function isFrontend(data: Row['data']): boolean {
+  return typeof data.project === 'string' && /(?:^|\/)tsconfig[^/]*\.json$/u.test(data.project)
+}
+
 export function buildModel(entities: readonly Row[], relationships: readonly Row[]): Model {
   const byId = new Map(entities.map(row => [row.id, row]))
   const types = new Map<string, Type>()
@@ -293,7 +309,7 @@ export function focusDiagram(
     const methods = members
       .filter(member => ['method', 'constructor'].includes(String(member.data.memberKind)))
       .map(member => method(member, type.label, comparing))
-    const where = type.data.project ?? type.data.namespace
+    const where = placeOf(type.data)
     const change = comparing ? typeChange(type) : undefined
     return {
       id: diagramIds.get(id)!,

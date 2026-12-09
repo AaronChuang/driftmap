@@ -1,7 +1,7 @@
 // A flow from one entry, a web action, a hosted service or a page event, as the calls it makes in order, across the
 // types (and the outside services and database) it reaches, in Archify's sequence diagram format.
 
-import type {Row} from './model.js'
+import {isFrontend, placeOf, type Row} from './model.js'
 import {drawingLocale, t} from './words.js'
 
 export type EntryKind = 'http' | 'background' | 'ui'
@@ -251,12 +251,12 @@ export function sequenceDiagram(
       `type:${type}`,
       () => {
         const row = model.byId.get(type)
-        const project = typeof row?.data.project === 'string' ? row.data.project : undefined
+        const place = row ? placeOf(row.data) : undefined
         const change = comparing ? typeChange(model, type) : undefined
         return {
-          type: project?.endsWith('.csproj') ? 'backend' : 'frontend',
+          type: row && isFrontend(row.data) ? 'frontend' : 'backend',
           label: row?.label || type,
-          ...(project ? {sublabel: project.split('/').at(-1)!} : {}),
+          ...(place ? {sublabel: place.split('/').at(-1)!} : {}),
           ...(change ? {change} : {}),
         }
       },

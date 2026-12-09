@@ -115,7 +115,8 @@ dependency-injection containers into one extraction:
   TypeScript code model's own entries stay;
 - `data.reads` on each member: the IDs it reads, in place of `reads`
   relationships, which would add more items than every other kind together;
-- members no relationship connects are left out, and IDs are shortened.
+- members no relationship connects are kept, unless they are stubs or the model
+  would pass 8,000 entities, and IDs are shortened.
 
 ## Requests between languages
 

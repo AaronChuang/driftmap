@@ -77,10 +77,13 @@ lifecycle hooks).
   address (`api/x`) may match the end of a longer route; see the
   [code model](../../../docs/models/code-model.md#requests-between-languages).
 
-To stay within the extraction limits (10,000 entities, 8 MiB) for a whole
-repository, members no flow can pass through (no relationship but their
-declaration, and not an entry) are dropped, counted in `metadata.pruned`, and
-IDs are short hashes of the full symbol IDs. The same symbol has the same ID in
-every revision. `metadata.languages` lists the languages joined.
+Members no flow can pass through (no relationship but their declaration, and not
+an entry) are kept, so class diagrams show every member and what nothing uses
+can be found; a referenced project's stubs among them are dropped. To stay
+within the extraction limits (10,000 entities, 8 MiB) for a whole repository, a
+model past 8,000 entities drops its own such members too. Either way they are
+counted in `metadata.pruned`, and IDs are short hashes of the full symbol IDs.
+The same symbol has the same ID in every revision. `metadata.languages` lists
+the languages joined.
 
 A part that fails fails the whole extraction, with the part named.
