@@ -112,6 +112,7 @@ registry!(
     projections_extractor_rails_routes => STATIC_TIMEOUT_MS,
     projections_extractor_ecto_schema => STATIC_TIMEOUT_MS,
     projections_extractor_phoenix_routes => STATIC_TIMEOUT_MS,
+    projections_extractor_go_orm_schema => STATIC_TIMEOUT_MS,
     projections_extractor_openapi_spec => STATIC_TIMEOUT_MS,
     projections_extractor_renderer_scenarios => STATIC_TIMEOUT_MS,
     projections_extractor_scip_file_references => 180_000,
@@ -345,6 +346,12 @@ pub fn django_app_labels(files: &[String], read: impl Fn(&str) -> Option<String>
 /// Whether `jpa-schema` discovers `path` when its inputs don't select sources, so explore needn't read it otherwise.
 pub fn jpa_discovers(path: &str) -> bool {
     projections_extractor_jpa_schema::discovers(path)
+}
+
+/// Whether Go source registers a model with xorm or GORM, read as `go-orm-schema` reads registrations: explore
+/// proposes that extractor only where a file does.
+pub fn registers_go_orm_models(source: &str) -> bool {
+    projections_extractor_go_orm_schema::registers_models(source)
 }
 
 /// Whether C# source declares an Aspire AppHost (it calls `DistributedApplication.CreateBuilder`), read as
