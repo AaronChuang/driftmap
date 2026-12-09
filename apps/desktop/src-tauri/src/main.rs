@@ -236,6 +236,20 @@ fn repository_root(folder: &Path) -> Result<PathBuf, String> {
             }
         })?;
     if !output.status.success() {
+        let reason = String::from_utf8_lossy(&output.stderr);
+        if let Some(command) = safe_directory_command(&reason) {
+            return Err(if language::chinese() {
+                format!(
+                    "Git 拒絕讀取 {}：這個資料夾的擁有者不是目前的使用者（例如放在 WSL 裡的專案），Git 預設不信任它。\n\n在終端機執行下面這行，把它加進 Git 的信任清單，再開一次：\n\n{command}",
+                    folder.display()
+                )
+            } else {
+                format!(
+                    "Git refuses to read {}: the folder is owned by another user (a project inside WSL, for example), which Git does not trust by default.\n\nRun this in a terminal to trust it, then open it again:\n\n{command}",
+                    folder.display()
+                )
+            });
+        }
         return Err(if language::chinese() {
             format!("{} 不在 Git repository 裡", folder.display())
         } else {
@@ -243,6 +257,18 @@ fn repository_root(folder: &Path) -> Result<PathBuf, String> {
         });
     }
     Ok(PathBuf::from(String::from_utf8_lossy(&output.stdout).trim()))
+}
+
+/// The command Git suggests when it refuses a repository another user owns (`safe.directory`), if that is why it failed.
+fn safe_directory_command(stderr: &str) -> Option<String> {
+    if !stderr.contains("dubious ownership") {
+        return None;
+    }
+    stderr
+        .lines()
+        .map(str::trim)
+        .find(|line| line.starts_with("git config") && line.contains("safe.directory"))
+        .map(str::to_owned)
 }
 
 /// Whether the person trusts the repository: extracting builds it with its own toolchain, which runs its code.
@@ -281,5 +307,23 @@ fn report(app: &AppHandle, result: Result<(), String>) {
             .title("Driftmap")
             .kind(MessageDialogKind::Error)
             .show(|_| {});
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_directory_command;
+
+    #[test]
+    fn a_repository_another_user_owns_gets_the_command_git_suggests() {
+        let stderr = "fatal: detected dubious ownership in repository at '//wsl.localhost/Ubuntu/home/amy/shop'\n\
+            '//wsl.localhost/Ubuntu/home/amy/shop' is owned by:\n\t'S-1-5-21-1'\nbut the current user is:\n\t'S-1-5-21-2'\n\
+            To add an exception for this directory, call:\n\n\
+            \tgit config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/amy/shop'\n";
+        assert_eq!(
+            safe_directory_command(stderr).as_deref(),
+            Some("git config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/amy/shop'")
+        );
+        assert_eq!(safe_directory_command("fatal: not a git repository (or any of the parent directories): .git\n"), None);
     }
 }
