@@ -11,7 +11,7 @@ toolchain and runs nothing of the project's, so it needs no trust.
 
 | Input      | Meaning                                                              |
 | ---------- | -------------------------------------------------------------------- |
-| `language` | The language to read: `java` or `kotlin`, or `python`                |
+| `language` | The language to read: `java` or `kotlin`, `python`, or `go`          |
 | `root`     | The directory whose sources are read (default: the whole repository) |
 
 Tests are left out: files under a `test`, `tests`, `androidTest` or
@@ -106,3 +106,40 @@ ones too; anything else is a package's name.
 Not modeled: types that only flow through untyped parameters or containers,
 decorators other than those above, Django and Flask, and dynamic attribute
 access.
+
+## Go
+
+`go` reads a module's `.go` files, leaving out `_test.go` files, `vendor` and
+`testdata`. A file's package is its module's path (from `go.mod`) and its
+directory; its namespace is the directory from the module's root.
+
+- `type` entities for structs (`class`), interfaces, named types with constants
+  declared of them (`enum`), and each package with functions or variables
+  (`typeKind` `module`). IDs name the package path: `go:T:example.com/shop/orders.Order`,
+  `go:M:example.com/shop/orders.Service.Place`, `go:P:example.com/shop/orders.Order.Status`.
+- Methods belong to their receiver's type wherever they are declared. An
+  embedded own struct is `inherits` (its methods and fields are promoted); an
+  embedded package type is `data.base`. A type `implements` an own interface by
+  having its methods. `holds` and `uses` for fields and parameters of own types.
+- `calls` in order, `reads`, `writes`, `assigns` and `sets` (a field set to a
+  constant: `order.Status = StatusPlaced`). Receivers are typed from
+  declarations, `:=` (a call's first result), composite literals, conversions,
+  fields and own functions' results; a call through an interface calls the
+  interface's method.
+- Routes: routers are followed from where they are made (`gin.Default()`,
+  `chi.NewRouter()`, `http.NewServeMux()`) through `Group`, `Route`, `With` and
+  `Mount`, and into own functions they are passed to, so a handler's `route`
+  joins every prefix on the way. Middleware a router `Use`s runs first in the
+  handlers registered after it (Gin copies a group's middleware when the group
+  is made). `ServeMux` patterns with a method (`"GET /healthz"`) give
+  `httpMethod`.
+- Statements (`sql`, `runs`) through `database/sql`'s and sqlx's `DB`, `Tx` and
+  `Conn`, constants in their text read; GORM's chains read a table from
+  `Model`, `Table` or the destination's type (`TableName()`, else the struct's
+  name in snake case and plural), writes (`persists`) through `Create`, `Save`,
+  `Delete` and `Updates`, and `Raw`/`Exec` with their SQL. Requests
+  (`external`, `contacts`) through `http.Get`, `http.Post` and a client's `Do`
+  of a request `http.NewRequest` built.
+
+Not modeled: generics' type arguments, values that only flow through
+`interface{}`, closures stored in variables, and other routers and ORMs.

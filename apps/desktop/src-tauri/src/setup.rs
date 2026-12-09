@@ -20,12 +20,13 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     if DEFINITION_DIRECTORIES.iter().any(|directory| root.join(directory).is_dir()) {
         return Ok(());
     }
-    status(text("正在尋找 C#、TypeScript、Java 與 Python 專案…", "Looking for C#, TypeScript, Java and Python projects…"));
+    status(text("正在尋找 C#、TypeScript、Java、Python 與 Go 專案…", "Looking for C#, TypeScript, Java, Python and Go projects…"));
     let dotnet = dotnet_parts(app, root).await?;
     let files = repository_files(root)?;
     let typescript = typescript_projects(&files);
     let java = roots(&files, JAVA_BUILDS);
     let python = roots(&files, PYTHON_BUILDS);
+    let go = roots(&files, GO_BUILDS);
     let mut inputs = json!({});
     if let Some(dotnet) = dotnet {
         inputs["dotnet"] = dotnet;
@@ -39,10 +40,13 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     if !python.is_empty() {
         inputs["python"] = json!({"roots": python});
     }
+    if !go.is_empty() {
+        inputs["go"] = json!({"roots": go});
+    }
     if inputs.as_object().is_some_and(serde_json::Map::is_empty) {
         return Err(text(
-            "這個 repository 裡找不到 C# 專案（.csproj）、TypeScript 程式（tsconfig.json）、Java 專案（pom.xml、build.gradle）或 Python 專案（pyproject.toml、setup.py）。",
-            "Driftmap found no C# project (.csproj), TypeScript program (tsconfig.json), Java project (pom.xml, build.gradle) or Python project (pyproject.toml, setup.py) in this repository.",
+            "這個 repository 裡找不到 C# 專案（.csproj）、TypeScript 程式（tsconfig.json）、Java 專案（pom.xml、build.gradle）、Python 專案（pyproject.toml、setup.py）或 Go 模組（go.mod）。",
+            "Driftmap found no C# project (.csproj), TypeScript program (tsconfig.json), Java project (pom.xml, build.gradle), Python project (pyproject.toml, setup.py) or Go module (go.mod) in this repository.",
         )
         .into());
     }
@@ -168,6 +172,9 @@ fn typescript_projects(files: &[String]) -> Vec<String> {
 /// The build files that mark a Java or Kotlin project: Maven's and Gradle's.
 const JAVA_BUILDS: &[&str] = &["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
 
+/// The file that marks a Go module.
+const GO_BUILDS: &[&str] = &["go.mod"];
+
 /// The files that mark a Python project.
 const PYTHON_BUILDS: &[&str] = &["pyproject.toml", "setup.py", "setup.cfg"];
 
@@ -245,5 +252,6 @@ mod tests {
         assert_eq!(roots(&files(&["orders/pom.xml", "orders/api/pom.xml", "billing/build.gradle"]), JAVA_BUILDS), ["billing", "orders"]);
         assert!(roots(&files(&["web/package.json"]), JAVA_BUILDS).is_empty());
         assert_eq!(roots(&files(&["backend/pyproject.toml", "backend/app/main.py"]), PYTHON_BUILDS), ["backend"]);
+        assert_eq!(roots(&files(&["go.mod", "tools/go.mod"]), GO_BUILDS), ["."]);
     }
 }

@@ -45,6 +45,26 @@ export function reasonOf(error: string): string {
   return clauses.at(-1) ?? first
 }
 
+/** The install command of the package manager a failure names in its advice (`bun add --dev …`): `npm ci` otherwise. */
+function installCommand(error: string): string {
+  const manager = /`(bun|pnpm|yarn) add\b/u.exec(error)?.[1]
+  return manager ? `${manager} install` : 'npm ci'
+}
+
+/**
+ * What to do about a failure the reader can fix themselves, in their language: a project whose packages aren't
+ * installed yet, as in a fresh clone, has no compiler to read it with.
+ */
+export function adviceOf(error: string): string | undefined {
+  if (!/No `[\w@/.-]+` package is installed there/u.test(error)) return undefined
+  const directory = /resolved from (\S+) in the repository checkout/u.exec(error)?.[1] ?? '.'
+  const command = installCommand(error)
+  return t(
+    `${directory} 的套件還沒安裝（例如剛 clone 下來）。在 ${directory} 執行 ${command}，再回到 Driftmap 重新開啟這個專案。`,
+    `${directory} has no packages installed yet (a fresh clone, say). Run ${command} in ${directory}, then reopen the repository in Driftmap.`,
+  )
+}
+
 /** Says which parts the diagrams leave out: each one's reason, and its whole failure behind a second disclosure. */
 export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
   if (parts.length === 0) return null
@@ -58,7 +78,7 @@ export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
           <li key={part.name}>
             <code>{part.name}</code>
             {part.extractor ? t(`（${part.extractor}）`, ` (${part.extractor})`) : ''}
-            <p>{reasonOf(part.error)}</p>
+            <p>{adviceOf(part.error) ?? reasonOf(part.error)}</p>
             <details>
               <summary>{t('完整訊息', 'Full message')}</summary>
               <pre>{part.error}</pre>

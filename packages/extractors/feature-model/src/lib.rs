@@ -26,7 +26,7 @@ const KEEP_EVERY_MEMBER_UP_TO: usize = 8_000;
 pub const VOCABULARY: &str = "code-model/v0";
 
 /// The input groups this extractor reads, one per language.
-const LANGUAGES: [&str; 4] = ["dotnet", "typescript", "java", "python"];
+const LANGUAGES: [&str; 5] = ["dotnet", "typescript", "java", "python", "go"];
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -43,6 +43,7 @@ pub fn descriptor() -> Descriptor {
             "typescript": "The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json",
             "java": "The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository)",
             "python": "The Python parts: {roots}, the directories whose sources are modeled (default: the whole repository)",
+            "go": "The Go parts: {roots}, the directories whose sources are modeled (default: the whole repository)",
         }),
         template_inputs: Some(json!({"dotnet": {"projects": ["src/App/App.csproj"]}})),
         template_execution: Some(json!({"timeoutMs": 300000, "environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
@@ -58,7 +59,7 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
 
     under(
         ".",
-        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt", "**/*.py"],
+        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt", "**/*.py", "**/*.go"],
     )
 }
 
@@ -78,7 +79,7 @@ pub fn upstream(inputs: &Value) -> Vec<(String, Value)> {
         let expanded = match language {
             "dotnet" => dotnet::parts(group),
             "typescript" => typescript::parts(group),
-            "java" | "python" => java::parts(group, language),
+            "java" | "python" | "go" => java::parts(group, language),
             _ => Vec::new(),
         };
         parts.extend(expanded.into_iter().map(|(name, part)| (format!("{language}-{name}"), part)));

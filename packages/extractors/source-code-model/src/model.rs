@@ -90,13 +90,23 @@ impl Builder {
         *count - 1
     }
 
-    /// The extraction, in ID order.
+    /// The extraction, in ID order. A relationship whose end isn't recorded is left out and counted in
+    /// `metadata.danglingRelationships`, so one the model got wrong costs that line, not the whole extraction.
     pub fn finish(self, ecosystem: &str) -> Value {
+        let (relationships, dangling): (Vec<Value>, Vec<Value>) = self.relationships.into_values().partition(|r| {
+            [&r["from"], &r["to"]]
+                .iter()
+                .all(|end| end.as_str().is_some_and(|id| self.entities.contains_key(id)))
+        });
+        let mut metadata = json!({"ecosystem": ecosystem});
+        if !dangling.is_empty() {
+            metadata["danglingRelationships"] = json!(dangling.len());
+        }
         let mut extraction = projections_extractor_sdk::extraction(
             "architecture/v0",
             self.entities.into_values().collect(),
-            self.relationships.into_values().collect(),
-            Some(json!({"ecosystem": ecosystem})),
+            relationships,
+            Some(metadata),
         );
         extraction["vocabularies"] = json!([VOCABULARY]);
         extraction
