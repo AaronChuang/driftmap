@@ -1,4 +1,4 @@
-// Modified from Archify 3.3.5 for the Projections Archify renderer: compileClass is exported and the command line is removed (see VENDOR.md).
+// Modified from Archify 3.3.5 for the Projections Archify renderer: compileClass is exported, the command line is removed and a member can be dimmed (see VENDOR.md).
 import { esc, renderDefinitions, textUnits } from '../shared/utils.mjs';
 import {
   animateAttr,
@@ -1636,6 +1636,7 @@ export function compileClass(cd, { template, sourceEvidence, discoverFixes = tru
         const style = [
           member.static ? 'text-decoration: underline' : '',
           member.abstract ? 'font-style: italic' : '',
+          member.dimmed ? 'opacity: 0.4' : '',
         ].filter(Boolean).join('; ');
         const styleAttr = style ? ` style="${style}"` : '';
         const rowTop = top + layout.compartmentPad + line * layout.rowH;

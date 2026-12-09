@@ -191,7 +191,17 @@ const architectureLines: readonly LineKind[] = [
 ]
 
 /** What the diagram's lines mean, for the kinds it draws, and in a comparison what its change colours mean. */
-function Legend({lines, kinds, comparing}: {lines: readonly LineKind[]; kinds: ReadonlySet<string>; comparing: boolean}) {
+function Legend({
+  lines,
+  kinds,
+  comparing,
+  dimmed = false,
+}: {
+  lines: readonly LineKind[]
+  kinds: ReadonlySet<string>
+  comparing: boolean
+  dimmed?: boolean
+}) {
   return (
     <ul className="ad-legend" aria-label={t('圖例', 'Legend')}>
       {lines
@@ -217,6 +227,14 @@ function Legend({lines, kinds, comparing}: {lines: readonly LineKind[]; kinds: R
             </li>
           ))
         : null}
+      {dimmed ? (
+        <li>
+          <span className="ad-legend-dimmed" aria-hidden="true">
+            Aa
+          </span>
+          {t('淡色：可能未使用', 'Faint: possibly unused')}
+        </li>
+      ) : null}
     </ul>
   )
 }
@@ -513,6 +531,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const [typeQuery, setTypeQuery] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
   const [allMembers, setAllMembers] = useState(false)
+  const [dimUnused, setDimUnused] = useState(true)
   const choose = (id: string) => {
     setChosen(id)
     setAllMembers(false)
@@ -529,9 +548,10 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const focus = (chosen && code.types.has(chosen) ? chosen : listedTypes[0]?.id) ?? null
   const classDrawn = useMemo(() => {
     if (tab !== 'class' || !focus) return undefined
-    const made = focusDiagram(code, focus, {comparing, allMembers})
+    const made = focusDiagram(code, focus, {comparing, allMembers, dimUnused})
     return made ? {...made, rendered: renderClassDiagram(made.diagram)} : undefined
-  }, [tab, code, focus, comparing, allMembers])
+  }, [tab, code, focus, comparing, allMembers, dimUnused])
+  const unusedShown = (classDrawn?.unused ?? 0) > 0
   const refocus = (id: string) => {
     if (!focus || id === focus) return
     setChosen(id)
@@ -1098,11 +1118,21 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         : t(`顯示未變更的 ${classDrawn.hidden} 個成員`, `Show ${classDrawn.hidden} unchanged members`)}
                     </button>
                   ) : null}
+                  {unusedShown ? (
+                    <button type="button" aria-pressed={dimUnused} onClick={() => setDimUnused(!dimUnused)}>
+                      {t(`淡化 ${classDrawn.unused} 個可能未使用的成員`, `Dim ${classDrawn.unused} possibly unused members`)}
+                    </button>
+                  ) : null}
                 </>
               }
               hint={t('點卡片可以看它的關係，或切換成焦點', 'Click a card to see its relationships, or to focus on it')}
               legend={
-                <Legend lines={classLines} kinds={new Set(classDrawn.diagram.relationships.map(each => each.kind))} comparing={comparing} />
+                <Legend
+                  lines={classLines}
+                  kinds={new Set(classDrawn.diagram.relationships.map(each => each.kind))}
+                  comparing={comparing}
+                  dimmed={dimUnused && unusedShown}
+                />
               }
               actions={card => {
                 const type = classDrawn.typeOf.get(card)

@@ -55,6 +55,74 @@ export interface Model {
   edges: TypeEdge[]
   /** Which members each member calls, reads, requests or assigns, either way: a diagram shows the ones it touches. */
   touches: Map<string, Set<string>>
+  /** Private and internal members nothing in the model reaches: possibly unused (see `possiblyUnused`). */
+  unused: Set<string>
+}
+
+/** Relationships that use the member they reach. */
+const USES = new Set(['calls', 'requests', 'reads', 'writes', 'sets', 'assigns'])
+
+/** Accessibilities a member nothing in its own code reaches can be unused at: others may be used from outside. */
+const HIDDEN = new Set(['Private', 'Internal', 'ProtectedAndInternal'])
+
+/**
+ * Names frameworks and runtimes call by convention, which no relationship shows: Go's `init` and `main`, Java's
+ * serialization fields, Python's dunder methods, Angular's lifecycle hooks and Vue's `setup`.
+ */
+const CALLED_BY_CONVENTION = /^(?:init|main|setup|serialVersionUID|__\w+__|ng[A-Z]\w*)$/u
+
+/**
+ * The private and internal members nothing in the model calls, reads, writes or assigns: not an entry, a
+ * constructor, a component, a name a framework calls by convention, nor one a supertype declares (an override or an
+ * implementation is called through its supertype). A static reading can't see reflection, serialization or a
+ * container wiring things up, so these are possibly unused, not unused.
+ */
+export function possiblyUnused(types: Map<string, Type>, relationships: readonly Row[], supertypes: Map<string, Set<string>>): Set<string> {
+  const used = new Set<string>()
+  for (const row of relationships) {
+    if (!USES.has(row.kind) || row.status === 'removed') continue
+    if (row.to) used.add(row.to)
+    // `assigns` moves data from one member to another: the source is read.
+    if (row.kind === 'assigns' && row.from) used.add(row.from)
+  }
+  for (const type of types.values()) {
+    for (const member of type.members) {
+      for (const read of Array.isArray(member.data.reads) ? member.data.reads : []) if (typeof read === 'string') used.add(read)
+    }
+  }
+  const declaredAbove = (type: Type, label: string): boolean => {
+    const seen = new Set<string>()
+    const pending = [...(supertypes.get(type.id) ?? [])]
+    while (pending.length) {
+      const id = pending.pop()!
+      if (seen.has(id)) continue
+      seen.add(id)
+      if (types.get(id)?.members.some(member => member.label === label)) return true
+      pending.push(...(supertypes.get(id) ?? []))
+    }
+    return false
+  }
+  const unused = new Set<string>()
+  for (const type of types.values()) {
+    if (type.data.typeKind === 'interface') continue
+    for (const member of type.members) {
+      const data = member.data
+      if (
+        used.has(member.id) ||
+        member.status === 'removed' ||
+        !HIDDEN.has(String(data.accessibility)) ||
+        data.memberKind === 'constructor' ||
+        data.entry !== undefined ||
+        data.component !== undefined ||
+        CALLED_BY_CONVENTION.test(member.label) ||
+        declaredAbove(type, member.label)
+      ) {
+        continue
+      }
+      unused.add(member.id)
+    }
+  }
+  return unused
 }
 
 const strength: Record<RelationshipKind, number> = {inheritance: 4, realization: 3, association: 2, dependency: 1}
@@ -181,7 +249,15 @@ export function buildModel(entities: readonly Row[], relationships: readonly Row
     label: edge.kind === 'dependency' ? dependencyLabel(key) : edge.label,
     status: statuses.size === 1 ? [...statuses][0]! : 'unchanged',
   }))
-  return {types, edges, touches}
+  const supertypes = new Map<string, Set<string>>()
+  for (const row of relationships) {
+    if ((row.kind === 'inherits' || row.kind === 'implements') && row.from && row.to) {
+      const set = supertypes.get(row.from) ?? new Set<string>()
+      set.add(row.to)
+      supertypes.set(row.from, set)
+    }
+  }
+  return {types, edges, touches, unused: possiblyUnused(types, relationships, supertypes)}
 }
 
 /** The types to list: changed ones first in a comparison, then by name. */
@@ -209,6 +285,8 @@ interface DiagramMember {
   visibility?: string
   static?: boolean
   change?: string
+  /** Drawn faintly: possibly unused. */
+  dimmed?: boolean
 }
 
 interface DiagramType {
@@ -230,7 +308,35 @@ interface DiagramRelationship {
   to: string
   kind: RelationshipKind
   label?: string
+  /** How far the label moves down from where Archify puts it, to clear a type it would cover. */
+  labelDy?: number
   change?: string
+}
+
+/**
+ * `diagram` with the line labels `problems` say cover a type moved by the distance Archify suggests, or left out when
+ * it suggests none or they were moved already; undefined when no problem is about such a label.
+ */
+export function clearLabels(diagram: ClassDiagram, problems: readonly string[]): ClassDiagram | undefined {
+  const moves = new Map<string, number | undefined>()
+  for (const problem of problems) {
+    const label = /Label "([^"]+)" overlaps type/u.exec(problem)?.[1]
+    if (label === undefined || moves.has(label)) continue
+    const distance = /set labelDy (-?\d+(?:\.\d+)?)/u.exec(problem)?.[1]
+    moves.set(label, distance === undefined ? undefined : Number(distance))
+  }
+  if (!moves.size) return undefined
+  const next = structuredClone(diagram)
+  next.relationships = next.relationships.map(relationship => {
+    if (relationship.label === undefined || !moves.has(relationship.label)) return relationship
+    const distance = moves.get(relationship.label)
+    if (distance === undefined || relationship.labelDy !== undefined) {
+      const {label: _label, labelDy: _labelDy, ...unlabelled} = relationship
+      return unlabelled
+    }
+    return {...relationship, labelDy: distance}
+  })
+  return next
 }
 
 export interface FocusDiagram {
@@ -239,6 +345,8 @@ export interface FocusDiagram {
   typeOf: Map<string, string>
   /** How many of the focus's members are left out, unchanged, in a comparison. */
   hidden: number
+  /** How many of the members drawn are possibly unused, dimmed or not. */
+  unused: number
 }
 
 /** How wide a type box may grow before its members wrap: most signatures fit on one line. */
@@ -254,7 +362,7 @@ const typeMaxWidth = 520
 export function focusDiagram(
   model: Model,
   focusId: string,
-  {limit = 10, comparing = false, allMembers = false} = {},
+  {limit = 10, comparing = false, allMembers = false, dimUnused = true} = {},
 ): FocusDiagram | undefined {
   const focus = model.types.get(focusId)
   if (!focus) return undefined
@@ -298,17 +406,20 @@ export function focusDiagram(
   const changedOnly = comparing && !allMembers && focus.members.some(member => member.status !== 'unchanged')
   const focusMembers = changedOnly ? focus.members.filter(member => member.status !== 'unchanged') : focus.members
   const touched = new Set(focusMembers.flatMap(member => [...(model.touches.get(member.id) ?? [])]))
+  let unused = 0
   const types: DiagramType[] = shown.map(id => {
     const type = model.types.get(id)!
     const picked =
       id === focusId ? focusMembers : type.members.filter(member => touched.has(member.id) || (comparing && member.status !== 'unchanged'))
     const members = picked.length ? picked : type.members.filter(member => member.data.accessibility === 'Public').slice(0, 5)
+    unused += members.filter(member => model.unused.has(member.id)).length
+    const dim = (member: Member): Partial<DiagramMember> => (dimUnused && model.unused.has(member.id) ? {dimmed: true} : {})
     const attributes = members
       .filter(member => ['field', 'property', 'event'].includes(String(member.data.memberKind)))
-      .map(member => attribute(member, comparing))
+      .map(member => ({...attribute(member, comparing), ...dim(member)}))
     const methods = members
       .filter(member => ['method', 'constructor'].includes(String(member.data.memberKind)))
-      .map(member => method(member, type.label, comparing))
+      .map(member => ({...method(member, type.label, comparing), ...dim(member)}))
     const where = placeOf(type.data)
     const change = comparing ? typeChange(type) : undefined
     return {
@@ -347,6 +458,7 @@ export function focusDiagram(
     },
     typeOf: new Map([...diagramIds].map(([id, diagramId]) => [diagramId, id])),
     hidden: focus.members.length - focusMembers.length,
+    unused,
   }
 }
 

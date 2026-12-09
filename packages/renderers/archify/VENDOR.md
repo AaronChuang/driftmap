@@ -22,7 +22,9 @@ only that uses), `renderers/shared/node-card-style.mjs`, `renderers/shared`,
 
 - `renderers/class/render-class.mjs`: `compileClass` is exported; the
   command-line block at the end and the imports only it used (`node:path`,
-  `node:url`, `../shared/cli.mjs`, `sameEntry`) are removed.
+  `node:url`, `../shared/cli.mjs`, `sameEntry`) are removed; a member with
+  `dimmed: true` is drawn at 40% opacity (the renderer dims members nothing
+  uses).
 - `renderers/class/render-class.d.mts`: added, the types of `compileClass`.
 - `renderers/sequence/render-sequence.mjs`: the command-line block at the end
   and the imports only it used (`node:path`, `node:url`, `sameEntry`) are

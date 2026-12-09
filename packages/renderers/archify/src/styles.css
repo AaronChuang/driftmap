@@ -287,6 +287,12 @@
   border: 1.5px solid var(--border-strong);
   border-radius: 3px;
 }
+.ad-legend-dimmed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  opacity: 0.4;
+}
+
 .ad-legend-change[data-change] {
   border-color: var(--pk-change-strong);
   background: var(--pk-region-fill);

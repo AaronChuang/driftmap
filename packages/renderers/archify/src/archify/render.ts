@@ -7,7 +7,7 @@ import {compileDataflow} from '../../vendor/archify/renderers/dataflow/dataflow-
 import {fitErd, type DrawnErd} from '../database.js'
 import {fitDataflow, type DataflowDiagram} from '../dataflow.js'
 import {fitArchitecture, type ArchitectureDiagram} from '../architecture.js'
-import type {ClassDiagram} from '../model.js'
+import {clearLabels, type ClassDiagram} from '../model.js'
 import {fitParticipants, type SequenceDiagram} from '../sequence.js'
 
 /** A diagram's SVG and its own size, or what Archify reported against it. */
@@ -15,15 +15,22 @@ export type Rendered = {svg: string; width: number; height: number} | {problems:
 
 /**
  * Lays out and draws `diagram` with Archify's class renderer. Its suggested fixes are not looked for: verifying one
- * renders a whole page, which only its command line does.
+ * renders a whole page, which only its command line does. A line label that covers a type is moved where Archify
+ * suggests, and left out if it still does (`clearLabels`).
  */
 export function renderClassDiagram(diagram: ClassDiagram): Rendered {
-  try {
-    const compiled = compileClass(structuredClone(diagram), {template: '', sourceEvidence: undefined, discoverFixes: false})
-    compiled.validateClassDiagram()
-    return sized(compiled.renderSvg())
-  } catch (error) {
-    return problemsOf(error)
+  let drawn = structuredClone(diagram)
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const compiled = compileClass(structuredClone(drawn), {template: '', sourceEvidence: undefined, discoverFixes: false})
+      compiled.validateClassDiagram()
+      return sized(compiled.renderSvg())
+    } catch (error) {
+      const rendered = problemsOf(error)
+      const cleared = attempt < 8 && 'problems' in rendered ? clearLabels(drawn, rendered.problems) : undefined
+      if (!cleared) return rendered
+      drawn = cleared
+    }
   }
 }
 

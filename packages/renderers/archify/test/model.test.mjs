@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildModel, focusDiagram, parametersOf, typesOf} from '../node_modules/.cache/test/model.js'
+import {buildModel, clearLabels, focusDiagram, parametersOf, typesOf} from '../node_modules/.cache/test/model.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -79,7 +79,11 @@ test('types carry their members, and a type changes with any of its members', ()
 })
 
 test('a focus diagram places supertypes and callers above, held types beside and used types below, with its changes', () => {
-  const {diagram, typeOf, hidden} = focusDiagram(buildModel(entities, relationships), 'C', {comparing: true, allMembers: true})
+  const {diagram, typeOf, hidden} = focusDiagram(buildModel(entities, relationships), 'C', {
+    comparing: true,
+    allMembers: true,
+    dimUnused: false,
+  })
   assert.equal(hidden, 0)
   const byLabel = Object.fromEntries(diagram.types.map(type => [type.label, type]))
   const at = label => [byLabel[label].row, byLabel[label].col]
@@ -106,6 +110,47 @@ test('a focus diagram places supertypes and callers above, held types beside and
   )
   assert.equal(diagram.relationships.find(edge => edge.label === 'HTTP').change, 'added')
   assert.equal(typeOf.get(byLabel.Verifier.id), 'V')
+})
+
+test('private and internal members nothing reaches are possibly unused, and the diagram dims them', () => {
+  const member = (id, label, data) => row(id, 'member', label, {memberKind: 'method', accessibility: 'Private', ...data})
+  const model = buildModel(
+    [
+      row('A', 'type', 'Base', {typeKind: 'class'}),
+      member('a.hook', 'hook', {accessibility: 'Protected'}),
+      row('T', 'type', 'Service', {typeKind: 'class'}),
+      member('t.run', 'run', {accessibility: 'Public'}),
+      member('t.called', 'called'),
+      member('t.read', 'cache', {memberKind: 'field'}),
+      member('t.lonely', 'lonely'),
+      member('t.internal', 'helper', {accessibility: 'Internal'}),
+      member('t.hook', 'hook'),
+      member('t.ctor', 'Service', {memberKind: 'constructor'}),
+      member('t.init', 'init'),
+      member('t.dunder', '__repr__'),
+      member('t.entry', 'handle', {entry: {kind: 'http'}}),
+      member('t.reader', 'reader', {accessibility: 'Public', reads: ['t.read']}),
+    ],
+    [
+      link('k0', 'contains', 'A', 'a.hook'),
+      ...['t.run', 't.called', 't.read', 't.lonely', 't.internal', 't.hook', 't.ctor', 't.init', 't.dunder', 't.entry', 't.reader'].map(
+        (id, index) => link(`k${index + 1}`, 'contains', 'T', id),
+      ),
+      link('i', 'inherits', 'T', 'A'),
+      link('c', 'calls', 't.run', 't.called', {order: 0}),
+    ],
+  )
+  assert.deepEqual([...model.unused].sort(), ['t.internal', 't.lonely'])
+  const service = focusDiagram(model, 'T', {allMembers: true}).diagram.types.find(type => type.label === 'Service')
+  const dimmed = [...(service.attributes ?? []), ...service.methods].filter(each => each.dimmed).map(each => each.name)
+  assert.deepEqual(dimmed.sort(), ['helper', 'lonely'])
+  assert.equal(focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).unused, 2, 'counted whether dimmed or not')
+  const plain = focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).diagram.types.find(type => type.label === 'Service')
+  assert.equal(
+    plain.methods.some(each => each.dimmed),
+    false,
+    'the switch turns the dimming off',
+  )
 })
 
 test('in a comparison the focus shows its changed members, and how many unchanged ones it leaves out', () => {
@@ -160,6 +205,24 @@ test('parameters read as UML writes them, from either language', () => {
   assert.equal(parametersOf('load(id: string, token?: CancellationToken)'), 'id: string')
 })
 
+test('a line label covering a type moves where Archify suggests, then is left out if it still covers one', () => {
+  const diagram = {
+    relationships: [
+      {id: 'r0', from: 't0', to: 't1', kind: 'association', label: 'Favorites'},
+      {id: 'r1', from: 't0', to: 't2', kind: 'association', label: 'Author'},
+    ],
+  }
+  const problem = (label, fix = '') =>
+    `layout/constraint: Label "${label}" overlaps type "t2" — adjust labelDx/labelDy/labelSegment or set labelAt.${fix}`
+  const moved = clearLabels(diagram, [problem('Favorites', ' Suggested fix: set labelAt [1, 2] or set labelDy 95 (below)')])
+  assert.deepEqual(moved.relationships[0], {id: 'r0', from: 't0', to: 't1', kind: 'association', label: 'Favorites', labelDy: 95})
+  assert.equal(moved.relationships[1].label, 'Author')
+  const dropped = clearLabels(moved, [problem('Favorites', ' Suggested fix: set labelDy 40 (below)')])
+  assert.deepEqual(dropped.relationships[0], {id: 'r0', from: 't0', to: 't1', kind: 'association'})
+  assert.equal(clearLabels(diagram, [problem('Author')]).relationships[1].label, undefined, 'no suggestion: left out')
+  assert.equal(clearLabels(diagram, ['layout/constraint: Type "t1" is outside the canvas']), undefined)
+})
+
 test("Archify draws a focus diagram with the browser's replacements for Node", async () => {
   const {compileClass} = await import('../vendor/archify/renderers/class/render-class.mjs')
   const {diagram} = focusDiagram(buildModel(entities, relationships), 'C', {comparing: true})
@@ -169,4 +232,8 @@ test("Archify draws a focus diagram with the browser's replacements for Node", a
   assert.match(svg, /data-class-ui/u)
   assert.match(svg, /data-change="added"/u)
   assert.match(svg, /AuthController/u)
+  const all = focusDiagram(buildModel(entities, relationships), 'C', {allMembers: true}).diagram
+  const dimmed = compileClass(structuredClone(all), {template: '', discoverFixes: false})
+  dimmed.validateClassDiagram()
+  assert.match(dimmed.renderSvg(), /cl-member"[^>]*style="opacity: 0\.4">_options/u, 'a private field nothing reads is drawn faintly')
 })
