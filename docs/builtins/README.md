@@ -37,6 +37,11 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`github-agentic-workflows`](extractors/github-agentic-workflows.md) | GitHub Agentic Workflows: what starts each one, its engine, tools and their scope, network, permissions, safe outputs, budgets and imports, and whether its lock file is current. | `architecture/v0` | [`agentic-workflows`](renderers/agentic-workflows.md) |
 | [`tetragon-policies`](extractors/tetragon-policies.md) | Kernel and user-space hooks that Tetragon tracing policies observe or enforce, with their conditions and the workloads they apply to. | `architecture/v0` | [`runtime-policy`](renderers/runtime-policy.md) |
 | [`dotnet-public-api`](extractors/dotnet-public-api.md) | Roslyn/.NET effective public API. | `api/v0` | [`api`](renderers/api.md) |
+| [`dotnet-code-model`](extractors/dotnet-code-model.md) | A C# project's types, members, calls, reads, writes and assignments. | `architecture/v0` | [`architecture`](renderers/graph.md) |
+| [`dotnet-feature-model`](extractors/dotnet-feature-model.md) | C# code models, EF Core columns and DI implementations joined, to follow a flow from entry point to column. | `architecture/v0` | [`feature-slice`](renderers/feature-slice.md) |
+| [`feature-model`](extractors/feature-model.md) | Code models, database columns and DI implementations of each language joined, to follow a flow from entry point to column. | `architecture/v0` | [`feature-slice`](renderers/feature-slice.md) |
+| [`typescript-code-model`](extractors/typescript-code-model.md) | A TypeScript project's classes, members, calls, reads, writes, assignments and HTTP requests. | `architecture/v0` | [`architecture`](renderers/graph.md) |
+| [`source-code-model`](extractors/source-code-model.md) | A Java or Kotlin project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources. | `architecture/v0` | [`archify`](renderers/archify.md) |
 | [`dotnet-di`](extractors/dotnet-di.md) | Executed .NET service registrations and the constructor graph they compose. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`nestjs-di`](extractors/nestjs-di.md) | NestJS modules, providers and the dependency graph the application's own container resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
@@ -72,9 +77,11 @@ When you need domain-specific rules, a comparator file layers them on top of it.
 |---|---|---|
 | [Agentic workflows](renderers/agentic-workflows.md) | Each workflow's triggers, scope, outputs and budgets, and the direction each change moves them. | — |
 | [API](renderers/api.md) | Exported declarations with before and after signatures. | — |
+| [Archify diagrams](renderers/archify.md) | Projections renderer for code models drawn with Archify's diagram layout: a type and the types around it as a class diagram, with its changes. | — |
 | [Code statistics](renderers/code-statistics.md) | Per-language counts as bars or share, staged by the comparison's steps. | — |
 | [Database](renderers/database.md) | Relationship-aware ERD cards with staged schema transitions. | `schema` |
 | [Dependency injection](renderers/dependency-injection.md) | Composed registrations with their lifetime marks, staged by the comparison's steps. | — |
+| [Feature slice](renderers/feature-slice.md) | From an entry point through calls and data to the columns a change writes. | — |
 | [File packing](renderers/file-packing.md) | Files as circles sized by their bytes, packed inside their folders. | `treemap` |
 | [Gallery](renderers/gallery.md) | Renderer scenarios, each drawn by its own built-in renderer, nested. | — |
 | [GitHub Actions](renderers/github-actions.md) | A workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |

@@ -41,6 +41,11 @@ timeout that applies.
 | [`github-agentic-workflows`](#github-agentic-workflows) | `architecture/v0` | `agentic-workflows` | No (`none`) |
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`dotnet-code-model`](#dotnet-code-model) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`dotnet-feature-model`](#dotnet-feature-model) | `architecture/v0` | `feature-slice` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`feature-model`](#feature-model) | `architecture/v0` | `feature-slice` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`typescript-code-model`](#typescript-code-model) | `architecture/v0` | `architecture` | No (`none`) |
+| [`source-code-model`](#source-code-model) | `architecture/v0` | `archify` | No (`none`) |
 | [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -763,6 +768,7 @@ A definition to start from:
 | `dotnet` | The dotnet executable path, not a shell command; default dotnet on PATH. |
 | `framework` | Target framework. |
 | `project` | Project path to compile. |
+| `runtime` | Runtime identifier to build with; default the project's own. |
 | `snapshot` | Pre-exported graph-backed API state. |
 
 A definition to start from:
@@ -787,6 +793,190 @@ A definition to start from:
 }
 ```
 
+## `dotnet-code-model`
+
+**.NET code model.** A C# project's types, members, calls, reads, writes and assignments. See [its page](../builtins/extractors/dotnet-code-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+
+| Input | Meaning |
+|---|---|
+| `configuration` | Build configuration; default Release. |
+| `dotnet` | The dotnet executable path, not a shell command; default dotnet on PATH. |
+| `framework` | Target framework. |
+| `project` | Project path to compile. |
+| `runtime` | Runtime identifier to build with; default the project's own. |
+| `snapshot` | Pre-exported code model. |
+
+A definition to start from:
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
+  "extractor": "dotnet-code-model",
+  "id": "dotnet-code-model",
+  "inputs": {
+    "project": "src/App/App.csproj"
+  },
+  "renderer": "architecture",
+  "title": ".NET code model"
+}
+```
+
+## `dotnet-feature-model`
+
+**.NET feature model.** C# code models, EF Core columns and DI implementations joined, to follow a flow from entry point to column. See [its page](../builtins/extractors/dotnet-feature-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `feature-slice`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+
+| Input | Meaning |
+|---|---|
+| `applications` | Application projects whose DI containers resolve interface calls. |
+| `configuration` | Build configuration; default Release. |
+| `contexts` | EF Core contexts, each {project, context}, whose columns are joined. |
+| `dotnet` | The dotnet executable path, not a shell command; default dotnet on PATH. |
+| `framework` | Target framework. |
+| `projects` | C# projects whose code models are joined. |
+| `runtime` | Runtime identifier to build with. |
+
+A definition to start from:
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ],
+    "timeoutMs": 300000
+  },
+  "extractor": "dotnet-feature-model",
+  "id": "dotnet-feature-model",
+  "inputs": {
+    "projects": [
+      "src/App/App.csproj"
+    ]
+  },
+  "renderer": "feature-slice",
+  "title": ".NET feature model"
+}
+```
+
+## `feature-model`
+
+**Feature model.** Code models, database columns and DI implementations of each language joined, to follow a flow from entry point to column. See [its page](../builtins/extractors/feature-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `feature-slice`
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+
+| Input | Meaning |
+|---|---|
+| `dotnet` | The .NET parts: {projects, contexts, applications, dotnet, configuration, runtime, framework}, as dotnet-feature-model takes them. |
+| `java` | The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
+| `typescript` | The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json. |
+
+A definition to start from:
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ],
+    "timeoutMs": 300000
+  },
+  "extractor": "feature-model",
+  "id": "feature-model",
+  "inputs": {
+    "dotnet": {
+      "projects": [
+        "src/App/App.csproj"
+      ]
+    }
+  },
+  "renderer": "feature-slice",
+  "title": "Feature model"
+}
+```
+
+## `typescript-code-model`
+
+**TypeScript code model.** A TypeScript project's classes, members, calls, reads, writes, assignments and HTTP requests. See [its page](../builtins/extractors/typescript-code-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `architecture`
+- Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+
+| Input | Meaning |
+|---|---|
+| `tsconfig` | The tsconfig whose program is modeled, such as an Angular application's tsconfig.app.json. |
+
+A definition to start from:
+
+```json
+{
+  "execution": {
+    "timeoutMs": 180000
+  },
+  "extractor": "typescript-code-model",
+  "id": "typescript-code-model",
+  "inputs": {
+    "tsconfig": "tsconfig.app.json"
+  },
+  "renderer": "architecture",
+  "title": "TypeScript code model"
+}
+```
+
+## `source-code-model`
+
+**Source code model.** A Java or Kotlin project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources. See [its page](../builtins/extractors/source-code-model.md).
+
+- Schema: `architecture/v0`
+- Default renderer: `archify`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve). |
+| `root` | The directory whose sources are read, relative to the repository (default: the whole repository). |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "source-code-model",
+  "id": "source-code-model",
+  "inputs": {
+    "language": "java"
+  },
+  "renderer": "archify",
+  "title": "Source code model"
+}
+```
+
 ## `dotnet-di`
 
 **.NET dependency injection.** Executed .NET service registrations and the constructor graph they compose. See [its page](../builtins/extractors/dotnet-di.md).
@@ -804,6 +994,7 @@ A definition to start from:
 | `factoryMethod` | Optional static factory method. |
 | `factoryType` | Optional factory type full name; default the application's host. |
 | `project` | Application project path. |
+| `runtime` | Runtime identifier to build with; default none, so the assembly loads on this machine. |
 | `snapshot` | Pre-exported DI state. |
 
 A definition to start from:
@@ -940,6 +1131,7 @@ A definition to start from:
 | `factoryMethod` | Optional static factory method. |
 | `factoryType` | Optional factory type; default design-time factories or the application's host. |
 | `project` | Application project path. |
+| `runtime` | Runtime identifier to build with; default none, so the assembly loads on this machine. |
 | `snapshot` | Pre-exported effective schema. |
 
 A definition to start from:

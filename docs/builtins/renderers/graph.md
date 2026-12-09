@@ -52,6 +52,8 @@ Built-in extractors that use it by default:
 | [`terraform-modules`](../extractors/terraform-modules.md)                   | `infrastructure`       |
 | [`azure-what-if`](../extractors/azure-what-if.md)                           | `infrastructure`       |
 | [`aspire-app-model`](../extractors/aspire-app-model.md)                     | `architecture`         |
+| [`dotnet-code-model`](../extractors/dotnet-code-model.md)                   | `architecture`         |
+| [`typescript-code-model`](../extractors/typescript-code-model.md)           | `architecture`         |
 | [`openrewrite-data-tables`](../extractors/openrewrite-data-tables.md)       | `architecture`         |
 | [`scip-file-references`](../extractors/scip-file-references.md)             | `graph`                |
 

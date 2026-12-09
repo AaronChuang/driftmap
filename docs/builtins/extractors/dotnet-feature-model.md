@@ -6,6 +6,15 @@ output are the same.
 
 <!-- generated: facts -->
 
+- ID: `dotnet-feature-model`
+- Extraction schema:
+  [`architecture/v0`](../../reference/schemas/architecture.md)
+- Drawn by default with: [`feature-slice`](../renderers/feature-slice.md)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+- Suggested when the repository has: `**/*.csproj`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -18,11 +27,44 @@ nearest project, and every project with a `Program.cs` or `Startup.cs`.
 
 <!-- generated: inputs -->
 
+| Input           | Meaning                                                                  |
+| --------------- | ------------------------------------------------------------------------ |
+| `applications`  | Application projects whose DI containers resolve interface calls.        |
+| `configuration` | Build configuration; default Release.                                    |
+| `contexts`      | EF Core contexts, each {project, context}, whose columns are joined.     |
+| `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH. |
+| `framework`     | Target framework.                                                        |
+| `projects`      | C# projects whose code models are joined.                                |
+| `runtime`       | Runtime identifier to build with.                                        |
+
 <!-- end generated: inputs -->
 
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ],
+    "timeoutMs": 300000
+  },
+  "extractor": "dotnet-feature-model",
+  "id": "dotnet-feature-model",
+  "inputs": {
+    "projects": [
+      "src/App/App.csproj"
+    ]
+  },
+  "renderer": "feature-slice",
+  "title": ".NET feature model"
+}
+```
 
 <!-- end generated: definition -->
 

@@ -20,6 +20,7 @@ projections-extractor-dotnet-di = { path = "../dotnet-di" }
 projections-extractor-dotnet-feature-model = { path = "../dotnet-feature-model" }
 projections-extractor-feature-model = { path = "../feature-model" }
 projections-extractor-typescript-code-model = { path = "../typescript-code-model" }
+projections-extractor-source-code-model = { path = "../source-code-model" }
 projections-extractor-dotnet-public-api = { path = "../dotnet-public-api" }
 projections-extractor-ecto-schema = { path = "../ecto-schema" }
 projections-extractor-efcore-schema = { path = "../efcore-schema" }

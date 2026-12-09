@@ -88,16 +88,17 @@ so every compared revision needs its own.
 
 <!-- generated: inputs -->
 
-| Input           | Meaning                                                                         |
-| --------------- | ------------------------------------------------------------------------------- |
-| `assembly`      | Assembly path; default the project's build output.                              |
-| `context`       | DbContext type when there are several.                                          |
-| `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH.        |
-| `environment`   | Context environment; default Development.                                       |
-| `factoryMethod` | Optional static factory method.                                                 |
-| `factoryType`   | Optional factory type; default design-time factories or the application's host. |
-| `project`       | Application project path.                                                       |
-| `snapshot`      | Pre-exported effective schema.                                                  |
+| Input           | Meaning                                                                                |
+| --------------- | -------------------------------------------------------------------------------------- |
+| `assembly`      | Assembly path; default the project's build output.                                     |
+| `context`       | DbContext type when there are several.                                                 |
+| `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH.               |
+| `environment`   | Context environment; default Development.                                              |
+| `factoryMethod` | Optional static factory method.                                                        |
+| `factoryType`   | Optional factory type; default design-time factories or the application's host.        |
+| `project`       | Application project path.                                                              |
+| `runtime`       | Runtime identifier to build with; default none, so the assembly loads on this machine. |
+| `snapshot`      | Pre-exported effective schema.                                                         |
 
 <!-- end generated: inputs -->
 

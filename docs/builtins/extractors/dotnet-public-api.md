@@ -95,6 +95,7 @@ extraction.
 | `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH. |
 | `framework`     | Target framework.                                                        |
 | `project`       | Project path to compile.                                                 |
+| `runtime`       | Runtime identifier to build with; default the project's own.             |
 | `snapshot`      | Pre-exported graph-backed API state.                                     |
 
 <!-- end generated: inputs -->

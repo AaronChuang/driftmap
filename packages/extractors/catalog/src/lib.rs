@@ -92,6 +92,7 @@ registry!(
     projections_extractor_dotnet_feature_model => 300_000,
     projections_extractor_feature_model => 300_000,
     projections_extractor_typescript_code_model => 180_000,
+    projections_extractor_source_code_model => STATIC_TIMEOUT_MS,
     projections_extractor_dotnet_di => 300_000,
     projections_extractor_nestjs_di => 180_000,
     projections_extractor_spring_di => projections_extractor_spring_di::DEFAULT_TIMEOUT_MS,

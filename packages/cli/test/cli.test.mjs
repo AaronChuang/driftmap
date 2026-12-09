@@ -166,6 +166,7 @@ test('extractor list/init work without execution; invalid flags, duplicate outpu
       'dotnet-feature-model',
       'feature-model',
       'typescript-code-model',
+      'source-code-model',
       'dotnet-di',
       'nestjs-di',
       'spring-di',
