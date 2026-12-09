@@ -7,6 +7,12 @@ marks, and each diagram's list puts what changed first.
 
 <!-- generated: facts -->
 
+- Name: `archify`
+- Draws: [`architecture/v0`](../../reference/schemas/architecture.md) with the
+  `code-model/v0` vocabulary
+- Comparison modes: Diff
+- Package: `@githubnext/projections-renderer-archify`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -16,6 +22,10 @@ namespaces it touches, how a type relates to the ones around it, and what an
 entry point calls on its way to the database.
 
 <!-- generated: extractors -->
+
+| Built-in extractor                                        | Its default `renderer` |
+| --------------------------------------------------------- | ---------------------- |
+| [`source-code-model`](../extractors/source-code-model.md) | `archify`              |
 
 <!-- end generated: extractors -->
 
@@ -35,6 +45,18 @@ The toolbar saves the diagram shown as a PNG.
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "extractor": "source-code-model",
+  "id": "source-code-model",
+  "inputs": {
+    "language": "java"
+  },
+  "renderer": "archify",
+  "title": "Source code model"
+}
+```
 
 <!-- end generated: definition -->
 

@@ -7,6 +7,15 @@ types and members changed and which calls and data paths they gained or lost.
 
 <!-- generated: facts -->
 
+- ID: `dotnet-code-model`
+- Extraction schema:
+  [`architecture/v0`](../../reference/schemas/architecture.md)
+- Drawn by default with: [`architecture`](../renderers/graph.md)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+- Suggested when the repository has: `**/*.csproj`
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -28,11 +37,40 @@ several projects join.
 
 <!-- generated: inputs -->
 
+| Input           | Meaning                                                                  |
+| --------------- | ------------------------------------------------------------------------ |
+| `configuration` | Build configuration; default Release.                                    |
+| `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH. |
+| `framework`     | Target framework.                                                        |
+| `project`       | Project path to compile.                                                 |
+| `runtime`       | Runtime identifier to build with; default the project's own.             |
+| `snapshot`      | Pre-exported code model.                                                 |
+
 <!-- end generated: inputs -->
 
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ]
+  },
+  "extractor": "dotnet-code-model",
+  "id": "dotnet-code-model",
+  "inputs": {
+    "project": "src/App/App.csproj"
+  },
+  "renderer": "architecture",
+  "title": ".NET code model"
+}
+```
 
 <!-- end generated: definition -->
 

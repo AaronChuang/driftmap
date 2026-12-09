@@ -10,9 +10,11 @@ custom renderer is. Comparison modes are the ways it presents a comparison, in t
 |---|---|---|
 | [Agentic workflows](#agentic-workflows) | `agentic-workflows` | `diff`, `side-by-side` |
 | [API](#api) | `api` | `diff`, `side-by-side` |
+| [Archify diagrams](#archify) | `archify` | `diff` |
 | [Code statistics](#code-statistics) | `code-statistics` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Database](#database) | `database`, `schema` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Dependency injection](#dependency-injection) | `dependency-injection` | `diff`, `side-by-side`, `animated`, `swipe` |
+| [Feature slice](#feature-slice) | `feature-slice` | `diff` |
 | [File packing](#file-packing) | `file-packing`, `treemap` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Gallery](#gallery) | `gallery` | `diff`, `side-by-side`, `animated` |
 | [GitHub Actions](#github-actions) | `github-actions` | `diff`, `side-by-side` |
@@ -37,6 +39,14 @@ Built-in Projections API renderer: exported declarations with before and after s
 - Comparison modes: `diff`, `side-by-side`
 - Package: `@githubnext/projections-renderer-api`
 - Example scenarios ([`scenarios.json`](../../packages/renderers/api/scenarios.json)): Payments library 2.0 (.NET); Rate limiter 2.0 (Rust); Ledger 2.0 (Go); Job queue 2.0 (TypeScript); HTTP client 2.0; Parser options; Pet store API 1.1 (OpenAPI); Inventory API 2.1 (Swagger); Storefront routes (Rails); Storefront routes (Phoenix); A long type changes one property; Long names with no parameters; Operations whose filters wrap; HTTP client surface; A large surface
+
+## `archify`
+
+Projections renderer for code models drawn with Archify's diagram layout: a type and the types around it as a class diagram, with its changes. See [its page](../builtins/renderers/archify.md).
+
+- Handles: `archify`
+- Comparison modes: `diff`
+- Package: `@githubnext/projections-renderer-archify`
 
 ## `code-statistics`
 
@@ -64,6 +74,14 @@ Built-in Projections dependency-injection renderer: composed registrations with 
 - Comparison modes: `diff`, `side-by-side`, `animated`, `swipe`
 - Package: `@githubnext/projections-renderer-dependency-injection`
 - Example scenarios ([`scenarios.json`](../../packages/renderers/dependency-injection/scenarios.json)): Scoring: a normalizer joins the chain; Scoring: normalizer first (custom order); Orders: pricing replaced, repository shared; Orders: new pricing first (custom order); Orders with long type names; NestJS: a gateway swapped, a logger shared; Spring Boot: a gateway swapped, an audit log shared; Orders: one revision; Seventeen command handlers in one wrapped layer
+
+## `feature-slice`
+
+Built-in Projections feature slice renderer: from an entry point through calls and data to the columns a change writes. See [its page](../builtins/renderers/feature-slice.md).
+
+- Handles: `feature-slice`
+- Comparison modes: `diff`
+- Package: `@githubnext/projections-renderer-feature-slice`
 
 ## `file-packing`
 

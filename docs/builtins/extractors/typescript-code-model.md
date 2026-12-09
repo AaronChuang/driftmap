@@ -7,6 +7,14 @@ events and lifecycle hooks that start a flow.
 
 <!-- generated: facts -->
 
+- ID: `typescript-code-model`
+- Extraction schema:
+  [`architecture/v0`](../../reference/schemas/architecture.md)
+- Drawn by default with: [`architecture`](../renderers/graph.md)
+- Needs `--trust`: No (`none`)
+- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+- Never suggested by `projections explore`: add it yourself
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -26,11 +34,30 @@ Node.js. It runs nothing of the project's. Spec and test files and
 
 <!-- generated: inputs -->
 
+| Input      | Meaning                                                                                    |
+| ---------- | ------------------------------------------------------------------------------------------ |
+| `tsconfig` | The tsconfig whose program is modeled, such as an Angular application's tsconfig.app.json. |
+
 <!-- end generated: inputs -->
 
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "execution": {
+    "timeoutMs": 180000
+  },
+  "extractor": "typescript-code-model",
+  "id": "typescript-code-model",
+  "inputs": {
+    "tsconfig": "tsconfig.app.json"
+  },
+  "renderer": "architecture",
+  "title": "TypeScript code model"
+}
+```
 
 <!-- end generated: definition -->
 

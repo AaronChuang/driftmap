@@ -25,6 +25,30 @@
       "note": "A dependency of `hcl-edit`, `terraform-modules`' HCL parser. Its Cargo.toml declares MIT with Klas Segeljakt as author, but neither crate nor repository has a license file; this is the standard MIT text with that name. The repository has no tags; this is 0.4.0's commit."
     },
     {
+      "directory": "tree-sitter",
+      "crates": {"tree-sitter": ["0.25.10"]},
+      "repository": "https://github.com/tree-sitter/tree-sitter",
+      "tag": "v0.25.10",
+      "files": {"LICENSE": "LICENSE"},
+      "note": "The parser `source-code-model` reads sources with. The crate ships no license file; this is the repository's at its tag."
+    },
+    {
+      "directory": "tree-sitter-java",
+      "crates": {"tree-sitter-java": ["0.23.5"]},
+      "repository": "https://github.com/tree-sitter/tree-sitter-java",
+      "tag": "v0.23.5",
+      "files": {"LICENSE": "LICENSE"},
+      "note": "The Java grammar `source-code-model` parses with. The crate ships no license file; this is the repository's at its tag."
+    },
+    {
+      "directory": "tree-sitter-kotlin-ng",
+      "crates": {"tree-sitter-kotlin-ng": ["1.1.0"]},
+      "repository": "https://github.com/tree-sitter-grammars/tree-sitter-kotlin",
+      "tag": "v1.1.0",
+      "files": {"LICENSE": "LICENSE"},
+      "note": "The Kotlin grammar `source-code-model` parses with. The crate ships no license file; this is the repository's at its tag."
+    },
+    {
       "directory": "verus_builtin_macros",
       "crates": {"verus_builtin_macros": ["0.0.0-2026-11-01-0251"]},
       "repository": "https://github.com/verus-lang/verus",

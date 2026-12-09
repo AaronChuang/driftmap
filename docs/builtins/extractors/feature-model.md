@@ -7,6 +7,15 @@ columns it writes and the services it calls.
 
 <!-- generated: facts -->
 
+- ID: `feature-model`
+- Extraction schema:
+  [`architecture/v0`](../../reference/schemas/architecture.md)
+- Drawn by default with: [`feature-slice`](../renderers/feature-slice.md)
+- Needs `--trust`: When it runs ecosystem tools or repository code
+  (`when-executing-tools`)
+- Default timeout: 5 minutes (`execution.timeoutMs` 300000)
+- Never suggested by `projections explore`: add it yourself
+
 <!-- end generated: facts -->
 
 ## When to use it
@@ -28,12 +37,43 @@ in the extraction's metadata, so the rest still draws.
 ## Options
 
 <!-- generated: inputs -->
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `dotnet` | The .NET parts: {projects, contexts, applications, dotnet, configuration, runtime, framework}, as dotnet-feature-model takes them. |
+| `java` | The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
+| `typescript` | The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json. |
 
 <!-- end generated: inputs -->
 
 ## Start from this definition
 
 <!-- generated: definition -->
+
+```json
+{
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ],
+    "timeoutMs": 300000
+  },
+  "extractor": "feature-model",
+  "id": "feature-model",
+  "inputs": {
+    "dotnet": {
+      "projects": [
+        "src/App/App.csproj"
+      ]
+    }
+  },
+  "renderer": "feature-slice",
+  "title": "Feature model"
+}
+```
 
 <!-- end generated: definition -->
 

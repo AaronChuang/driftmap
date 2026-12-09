@@ -1,0 +1,1863 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "String",
+        "signature": "String charge(long amount)",
+        "sourceHash": "6213034304b90b14"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 12
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 14
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        }
+      ],
+      "id": "jvm:M:shop.client.PaymentClient.charge(long)",
+      "kind": "member",
+      "label": "charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "assembly": "spring-web",
+        "category": "http",
+        "method": "POST",
+        "target": "https://payments.example.com/charges"
+      },
+      "id": "jvm:M:shop.client.PaymentClient.charge(long):external:http:POST https://payments.example.com/charges:0",
+      "kind": "external",
+      "label": "POST https://payments.example.com/charges"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "List<Order>",
+        "signature": "List<Order> findByCustomer(String customer)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 9
+          },
+          "source": "src/main/java/shop/data/OrderRepository.java"
+        }
+      ],
+      "id": "jvm:M:shop.data.OrderRepository.findByCustomer(String)",
+      "kind": "member",
+      "label": "findByCustomer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "jpa",
+        "tables": [],
+        "text": "select o from Order o where o.customer = ?1"
+      },
+      "id": "jvm:M:shop.data.OrderRepository.findByCustomer(String):sql:1",
+      "kind": "sql",
+      "label": "select o from Order o where o.customer = ?1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Internal",
+        "memberKind": "constructor",
+        "signature": "Cleanup(OrderRepository repository)",
+        "sourceHash": "6b8f5f4da100218c"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 9
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 11
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        }
+      ],
+      "id": "jvm:M:shop.jobs.Cleanup.<init>(OrderRepository)",
+      "kind": "member",
+      "label": "Cleanup"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Internal",
+        "entry": "background",
+        "memberKind": "method",
+        "returns": "void",
+        "signature": "void purge()",
+        "sourceHash": "249c8c6cb59c0253"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 13
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 16
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        }
+      ],
+      "id": "jvm:M:shop.jobs.Cleanup.purge()",
+      "kind": "member",
+      "label": "purge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "constructor",
+        "signature": "DefaultOrderService(OrderRepository repository, PaymentClient payments, JdbcTemplate jdbc)",
+        "sourceHash": "9e3f76b49c576dba"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 18
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 22
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)",
+      "kind": "member",
+      "label": "DefaultOrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "List<Order>",
+        "signature": "List<Order> byCustomer(String customer)",
+        "sourceHash": "f794eab6e4797e23"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 40
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 43
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.DefaultOrderService.byCustomer(String)",
+      "kind": "member",
+      "label": "byCustomer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order",
+        "signature": "Order find(long id)",
+        "sourceHash": "a0dd69c3640afe78"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 24
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 27
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.DefaultOrderService.find(long)",
+      "kind": "member",
+      "label": "find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order",
+        "signature": "Order place(Order order)",
+        "sourceHash": "d9b6e843e5b80657"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 29
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 38
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "kind": "member",
+      "label": "place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "jdbc",
+        "tables": [
+          "order_counts"
+        ],
+        "text": "update order_counts set placed = placed + 1 where customer = ?"
+      },
+      "id": "jvm:M:shop.service.DefaultOrderService.place(Order):sql:1",
+      "kind": "sql",
+      "label": "update order_counts set placed = placed + 1 where custome..."
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "List<Order>",
+        "signature": "List<Order> byCustomer(String customer)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 11
+          },
+          "source": "src/main/java/shop/service/OrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.OrderService.byCustomer(String)",
+      "kind": "member",
+      "label": "byCustomer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order",
+        "signature": "Order find(long id)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "src/main/java/shop/service/OrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.OrderService.find(long)",
+      "kind": "member",
+      "label": "find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order",
+        "signature": "Order place(Order order)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 9
+          },
+          "source": "src/main/java/shop/service/OrderService.java"
+        }
+      ],
+      "id": "jvm:M:shop.service.OrderService.place(Order)",
+      "kind": "member",
+      "label": "place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "constructor",
+        "signature": "OrderController(OrderService orders)",
+        "sourceHash": "22b47ae1837a19dc"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 15
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 17
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:M:shop.web.OrderController.<init>(OrderService)",
+      "kind": "member",
+      "label": "OrderController"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "returns": "Order",
+        "route": "api/orders/{id}",
+        "signature": "Order get(long id)",
+        "sourceHash": "03b0128ebd5d44f4"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 19
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 22
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:M:shop.web.OrderController.get(long)",
+      "kind": "member",
+      "label": "get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "POST",
+        "memberKind": "method",
+        "returns": "Order",
+        "route": "api/orders",
+        "signature": "Order place(Order order)",
+        "sourceHash": "23ed3e10150f33fc"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 24
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 27
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:M:shop.web.OrderController.place(Order)",
+      "kind": "member",
+      "label": "place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "returns": "List<Order>",
+        "route": "api/orders/search",
+        "signature": "List<Order> search(String customer)",
+        "sourceHash": "7d89c03586529cd4"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 29
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 6,
+            "line": 32
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:M:shop.web.OrderController.search(String)",
+      "kind": "member",
+      "label": "search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "String PAYMENTS",
+        "sourceHash": "8a2c678f72c3fbac",
+        "static": true,
+        "type": "String"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 75,
+            "line": 8
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        }
+      ],
+      "id": "jvm:P:shop.client.PaymentClient.PAYMENTS",
+      "kind": "member",
+      "label": "PAYMENTS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "RestTemplate rest",
+        "sourceHash": "6e6fa9ec25994a92",
+        "type": "RestTemplate"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 10
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 58,
+            "line": 10
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        }
+      ],
+      "id": "jvm:P:shop.client.PaymentClient.rest",
+      "kind": "member",
+      "label": "rest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "String customer",
+        "type": "String"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.customer",
+      "kind": "member",
+      "label": "customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "long id",
+        "type": "long"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 6
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.id",
+      "kind": "member",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "List<OrderLine> lines",
+        "type": "List<OrderLine>"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 11
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.lines",
+      "kind": "member",
+      "label": "lines"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "String receipt",
+        "type": "String"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 9
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.receipt",
+      "kind": "member",
+      "label": "receipt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Status status",
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 10
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.status",
+      "kind": "member",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "long total",
+        "type": "long"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Order.total",
+      "kind": "member",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "property",
+        "signature": "String product",
+        "type": "String"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 25,
+            "line": 3
+          },
+          "source": "src/main/java/shop/domain/OrderLine.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.OrderLine.product",
+      "kind": "member",
+      "label": "product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "property",
+        "signature": "int quantity",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 41,
+            "line": 3
+          },
+          "source": "src/main/java/shop/domain/OrderLine.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.OrderLine.quantity",
+      "kind": "member",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "NEW",
+        "static": true,
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 4
+          },
+          "source": "src/main/java/shop/domain/Status.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Status.NEW",
+      "kind": "member",
+      "label": "NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "PLACED",
+        "static": true,
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 5
+          },
+          "source": "src/main/java/shop/domain/Status.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Status.PLACED",
+      "kind": "member",
+      "label": "PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "SHIPPED",
+        "static": true,
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 6
+          },
+          "source": "src/main/java/shop/domain/Status.java"
+        }
+      ],
+      "id": "jvm:P:shop.domain.Status.SHIPPED",
+      "kind": "member",
+      "label": "SHIPPED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "OrderRepository repository",
+        "type": "OrderRepository"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        }
+      ],
+      "id": "jvm:P:shop.jobs.Cleanup.repository",
+      "kind": "member",
+      "label": "repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "JdbcTemplate jdbc",
+        "type": "JdbcTemplate"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 15
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:P:shop.service.DefaultOrderService.jdbc",
+      "kind": "member",
+      "label": "jdbc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "Order last",
+        "type": "Order"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 16
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:P:shop.service.DefaultOrderService.last",
+      "kind": "member",
+      "label": "last"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "PaymentClient payments",
+        "type": "PaymentClient"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 14
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:P:shop.service.DefaultOrderService.payments",
+      "kind": "member",
+      "label": "payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "OrderRepository repository",
+        "type": "OrderRepository"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 13
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:P:shop.service.DefaultOrderService.repository",
+      "kind": "member",
+      "label": "repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Internal",
+        "memberKind": "field",
+        "signature": "String BASE",
+        "sourceHash": "e7705175fef60b71",
+        "static": true,
+        "type": "String"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 11
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 46,
+            "line": 11
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:P:shop.web.OrderController.BASE",
+      "kind": "member",
+      "label": "BASE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "OrderService orders",
+        "type": "OrderService"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 13
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:P:shop.web.OrderController.orders",
+      "kind": "member",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.client",
+        "project": "pom.xml",
+        "signature": "PaymentClient",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "src/main/java/shop/client/PaymentClient.java"
+        }
+      ],
+      "id": "jvm:T:shop.client.PaymentClient",
+      "kind": "type",
+      "label": "PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "interfaces": [
+          "JpaRepository<Order, Long>"
+        ],
+        "namespace": "shop.data",
+        "project": "pom.xml",
+        "signature": "OrderRepository",
+        "typeKind": "interface"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 8
+          },
+          "source": "src/main/java/shop/data/OrderRepository.java"
+        }
+      ],
+      "id": "jvm:T:shop.data.OrderRepository",
+      "kind": "type",
+      "label": "OrderRepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.domain",
+        "project": "pom.xml",
+        "signature": "Order",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 5
+          },
+          "source": "src/main/java/shop/domain/Order.java"
+        }
+      ],
+      "id": "jvm:T:shop.domain.Order",
+      "kind": "type",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.domain",
+        "project": "pom.xml",
+        "signature": "OrderLine",
+        "typeKind": "record"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 3
+          },
+          "source": "src/main/java/shop/domain/OrderLine.java"
+        }
+      ],
+      "id": "jvm:T:shop.domain.OrderLine",
+      "kind": "type",
+      "label": "OrderLine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.domain",
+        "project": "pom.xml",
+        "signature": "Status",
+        "typeKind": "enum"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 3
+          },
+          "source": "src/main/java/shop/domain/Status.java"
+        }
+      ],
+      "id": "jvm:T:shop.domain.Status",
+      "kind": "type",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.jobs",
+        "project": "pom.xml",
+        "signature": "Cleanup",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "src/main/java/shop/jobs/Cleanup.java"
+        }
+      ],
+      "id": "jvm:T:shop.jobs.Cleanup",
+      "kind": "type",
+      "label": "Cleanup"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.service",
+        "project": "pom.xml",
+        "signature": "DefaultOrderService",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 11
+          },
+          "source": "src/main/java/shop/service/DefaultOrderService.java"
+        }
+      ],
+      "id": "jvm:T:shop.service.DefaultOrderService",
+      "kind": "type",
+      "label": "DefaultOrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.service",
+        "project": "pom.xml",
+        "signature": "OrderService",
+        "typeKind": "interface"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "src/main/java/shop/service/OrderService.java"
+        }
+      ],
+      "id": "jvm:T:shop.service.OrderService",
+      "kind": "type",
+      "label": "OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "shop.web",
+        "project": "pom.xml",
+        "signature": "OrderController",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 8
+          },
+          "source": "src/main/java/shop/web/OrderController.java"
+        }
+      ],
+      "id": "jvm:T:shop.web.OrderController",
+      "kind": "type",
+      "label": "OrderController"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "java"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "jvm:M:shop.service.DefaultOrderService.byCustomer(String)",
+      "id": "edge:calls:[\"jvm:M:shop.service.DefaultOrderService.byCustomer(String)\",\"jvm:M:shop.data.OrderRepository.findByCustomer(String)\",\"0\"]",
+      "kind": "calls",
+      "to": "jvm:M:shop.data.OrderRepository.findByCustomer(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:calls:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:M:shop.client.PaymentClient.charge(long)\",\"0\"]",
+      "kind": "calls",
+      "to": "jvm:M:shop.client.PaymentClient.charge(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "jvm:M:shop.web.OrderController.get(long)",
+      "id": "edge:calls:[\"jvm:M:shop.web.OrderController.get(long)\",\"jvm:M:shop.service.OrderService.find(long)\",\"0\"]",
+      "kind": "calls",
+      "to": "jvm:M:shop.service.OrderService.find(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "jvm:M:shop.web.OrderController.place(Order)",
+      "id": "edge:calls:[\"jvm:M:shop.web.OrderController.place(Order)\",\"jvm:M:shop.service.OrderService.place(Order)\",\"0\"]",
+      "kind": "calls",
+      "to": "jvm:M:shop.service.OrderService.place(Order)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "jvm:M:shop.web.OrderController.search(String)",
+      "id": "edge:calls:[\"jvm:M:shop.web.OrderController.search(String)\",\"jvm:M:shop.service.OrderService.byCustomer(String)\",\"0\"]",
+      "kind": "calls",
+      "to": "jvm:M:shop.service.OrderService.byCustomer(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.client.PaymentClient.charge(long)",
+      "id": "edge:contacts:[\"jvm:M:shop.client.PaymentClient.charge(long)\",\"jvm:M:shop.client.PaymentClient.charge(long):external:http:POST https://payments.example.com/charges:0\",\"\"]",
+      "kind": "contacts",
+      "to": "jvm:M:shop.client.PaymentClient.charge(long):external:http:POST https://payments.example.com/charges:0"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.client.PaymentClient",
+      "id": "edge:contains:[\"jvm:T:shop.client.PaymentClient\",\"jvm:M:shop.client.PaymentClient.charge(long)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.client.PaymentClient.charge(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.client.PaymentClient",
+      "id": "edge:contains:[\"jvm:T:shop.client.PaymentClient\",\"jvm:P:shop.client.PaymentClient.PAYMENTS\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.client.PaymentClient.PAYMENTS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.client.PaymentClient",
+      "id": "edge:contains:[\"jvm:T:shop.client.PaymentClient\",\"jvm:P:shop.client.PaymentClient.rest\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.client.PaymentClient.rest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.data.OrderRepository",
+      "id": "edge:contains:[\"jvm:T:shop.data.OrderRepository\",\"jvm:M:shop.data.OrderRepository.findByCustomer(String)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.data.OrderRepository.findByCustomer(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.customer\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.id\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.lines\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.lines"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.receipt\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.receipt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.status\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Order\",\"jvm:P:shop.domain.Order.total\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Order.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.OrderLine",
+      "id": "edge:contains:[\"jvm:T:shop.domain.OrderLine\",\"jvm:P:shop.domain.OrderLine.product\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.OrderLine.product"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.OrderLine",
+      "id": "edge:contains:[\"jvm:T:shop.domain.OrderLine\",\"jvm:P:shop.domain.OrderLine.quantity\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.OrderLine.quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Status",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Status\",\"jvm:P:shop.domain.Status.NEW\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Status.NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Status",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Status\",\"jvm:P:shop.domain.Status.PLACED\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Status.PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.domain.Status",
+      "id": "edge:contains:[\"jvm:T:shop.domain.Status\",\"jvm:P:shop.domain.Status.SHIPPED\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.domain.Status.SHIPPED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.jobs.Cleanup",
+      "id": "edge:contains:[\"jvm:T:shop.jobs.Cleanup\",\"jvm:M:shop.jobs.Cleanup.<init>(OrderRepository)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.jobs.Cleanup.<init>(OrderRepository)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.jobs.Cleanup",
+      "id": "edge:contains:[\"jvm:T:shop.jobs.Cleanup\",\"jvm:M:shop.jobs.Cleanup.purge()\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.jobs.Cleanup.purge()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.jobs.Cleanup",
+      "id": "edge:contains:[\"jvm:T:shop.jobs.Cleanup\",\"jvm:P:shop.jobs.Cleanup.repository\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.jobs.Cleanup.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:M:shop.service.DefaultOrderService.byCustomer(String)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.DefaultOrderService.byCustomer(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:M:shop.service.DefaultOrderService.find(long)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.DefaultOrderService.find(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.DefaultOrderService.place(Order)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:P:shop.service.DefaultOrderService.jdbc\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.service.DefaultOrderService.jdbc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:P:shop.service.DefaultOrderService.last\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.service.DefaultOrderService.last"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:P:shop.service.DefaultOrderService.payments\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.service.DefaultOrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:P:shop.service.DefaultOrderService.repository\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.service.DefaultOrderService.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.OrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.OrderService\",\"jvm:M:shop.service.OrderService.byCustomer(String)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.OrderService.byCustomer(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.OrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.OrderService\",\"jvm:M:shop.service.OrderService.find(long)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.OrderService.find(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.OrderService",
+      "id": "edge:contains:[\"jvm:T:shop.service.OrderService\",\"jvm:M:shop.service.OrderService.place(Order)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.service.OrderService.place(Order)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:M:shop.web.OrderController.<init>(OrderService)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.web.OrderController.<init>(OrderService)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:M:shop.web.OrderController.get(long)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.web.OrderController.get(long)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:M:shop.web.OrderController.place(Order)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.web.OrderController.place(Order)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:M:shop.web.OrderController.search(String)\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:M:shop.web.OrderController.search(String)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:P:shop.web.OrderController.BASE\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.web.OrderController.BASE"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:contains:[\"jvm:T:shop.web.OrderController\",\"jvm:P:shop.web.OrderController.orders\",\"member\"]",
+      "kind": "contains",
+      "to": "jvm:P:shop.web.OrderController.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.domain.Order.lines"
+      },
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:holds:[\"jvm:T:shop.domain.Order\",\"jvm:T:shop.domain.OrderLine\",\"lines\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.domain.OrderLine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.domain.Order.status"
+      },
+      "from": "jvm:T:shop.domain.Order",
+      "id": "edge:holds:[\"jvm:T:shop.domain.Order\",\"jvm:T:shop.domain.Status\",\"status\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.domain.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.jobs.Cleanup.repository"
+      },
+      "from": "jvm:T:shop.jobs.Cleanup",
+      "id": "edge:holds:[\"jvm:T:shop.jobs.Cleanup\",\"jvm:T:shop.data.OrderRepository\",\"repository\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.data.OrderRepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.service.DefaultOrderService.payments"
+      },
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:holds:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.client.PaymentClient\",\"payments\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.client.PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.service.DefaultOrderService.repository"
+      },
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:holds:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.data.OrderRepository\",\"repository\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.data.OrderRepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.service.DefaultOrderService.last"
+      },
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:holds:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.domain.Order\",\"last\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "jvm:P:shop.web.OrderController.orders"
+      },
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:holds:[\"jvm:T:shop.web.OrderController\",\"jvm:T:shop.service.OrderService\",\"orders\"]",
+      "kind": "holds",
+      "to": "jvm:T:shop.service.OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:implements:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.service.OrderService\",\"interface\"]",
+      "kind": "implements",
+      "to": "jvm:T:shop.service.OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "operation": "deleteAll"
+      },
+      "from": "jvm:M:shop.jobs.Cleanup.purge()",
+      "id": "edge:persists:[\"jvm:M:shop.jobs.Cleanup.purge()\",\"jvm:T:shop.domain.Order\",\"deleteAll\"]",
+      "kind": "persists",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "operation": "save"
+      },
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:persists:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:T:shop.domain.Order\",\"save\"]",
+      "kind": "persists",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.client.PaymentClient.charge(long)",
+      "id": "edge:reads:[\"jvm:M:shop.client.PaymentClient.charge(long)\",\"jvm:P:shop.client.PaymentClient.PAYMENTS\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.client.PaymentClient.PAYMENTS"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.client.PaymentClient.charge(long)",
+      "id": "edge:reads:[\"jvm:M:shop.client.PaymentClient.charge(long)\",\"jvm:P:shop.client.PaymentClient.rest\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.client.PaymentClient.rest"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.jobs.Cleanup.purge()",
+      "id": "edge:reads:[\"jvm:M:shop.jobs.Cleanup.purge()\",\"jvm:P:shop.jobs.Cleanup.repository\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.jobs.Cleanup.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.byCustomer(String)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.byCustomer(String)\",\"jvm:P:shop.service.DefaultOrderService.repository\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.service.DefaultOrderService.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.find(long)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.find(long)\",\"jvm:P:shop.service.DefaultOrderService.repository\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.service.DefaultOrderService.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Order.customer\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.domain.Order.customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Order.total\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.domain.Order.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Status.PLACED\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.domain.Status.PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.service.DefaultOrderService.jdbc\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.service.DefaultOrderService.jdbc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.service.DefaultOrderService.payments\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.service.DefaultOrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.service.DefaultOrderService.repository\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.service.DefaultOrderService.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.web.OrderController.get(long)",
+      "id": "edge:reads:[\"jvm:M:shop.web.OrderController.get(long)\",\"jvm:P:shop.web.OrderController.orders\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.web.OrderController.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.web.OrderController.place(Order)",
+      "id": "edge:reads:[\"jvm:M:shop.web.OrderController.place(Order)\",\"jvm:P:shop.web.OrderController.orders\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.web.OrderController.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.web.OrderController.search(String)",
+      "id": "edge:reads:[\"jvm:M:shop.web.OrderController.search(String)\",\"jvm:P:shop.web.OrderController.orders\",\"\"]",
+      "kind": "reads",
+      "to": "jvm:P:shop.web.OrderController.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.data.OrderRepository.findByCustomer(String)",
+      "id": "edge:runs:[\"jvm:M:shop.data.OrderRepository.findByCustomer(String)\",\"jvm:M:shop.data.OrderRepository.findByCustomer(String):sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "jvm:M:shop.data.OrderRepository.findByCustomer(String):sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:runs:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:M:shop.service.DefaultOrderService.place(Order):sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "jvm:M:shop.service.DefaultOrderService.place(Order):sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "value": "Status.PLACED"
+      },
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:sets:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Order.status\",\"Status.PLACED\"]",
+      "kind": "sets",
+      "to": "jvm:P:shop.domain.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.jobs.Cleanup",
+      "id": "edge:uses:[\"jvm:T:shop.jobs.Cleanup\",\"jvm:T:shop.data.OrderRepository\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.data.OrderRepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:uses:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.client.PaymentClient\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.client.PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:uses:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.data.OrderRepository\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.data.OrderRepository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.DefaultOrderService",
+      "id": "edge:uses:[\"jvm:T:shop.service.DefaultOrderService\",\"jvm:T:shop.domain.Order\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.service.OrderService",
+      "id": "edge:uses:[\"jvm:T:shop.service.OrderService\",\"jvm:T:shop.domain.Order\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:uses:[\"jvm:T:shop.web.OrderController\",\"jvm:T:shop.domain.Order\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.domain.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:T:shop.web.OrderController",
+      "id": "edge:uses:[\"jvm:T:shop.web.OrderController\",\"jvm:T:shop.service.OrderService\",\"parameter\"]",
+      "kind": "uses",
+      "to": "jvm:T:shop.service.OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.jobs.Cleanup.<init>(OrderRepository)",
+      "id": "edge:writes:[\"jvm:M:shop.jobs.Cleanup.<init>(OrderRepository)\",\"jvm:P:shop.jobs.Cleanup.repository\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.jobs.Cleanup.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)\",\"jvm:P:shop.service.DefaultOrderService.jdbc\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.service.DefaultOrderService.jdbc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)\",\"jvm:P:shop.service.DefaultOrderService.payments\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.service.DefaultOrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.<init>(OrderRepository,PaymentClient,JdbcTemplate)\",\"jvm:P:shop.service.DefaultOrderService.repository\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.service.DefaultOrderService.repository"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Order.receipt\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.domain.Order.receipt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.domain.Order.status\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.domain.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.service.DefaultOrderService.place(Order)",
+      "id": "edge:writes:[\"jvm:M:shop.service.DefaultOrderService.place(Order)\",\"jvm:P:shop.service.DefaultOrderService.last\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.service.DefaultOrderService.last"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "jvm:M:shop.web.OrderController.<init>(OrderService)",
+      "id": "edge:writes:[\"jvm:M:shop.web.OrderController.<init>(OrderService)\",\"jvm:P:shop.web.OrderController.orders\",\"\"]",
+      "kind": "writes",
+      "to": "jvm:P:shop.web.OrderController.orders"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "code-model/v0"
+  ]
+}
