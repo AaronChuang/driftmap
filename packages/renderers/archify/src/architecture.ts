@@ -422,6 +422,8 @@ function isInner(scope: Scope, key: string): boolean {
 }
 
 function projectLabel(project: string): string {
+  // A project whose build file is at the repository's root (`pom.xml`), or a model of the whole repository (`.`).
+  if (!project.includes('/') && !project.endsWith('.csproj')) return t('根目錄', '(root)')
   return project.endsWith('.csproj')
     ? project
         .split('/')

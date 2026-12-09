@@ -8,6 +8,7 @@
 //! inputs are a group (`dotnet`, …) that its module expands into parts.
 
 mod dotnet;
+mod java;
 mod typescript;
 
 use anyhow::{Context as _, Result};
@@ -17,11 +18,15 @@ use std::collections::{BTreeMap, BTreeSet};
 
 pub const ID: &str = "feature-model";
 
+/// How many entities a joined model may have before it drops its own members no flow passes through, to stay within
+/// the extraction limit of 10,000 entities with room for the rest.
+const KEEP_EVERY_MEMBER_UP_TO: usize = 8_000;
+
 /// The vocabulary every extraction declares.
 pub const VOCABULARY: &str = "code-model/v0";
 
 /// The input groups this extractor reads, one per language.
-const LANGUAGES: [&str; 2] = ["dotnet", "typescript"];
+const LANGUAGES: [&str; 3] = ["dotnet", "typescript", "java"];
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -36,6 +41,7 @@ pub fn descriptor() -> Descriptor {
         inputs: json!({
             "dotnet": "The .NET parts: {projects, contexts, applications, dotnet, configuration, runtime, framework}, as dotnet-feature-model takes them",
             "typescript": "The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json",
+            "java": "The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository)",
         }),
         template_inputs: Some(json!({"dotnet": {"projects": ["src/App/App.csproj"]}})),
         template_execution: Some(json!({"timeoutMs": 300000, "environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"]})),
@@ -51,7 +57,7 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
 
     under(
         ".",
-        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json"],
+        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt"],
     )
 }
 
@@ -71,6 +77,7 @@ pub fn upstream(inputs: &Value) -> Vec<(String, Value)> {
         let expanded = match language {
             "dotnet" => dotnet::parts(group),
             "typescript" => typescript::parts(group),
+            "java" => java::parts(group),
             _ => Vec::new(),
         };
         parts.extend(expanded.into_iter().map(|(name, part)| (format!("{language}-{name}"), part)));
@@ -104,6 +111,8 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
         match entry["extractor"].as_str() {
             Some("dotnet-code-model") => model.code(part, entry["inputs"]["project"].as_str().unwrap_or_default()),
             Some("typescript-code-model") => model.code(part, entry["inputs"]["tsconfig"].as_str().unwrap_or_default()),
+            // Its types name their own project (the build file of the project holding them).
+            Some("source-code-model") => model.code(part, ""),
             Some("efcore-schema") => model.schema(part, entry["inputs"]["context"].as_str()),
             Some("dotnet-di") => model.services(part, entry["inputs"]["project"].as_str().unwrap_or_default()),
             _ => {}
@@ -161,7 +170,7 @@ impl Model {
         for entity in list(&part["entities"]) {
             let mut entity = entity.clone();
             // A member is in its type's project; only the type names it.
-            if entity["data"]["stub"] != true && entity["kind"] == "type" {
+            if !project.is_empty() && entity["data"]["stub"] != true && entity["kind"] == "type" {
                 entity["data"]["project"] = json!(project);
             }
             self.entity(entity);
@@ -323,9 +332,11 @@ impl Model {
         self.compact(metadata)
     }
 
-    /// Drops the members no flow can pass through: those with no relationship but their
-    /// declaration, unless they are an entry. Returns how many were dropped.
+    /// Drops the members no flow can pass through (no relationship but their declaration, and not an entry): a stub's
+    /// always, an own member's only when the model would otherwise pass [`KEEP_EVERY_MEMBER_UP_TO`] entities, so class
+    /// diagrams show every member and what nothing uses can be found. Returns how many were dropped.
     fn prune(&mut self) -> usize {
+        let crowded = self.entities.len() > KEEP_EVERY_MEMBER_UP_TO;
         let mut connected: BTreeSet<String> = BTreeSet::new();
         for relationship in self
             .relationships
@@ -342,6 +353,7 @@ impl Model {
             .entities
             .iter()
             .filter(|(id, entity)| entity["kind"] == "member" && entity["data"]["entry"].is_null() && !connected.contains(*id))
+            .filter(|(_, entity)| crowded || entity["data"]["stub"] == true)
             .map(|(id, _)| id.clone())
             .collect();
         self.entities.retain(|id, _| !dropped.contains(id));
@@ -767,8 +779,8 @@ mod tests {
         );
         assert!(entity("table:[null,\"rows\"]:column:\"name\"").unwrap()["data"]["primaryKey"].is_null());
         assert!(entity("code:P:Lib.Row.Name").is_some(), "a member mapped to a column is on a flow");
-        assert!(entity("code:M:Lib.Store.Idle").is_none(), "a member on no flow is dropped");
-        assert_eq!(joined["metadata"]["pruned"], 1);
+        assert!(entity("code:M:Lib.Store.Idle").is_some(), "a member on no flow is kept while the model is small");
+        assert_eq!(joined["metadata"]["pruned"], 0);
         assert!(
             short("code:T:Lib.IStore").starts_with('e') && short("code:T:Lib.IStore").len() == 17,
             "IDs are short"

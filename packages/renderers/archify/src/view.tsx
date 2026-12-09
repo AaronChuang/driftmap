@@ -1,7 +1,7 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
 import {useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
-import {buildModel, focusDiagram, typesOf, type Model, type Row, type Type} from './model.js'
+import {buildModel, focusDiagram, placeOf as placeIn, typesOf, type Model, type Row, type Type} from './model.js'
 import {buildSequenceModel, entriesThrough, sequenceDiagram, showsActors, type Entry, type Reached, type Role} from './sequence.js'
 import {architectureDiagram, buildArchitectureModel, childrenOf, trailOf, type Drill, type Scope} from './architecture.js'
 import {
@@ -230,8 +230,7 @@ function changeNote(type: Type): string | undefined {
 
 /** Where a type is: the last part of its project or file. */
 function placeOf(type: Type): string | undefined {
-  const where = type.data.project ?? type.data.namespace
-  return typeof where === 'string' ? where.split('/').filter(Boolean).at(-1) : undefined
+  return placeIn(type.data)?.split('/').filter(Boolean).at(-1)
 }
 
 /** A list's scope, search box and items: the changed ones or all of them in a comparison. */
@@ -702,8 +701,12 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       type={pickedType}
       comparing={comparing}
       place={
-        [placeOf(pickedType), typeof pickedType.data.namespace === 'string' ? pickedType.data.namespace : ''].filter(Boolean).join(' · ') ||
-        undefined
+        [
+          String(pickedType.data.project).endsWith('.csproj') ? placeOf(pickedType) : '',
+          typeof pickedType.data.namespace === 'string' ? pickedType.data.namespace : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined
       }
       entries={entriesOf(pickedType.id)}
       member={pickedMember}
