@@ -181,9 +181,8 @@ fn javascript_advice(directories: &[String], drawn: bool) -> String {
     }
 }
 
-/// The projection to show first: the first one the repository defines that draws architecture diagrams (Driftmap's
-/// own, when it wrote them). `None` leaves the choice to the viewer, which shows nothing until one is chosen when the
-/// repository defines several.
+/// The projection to show first (`first_shown`): Driftmap's architecture diagrams when it wrote them. `None` only when
+/// the repository defines none, which leaves the viewer waiting for one.
 pub fn review_projection(root: &Path) -> Option<String> {
     let mut files: Vec<_> = DEFINITION_DIRECTORIES
         .iter()
@@ -194,10 +193,22 @@ pub fn review_projection(root: &Path) -> Option<String> {
         .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
         .collect();
     files.sort();
-    files.iter().find_map(|path| {
-        let definition: Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
-        (definition["renderer"] == "archify").then(|| definition["id"].as_str().map(str::to_owned))?
-    })
+    let definitions: Vec<Value> = files
+        .iter()
+        .filter_map(|path| serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok())
+        .collect();
+    first_shown(&definitions)
+}
+
+/// Of `definitions`, in their files' order, the first that draws architecture diagrams, else the first of any kind: a
+/// repository with its own definitions, none of them Driftmap's, still opens on one of them rather than an empty page.
+fn first_shown(definitions: &[Value]) -> Option<String> {
+    let id = |definition: &Value| definition["id"].as_str().map(str::to_owned);
+    definitions
+        .iter()
+        .filter(|definition| definition["renderer"] == "archify")
+        .find_map(id)
+        .or_else(|| definitions.iter().find_map(id))
 }
 
 /// One feature-model definition drawn by `renderer`.
@@ -386,6 +397,15 @@ mod tests {
         assert!(uses_ui_framework(&json!({"devDependencies": {"vue": "^3.4.0"}})));
         assert!(!uses_ui_framework(&json!({"dependencies": {"express": "^4.19.0"}})));
         assert!(!uses_ui_framework(&json!({"name": "tool"})));
+    }
+
+    #[test]
+    fn the_architecture_diagrams_are_shown_first_and_otherwise_the_first_definition() {
+        let graph = json!({"id": "services", "renderer": "graph"});
+        let archify = json!({"id": "architecture", "renderer": "archify"});
+        assert_eq!(first_shown(&[graph.clone(), archify]).as_deref(), Some("architecture"));
+        assert_eq!(first_shown(&[graph, json!({"id": "schema", "renderer": "erd"})]).as_deref(), Some("services"));
+        assert_eq!(first_shown(&[]), None);
     }
 
     #[test]
