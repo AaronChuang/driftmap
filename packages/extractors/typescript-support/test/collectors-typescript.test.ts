@@ -1259,6 +1259,41 @@ test('tsconfig default ambient type discovery respects installed @types packages
   context.files = context.files.filter(file => !file.startsWith('node_modules/'))
   assert.match(stringData((await collectTypeScript(context)).entities[0], 'signature'), /value: number/u)
 })
+test('a program scoped to entry points keeps the ambient type packages its tsconfig loads', async t => {
+  // As trpc's before #8118: `types` leaves out the global package, which a test file the tsconfig includes loads.
+  const context = await fixture(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []},
+        include: ['src'],
+      }),
+      'src/index.ts': 'export function open(): FixtureDisposable { return {dispose() {}} }\nexport interface Options { path: string }',
+      'src/index.test.ts': '/// <reference types="fixture-node" />\nimport "fixture-augment"\nexport {}',
+      'node_modules/@types/fixture-node/package.json': '{"name":"@types/fixture-node","types":"index.d.ts"}',
+      'node_modules/@types/fixture-node/index.d.ts': 'interface FixtureDisposable { dispose(): void }',
+      // A module only a test imports, which augments the API's own types: not a global, so it is left out.
+      'node_modules/fixture-augment/package.json': '{"name":"fixture-augment","types":"index.d.ts"}',
+      'node_modules/fixture-augment/index.d.ts': 'declare module "../../src/index" { interface Options { injected: true } }\nexport {}',
+    },
+    'typescript-public-api',
+    {tsconfig: 'tsconfig.json', entrypoints: {'.': 'src/index.ts'}},
+  )
+  context.files = context.files.filter(file => !file.startsWith('node_modules/'))
+  const state = await collectTypeScript(context)
+  assert.equal(
+    stringData(
+      state.entities.find(node => node.label === 'open'),
+      'signature',
+    ),
+    'open(): FixtureDisposable',
+  )
+  // Its globals add no declarations to the API, which only entry points give, and a test-only augmentation adds none.
+  assert.deepEqual(
+    state.entities.map(node => node.label),
+    ['Options', 'path', 'open'],
+  )
+})
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {
   await assert.rejects(
     collectTypeScript(await fixture(t, {'index.ts': 'export const x: number = "bad";'}, 'typescript-public-api')),
