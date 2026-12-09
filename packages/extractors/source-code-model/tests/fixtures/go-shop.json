@@ -1,0 +1,2698 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "method",
+        "signature": "main()",
+        "sourceHash": "3714da6143e4793a",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 14
+          },
+          "source": "main.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 28
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "go:M:example.com/shop.main",
+      "kind": "member",
+      "label": "main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "http.Handler",
+        "signature": "Router(db: *sqlx.DB)",
+        "sourceHash": "e547e3f1be4e2a79",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 19
+          },
+          "source": "admin/router.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 27
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/admin.Router",
+      "kind": "member",
+      "label": "Router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "method",
+        "returns": "chi.Router",
+        "signature": "dailyRouter(h: *handler)",
+        "sourceHash": "89b7367c8c8f1138",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 29
+          },
+          "source": "admin/router.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 33
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/admin.dailyRouter",
+      "kind": "member",
+      "label": "dailyRouter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "route": "admin/daily",
+        "signature": "daily(w: http.ResponseWriter, r: *http.Request)",
+        "sourceHash": "660a86fed63853ac"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 40
+          },
+          "source": "admin/router.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 43
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/admin.handler.daily",
+      "kind": "member",
+      "label": "daily"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlx",
+        "tables": [
+          "daily_totals"
+        ],
+        "text": "SELECT day, total FROM daily_totals WHERE day = $1"
+      },
+      "id": "go:M:example.com/shop/admin.handler.daily:sql:1",
+      "kind": "sql",
+      "label": "SELECT day, total FROM daily_totals WHERE day = $1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "route": "admin/reports",
+        "signature": "reports(w: http.ResponseWriter, r: *http.Request)",
+        "sourceHash": "dae7175d3c46dbe9"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 35
+          },
+          "source": "admin/router.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 38
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/admin.handler.reports",
+      "kind": "member",
+      "label": "reports"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlx",
+        "tables": [
+          "daily_totals"
+        ],
+        "text": "SELECT day, total FROM daily_totals ORDER BY day"
+      },
+      "id": "go:M:example.com/shop/admin.handler.reports:sql:1",
+      "kind": "sql",
+      "label": "SELECT day, total FROM daily_totals ORDER BY day"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "signature": "Register(mux: *http.ServeMux)",
+        "sourceHash": "32bf063aaba5b5a9",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 5
+          },
+          "source": "health/health.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 7
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/health.Register",
+      "kind": "member",
+      "label": "Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "route": "healthz",
+        "signature": "check(w: http.ResponseWriter, r: *http.Request)",
+        "sourceHash": "f6c2996fdf88dfeb",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 9
+          },
+          "source": "health/health.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 17
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/health.check",
+      "kind": "member",
+      "label": "check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "assembly": "net/http",
+        "category": "http",
+        "method": "GET",
+        "target": "https://status.example.com/ping"
+      },
+      "id": "go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0",
+      "kind": "external",
+      "label": "GET https://status.example.com/ping"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "route": "api/orders/:id",
+        "signature": "Get(c: *gin.Context)",
+        "sourceHash": "fd13d375b5bc9ed8"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 20
+          },
+          "source": "orders/handlers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 28
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Handler.Get",
+      "kind": "member",
+      "label": "Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "POST",
+        "memberKind": "method",
+        "route": "api/orders",
+        "signature": "Place(c: *gin.Context)",
+        "sourceHash": "a61d4c2ad14470fe"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 30
+          },
+          "source": "orders/handlers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 41
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Handler.Place",
+      "kind": "member",
+      "label": "Place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Store",
+        "signature": "NewSQLStore(db: *sql.DB)",
+        "sourceHash": "fd72c5a003cecda4",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 11
+          },
+          "source": "orders/store.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 13
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.NewSQLStore",
+      "kind": "member",
+      "label": "NewSQLStore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "*Service",
+        "signature": "NewService(store: Store)",
+        "sourceHash": "755ac1db00e21810",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 10
+          },
+          "source": "orders/service.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 12
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.NewService",
+      "kind": "member",
+      "label": "NewService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "signature": "Register(router: *gin.RouterGroup, service: *Service)",
+        "sourceHash": "0285fcd439e7e3d7",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 14
+          },
+          "source": "orders/handlers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 18
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Register",
+      "kind": "member",
+      "label": "Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "(*Order, error)",
+        "signature": "Get(id: int64)",
+        "sourceHash": "da8e07b77d9331a6"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 22
+          },
+          "source": "orders/service.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 24
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Service.Get",
+      "kind": "member",
+      "label": "Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "error",
+        "signature": "Place(order: *Order)",
+        "sourceHash": "229ef05b3064b4d2"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 14
+          },
+          "source": "orders/service.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 20
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Service.Place",
+      "kind": "member",
+      "label": "Place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "abstract": true,
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "(*Order, error)",
+        "signature": "Find(id: int64)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 18
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Store.Find",
+      "kind": "member",
+      "label": "Find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "abstract": true,
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "error",
+        "signature": "Save(order: *Order)"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 19
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.Store.Save",
+      "kind": "member",
+      "label": "Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "(*Order, error)",
+        "signature": "Find(id: int64)",
+        "sourceHash": "4e7dae36090dde83"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 15
+          },
+          "source": "orders/store.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 20
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.sqlStore.Find",
+      "kind": "member",
+      "label": "Find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "database/sql",
+        "tables": [
+          "orders"
+        ],
+        "text": "SELECT id, customer, total, status FROM orders WHERE id = $1"
+      },
+      "id": "go:M:example.com/shop/orders.sqlStore.Find:sql:1",
+      "kind": "sql",
+      "label": "SELECT id, customer, total, status FROM orders WHERE id = $1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "error",
+        "signature": "Save(order: *Order)",
+        "sourceHash": "8219aea36263c785"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 22
+          },
+          "source": "orders/store.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 25
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/orders.sqlStore.Save",
+      "kind": "member",
+      "label": "Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "database/sql",
+        "tables": [
+          "orders"
+        ],
+        "text": "INSERT INTO orders (customer, total, status) VALUES ($1, $2, $3)"
+      },
+      "id": "go:M:example.com/shop/orders.sqlStore.Save:sql:1",
+      "kind": "sql",
+      "label": "INSERT INTO orders (customer, total, status) VALUES ($1, ..."
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "error",
+        "signature": "Charge(amount: float64)",
+        "sourceHash": "187091a8e6a90cd2"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 19
+          },
+          "source": "payments/client.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 26
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/payments.Client.Charge",
+      "kind": "member",
+      "label": "Charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "assembly": "net/http",
+        "category": "http",
+        "method": "POST",
+        "target": "https://payments.example.com/charges"
+      },
+      "id": "go:M:example.com/shop/payments.Client.Charge:external:http:POST https://payments.example.com/charges:0",
+      "kind": "external",
+      "label": "POST https://payments.example.com/charges"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "*Client",
+        "signature": "NewClient()",
+        "sourceHash": "cf5eb79bc6e2a86e",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 15
+          },
+          "source": "payments/client.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 17
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/payments.NewClient",
+      "kind": "member",
+      "label": "NewClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "gin.HandlerFunc",
+        "signature": "AuthMiddleware(required: bool)",
+        "sourceHash": "825de2fa38084727",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 10
+          },
+          "source": "users/routers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 15
+          },
+          "source": "users/routers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.AuthMiddleware",
+      "kind": "member",
+      "label": "AuthMiddleware"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "(UserModel, error)",
+        "signature": "FindOne(email: string)",
+        "sourceHash": "7d963b67e6265f55",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 13
+          },
+          "source": "users/models.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 17
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.FindOne",
+      "kind": "member",
+      "label": "FindOne"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "gorm",
+        "tables": [
+          "user_models"
+        ],
+        "text": null
+      },
+      "id": "go:M:example.com/shop/users.FindOne:sql:1",
+      "kind": "sql",
+      "label": "select user_models"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "POST",
+        "memberKind": "method",
+        "route": "api/users/login",
+        "signature": "Login(c: *gin.Context)",
+        "sourceHash": "3a75edc59192569a",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 17
+          },
+          "source": "users/routers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 25
+          },
+          "source": "users/routers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.Login",
+      "kind": "member",
+      "label": "Login"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "signature": "Register(router: *gin.RouterGroup)",
+        "sourceHash": "08a818233e157ae6",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 5
+          },
+          "source": "users/routers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 8
+          },
+          "source": "users/routers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.Register",
+      "kind": "member",
+      "label": "Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "route": "api/users/:email",
+        "signature": "Retrieve(c: *gin.Context)",
+        "sourceHash": "c1f860e14d07a51c",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 27
+          },
+          "source": "users/routers.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 30
+          },
+          "source": "users/routers.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.Retrieve",
+      "kind": "member",
+      "label": "Retrieve"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "error",
+        "signature": "Save(user: *UserModel)",
+        "sourceHash": "413e57495ab00627",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 19
+          },
+          "source": "users/models.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 2,
+            "line": 21
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:M:example.com/shop/users.Save",
+      "kind": "member",
+      "label": "Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Day: string",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 11
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/admin.Report.Day",
+      "kind": "member",
+      "label": "Day"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Total: float64",
+        "type": "float64"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 12
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/admin.Report.Total",
+      "kind": "member",
+      "label": "Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "db: *sqlx.DB",
+        "type": "*sqlx.DB"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 16
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/admin.handler.db",
+      "kind": "member",
+      "label": "db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "service: *Service",
+        "type": "*Service"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 11
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Handler.service",
+      "kind": "member",
+      "label": "service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Customer: string",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 12
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Order.Customer",
+      "kind": "member",
+      "label": "Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "ID: int64",
+        "type": "int64"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 11
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Order.ID",
+      "kind": "member",
+      "label": "ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Status: Status",
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 14
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Order.Status",
+      "kind": "member",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Total: float64",
+        "type": "float64"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 13
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Order.Total",
+      "kind": "member",
+      "label": "Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "payments: *payments.Client",
+        "type": "*payments.Client"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 7
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Service.payments",
+      "kind": "member",
+      "label": "payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "store: Store",
+        "type": "Store"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 6
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.Service.store",
+      "kind": "member",
+      "label": "store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "StatusNew: Status",
+        "sourceHash": "4030e2fc5662e91d",
+        "static": true,
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 6
+          },
+          "source": "orders/models.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 29,
+            "line": 6
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.StatusNew",
+      "kind": "member",
+      "label": "StatusNew"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "StatusPlaced: Status",
+        "sourceHash": "1f936bdaf2d42c17",
+        "static": true,
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 7
+          },
+          "source": "orders/models.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 32,
+            "line": 7
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.StatusPlaced",
+      "kind": "member",
+      "label": "StatusPlaced"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "ordersTable",
+        "sourceHash": "45abb5bcbd94c4dc",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 7,
+            "line": 5
+          },
+          "source": "orders/store.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 29,
+            "line": 5
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.ordersTable",
+      "kind": "member",
+      "label": "ordersTable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "db: *sql.DB",
+        "type": "*sql.DB"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 8
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/orders.sqlStore.db",
+      "kind": "member",
+      "label": "db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "http: *http.Client",
+        "type": "*http.Client"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 12
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/payments.Client.http",
+      "kind": "member",
+      "label": "http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "memberKind": "field",
+        "signature": "baseURL",
+        "sourceHash": "226a233896549122",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 7,
+            "line": 9
+          },
+          "source": "payments/client.go"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 47,
+            "line": 9
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/payments.baseURL",
+      "kind": "member",
+      "label": "baseURL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "DB: *gorm.DB",
+        "static": true,
+        "type": "*gorm.DB"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 11
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/users.DB",
+      "kind": "member",
+      "label": "DB"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Email: string",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 7
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/users.UserModel.Email",
+      "kind": "member",
+      "label": "Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "embedded": true,
+        "memberKind": "field",
+        "signature": "gorm.Model",
+        "type": "gorm.Model"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 6
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/users.UserModel.Model",
+      "kind": "member",
+      "label": "Model"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "Name: string",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 2,
+            "line": 8
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:P:example.com/shop/users.UserModel.Name",
+      "kind": "member",
+      "label": "Name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "main",
+        "project": "go.mod",
+        "signature": "example.com/shop",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "main.go"
+        }
+      ],
+      "id": "go:T:example.com/shop",
+      "kind": "type",
+      "label": "main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "admin",
+        "project": "go.mod",
+        "signature": "example.com/shop/admin",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/admin",
+      "kind": "type",
+      "label": "admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "admin",
+        "project": "go.mod",
+        "signature": "Report",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 10
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/admin.Report",
+      "kind": "type",
+      "label": "Report"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "namespace": "admin",
+        "project": "go.mod",
+        "signature": "handler",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 15
+          },
+          "source": "admin/router.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/admin.handler",
+      "kind": "type",
+      "label": "handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "health",
+        "project": "go.mod",
+        "signature": "example.com/shop/health",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "health/health.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/health",
+      "kind": "type",
+      "label": "health"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "example.com/shop/orders",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders",
+      "kind": "type",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "Handler",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 10
+          },
+          "source": "orders/handlers.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.Handler",
+      "kind": "type",
+      "label": "Handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "Order",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 10
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.Order",
+      "kind": "type",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "Service",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 5
+          },
+          "source": "orders/service.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.Service",
+      "kind": "type",
+      "label": "Service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "Status",
+        "typeKind": "enum"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 3
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.Status",
+      "kind": "type",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "Store",
+        "typeKind": "interface"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 17
+          },
+          "source": "orders/models.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.Store",
+      "kind": "type",
+      "label": "Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Private",
+        "namespace": "orders",
+        "project": "go.mod",
+        "signature": "sqlStore",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 7
+          },
+          "source": "orders/store.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/orders.sqlStore",
+      "kind": "type",
+      "label": "sqlStore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "payments",
+        "project": "go.mod",
+        "signature": "example.com/shop/payments",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/payments",
+      "kind": "type",
+      "label": "payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "payments",
+        "project": "go.mod",
+        "signature": "Client",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 11
+          },
+          "source": "payments/client.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/payments.Client",
+      "kind": "type",
+      "label": "Client"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "users",
+        "project": "go.mod",
+        "signature": "example.com/shop/users",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/users",
+      "kind": "type",
+      "label": "users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "base": "gorm.Model",
+        "namespace": "users",
+        "project": "go.mod",
+        "signature": "UserModel",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 6,
+            "line": 5
+          },
+          "source": "users/models.go"
+        }
+      ],
+      "id": "go:T:example.com/shop/users.UserModel",
+      "kind": "type",
+      "label": "UserModel"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "go"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 5
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/health.Register\",\"5\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/health.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/orders.NewSQLStore\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.NewSQLStore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/orders.NewService\",\"1\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.NewService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 4
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/orders.Register\",\"4\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 3
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/users.AuthMiddleware\",\"3\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.AuthMiddleware"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 2
+      },
+      "from": "go:M:example.com/shop.main",
+      "id": "edge:calls:[\"go:M:example.com/shop.main\",\"go:M:example.com/shop/users.Register\",\"2\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/admin.Router",
+      "id": "edge:calls:[\"go:M:example.com/shop/admin.Router\",\"go:M:example.com/shop/admin.dailyRouter\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/admin.dailyRouter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "go:M:example.com/shop/orders.Handler.Get",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Handler.Get\",\"go:M:example.com/shop/orders.Service.Get\",\"1\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.Service.Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/orders.Handler.Get",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Handler.Get\",\"go:M:example.com/shop/users.AuthMiddleware\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.AuthMiddleware"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "go:M:example.com/shop/orders.Handler.Place",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Handler.Place\",\"go:M:example.com/shop/orders.Service.Place\",\"1\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.Service.Place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/orders.Handler.Place",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Handler.Place\",\"go:M:example.com/shop/users.AuthMiddleware\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.AuthMiddleware"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/orders.NewService",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.NewService\",\"go:M:example.com/shop/payments.NewClient\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/payments.NewClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/orders.Service.Get",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Service.Get\",\"go:M:example.com/shop/orders.Store.Find\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.Store.Find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Service.Place\",\"go:M:example.com/shop/orders.Store.Save\",\"1\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/orders.Store.Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:calls:[\"go:M:example.com/shop/orders.Service.Place\",\"go:M:example.com/shop/payments.Client.Charge\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/payments.Client.Charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/users.AuthMiddleware",
+      "id": "edge:calls:[\"go:M:example.com/shop/users.AuthMiddleware\",\"go:M:example.com/shop/users.FindOne\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.FindOne"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/users.Login",
+      "id": "edge:calls:[\"go:M:example.com/shop/users.Login\",\"go:M:example.com/shop/users.FindOne\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.FindOne"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "go:M:example.com/shop/users.Login",
+      "id": "edge:calls:[\"go:M:example.com/shop/users.Login\",\"go:M:example.com/shop/users.Save\",\"1\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "go:M:example.com/shop/users.Retrieve",
+      "id": "edge:calls:[\"go:M:example.com/shop/users.Retrieve\",\"go:M:example.com/shop/users.FindOne\",\"0\"]",
+      "kind": "calls",
+      "to": "go:M:example.com/shop/users.FindOne"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/health.check",
+      "id": "edge:contacts:[\"go:M:example.com/shop/health.check\",\"go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0\",\"\"]",
+      "kind": "contacts",
+      "to": "go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/payments.Client.Charge",
+      "id": "edge:contacts:[\"go:M:example.com/shop/payments.Client.Charge\",\"go:M:example.com/shop/payments.Client.Charge:external:http:POST https://payments.example.com/charges:0\",\"\"]",
+      "kind": "contacts",
+      "to": "go:M:example.com/shop/payments.Client.Charge:external:http:POST https://payments.example.com/charges:0"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop",
+      "id": "edge:contains:[\"go:T:example.com/shop\",\"go:M:example.com/shop.main\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop.main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin\",\"go:M:example.com/shop/admin.Router\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/admin.Router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin\",\"go:M:example.com/shop/admin.dailyRouter\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/admin.dailyRouter"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin.Report",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin.Report\",\"go:P:example.com/shop/admin.Report.Day\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/admin.Report.Day"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin.Report",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin.Report\",\"go:P:example.com/shop/admin.Report.Total\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/admin.Report.Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin.handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin.handler\",\"go:M:example.com/shop/admin.handler.daily\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/admin.handler.daily"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin.handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin.handler\",\"go:M:example.com/shop/admin.handler.reports\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/admin.handler.reports"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin.handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/admin.handler\",\"go:P:example.com/shop/admin.handler.db\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/admin.handler.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/health",
+      "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:M:example.com/shop/health.Register\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/health.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/health",
+      "id": "edge:contains:[\"go:T:example.com/shop/health\",\"go:M:example.com/shop/health.check\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/health.check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:M:example.com/shop/orders.NewSQLStore\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.NewSQLStore"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:M:example.com/shop/orders.NewService\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.NewService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:M:example.com/shop/orders.Register\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:P:example.com/shop/orders.StatusNew\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.StatusNew"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:P:example.com/shop/orders.StatusPlaced\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.StatusPlaced"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders\",\"go:P:example.com/shop/orders.ordersTable\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.ordersTable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Handler\",\"go:M:example.com/shop/orders.Handler.Get\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Handler.Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Handler\",\"go:M:example.com/shop/orders.Handler.Place\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Handler.Place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Handler",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Handler\",\"go:P:example.com/shop/orders.Handler.service\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Handler.service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Order",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Order\",\"go:P:example.com/shop/orders.Order.Customer\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Order.Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Order",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Order\",\"go:P:example.com/shop/orders.Order.ID\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Order.ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Order",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Order\",\"go:P:example.com/shop/orders.Order.Status\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Order.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Order",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Order\",\"go:P:example.com/shop/orders.Order.Total\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Order.Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Service\",\"go:M:example.com/shop/orders.Service.Get\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Service.Get"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Service\",\"go:M:example.com/shop/orders.Service.Place\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Service.Place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Service\",\"go:P:example.com/shop/orders.Service.payments\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Service.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Service\",\"go:P:example.com/shop/orders.Service.store\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.Service.store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Store",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Store\",\"go:M:example.com/shop/orders.Store.Find\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Store.Find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Store",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.Store\",\"go:M:example.com/shop/orders.Store.Save\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.Store.Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.sqlStore",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.sqlStore\",\"go:M:example.com/shop/orders.sqlStore.Find\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.sqlStore.Find"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.sqlStore",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.sqlStore\",\"go:M:example.com/shop/orders.sqlStore.Save\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/orders.sqlStore.Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.sqlStore",
+      "id": "edge:contains:[\"go:T:example.com/shop/orders.sqlStore\",\"go:P:example.com/shop/orders.sqlStore.db\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/orders.sqlStore.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/payments",
+      "id": "edge:contains:[\"go:T:example.com/shop/payments\",\"go:M:example.com/shop/payments.NewClient\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/payments.NewClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/payments",
+      "id": "edge:contains:[\"go:T:example.com/shop/payments\",\"go:P:example.com/shop/payments.baseURL\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/payments.baseURL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/payments.Client",
+      "id": "edge:contains:[\"go:T:example.com/shop/payments.Client\",\"go:M:example.com/shop/payments.Client.Charge\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/payments.Client.Charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/payments.Client",
+      "id": "edge:contains:[\"go:T:example.com/shop/payments.Client\",\"go:P:example.com/shop/payments.Client.http\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/payments.Client.http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.AuthMiddleware\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.AuthMiddleware"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.FindOne\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.FindOne"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.Login\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.Login"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.Register\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.Register"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.Retrieve\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.Retrieve"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:M:example.com/shop/users.Save\",\"member\"]",
+      "kind": "contains",
+      "to": "go:M:example.com/shop/users.Save"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:contains:[\"go:T:example.com/shop/users\",\"go:P:example.com/shop/users.DB\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/users.DB"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users.UserModel",
+      "id": "edge:contains:[\"go:T:example.com/shop/users.UserModel\",\"go:P:example.com/shop/users.UserModel.Email\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/users.UserModel.Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users.UserModel",
+      "id": "edge:contains:[\"go:T:example.com/shop/users.UserModel\",\"go:P:example.com/shop/users.UserModel.Model\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/users.UserModel.Model"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users.UserModel",
+      "id": "edge:contains:[\"go:T:example.com/shop/users.UserModel\",\"go:P:example.com/shop/users.UserModel.Name\",\"member\"]",
+      "kind": "contains",
+      "to": "go:P:example.com/shop/users.UserModel.Name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "go:P:example.com/shop/orders.Handler.service"
+      },
+      "from": "go:T:example.com/shop/orders.Handler",
+      "id": "edge:holds:[\"go:T:example.com/shop/orders.Handler\",\"go:T:example.com/shop/orders.Service\",\"service\"]",
+      "kind": "holds",
+      "to": "go:T:example.com/shop/orders.Service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "go:P:example.com/shop/orders.Order.Status"
+      },
+      "from": "go:T:example.com/shop/orders.Order",
+      "id": "edge:holds:[\"go:T:example.com/shop/orders.Order\",\"go:T:example.com/shop/orders.Status\",\"Status\"]",
+      "kind": "holds",
+      "to": "go:T:example.com/shop/orders.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "go:P:example.com/shop/orders.Service.store"
+      },
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:holds:[\"go:T:example.com/shop/orders.Service\",\"go:T:example.com/shop/orders.Store\",\"store\"]",
+      "kind": "holds",
+      "to": "go:T:example.com/shop/orders.Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "go:P:example.com/shop/orders.Service.payments"
+      },
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:holds:[\"go:T:example.com/shop/orders.Service\",\"go:T:example.com/shop/payments.Client\",\"payments\"]",
+      "kind": "holds",
+      "to": "go:T:example.com/shop/payments.Client"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.sqlStore",
+      "id": "edge:implements:[\"go:T:example.com/shop/orders.sqlStore\",\"go:T:example.com/shop/orders.Store\",\"interface\"]",
+      "kind": "implements",
+      "to": "go:T:example.com/shop/orders.Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "operation": "save"
+      },
+      "from": "go:M:example.com/shop/users.Save",
+      "id": "edge:persists:[\"go:M:example.com/shop/users.Save\",\"go:T:example.com/shop/users.UserModel\",\"save\"]",
+      "kind": "persists",
+      "to": "go:T:example.com/shop/users.UserModel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/admin.handler.daily",
+      "id": "edge:reads:[\"go:M:example.com/shop/admin.handler.daily\",\"go:P:example.com/shop/admin.handler.db\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/admin.handler.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/admin.handler.reports",
+      "id": "edge:reads:[\"go:M:example.com/shop/admin.handler.reports\",\"go:P:example.com/shop/admin.handler.db\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/admin.handler.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Handler.Get",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Handler.Get\",\"go:P:example.com/shop/orders.Handler.service\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Handler.service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Handler.Place",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Handler.Place\",\"go:P:example.com/shop/orders.Handler.service\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Handler.service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Get",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Service.Get\",\"go:P:example.com/shop/orders.Service.store\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Service.store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.Order.Total\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.Service.payments\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Service.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.Service.store\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Service.store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.StatusPlaced\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.StatusPlaced"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.Order.Customer\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.Order.ID\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.ID"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.Order.Status\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.Order.Total\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.ordersTable\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.ordersTable"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:P:example.com/shop/orders.sqlStore.db\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.sqlStore.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Save",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Save\",\"go:P:example.com/shop/orders.Order.Customer\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Customer"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Save",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Save\",\"go:P:example.com/shop/orders.Order.Status\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Save",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Save\",\"go:P:example.com/shop/orders.Order.Total\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.Order.Total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Save",
+      "id": "edge:reads:[\"go:M:example.com/shop/orders.sqlStore.Save\",\"go:P:example.com/shop/orders.sqlStore.db\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/orders.sqlStore.db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/payments.Client.Charge",
+      "id": "edge:reads:[\"go:M:example.com/shop/payments.Client.Charge\",\"go:P:example.com/shop/payments.Client.http\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/payments.Client.http"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/payments.Client.Charge",
+      "id": "edge:reads:[\"go:M:example.com/shop/payments.Client.Charge\",\"go:P:example.com/shop/payments.baseURL\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/payments.baseURL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/users.FindOne",
+      "id": "edge:reads:[\"go:M:example.com/shop/users.FindOne\",\"go:P:example.com/shop/users.DB\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/users.DB"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/users.Save",
+      "id": "edge:reads:[\"go:M:example.com/shop/users.Save\",\"go:P:example.com/shop/users.DB\",\"\"]",
+      "kind": "reads",
+      "to": "go:P:example.com/shop/users.DB"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/admin.handler.daily",
+      "id": "edge:runs:[\"go:M:example.com/shop/admin.handler.daily\",\"go:M:example.com/shop/admin.handler.daily:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "go:M:example.com/shop/admin.handler.daily:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/admin.handler.reports",
+      "id": "edge:runs:[\"go:M:example.com/shop/admin.handler.reports\",\"go:M:example.com/shop/admin.handler.reports:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "go:M:example.com/shop/admin.handler.reports:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Find",
+      "id": "edge:runs:[\"go:M:example.com/shop/orders.sqlStore.Find\",\"go:M:example.com/shop/orders.sqlStore.Find:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "go:M:example.com/shop/orders.sqlStore.Find:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.sqlStore.Save",
+      "id": "edge:runs:[\"go:M:example.com/shop/orders.sqlStore.Save\",\"go:M:example.com/shop/orders.sqlStore.Save:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "go:M:example.com/shop/orders.sqlStore.Save:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/users.FindOne",
+      "id": "edge:runs:[\"go:M:example.com/shop/users.FindOne\",\"go:M:example.com/shop/users.FindOne:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "go:M:example.com/shop/users.FindOne:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "value": "StatusPlaced"
+      },
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:sets:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.Order.Status\",\"StatusPlaced\"]",
+      "kind": "sets",
+      "to": "go:P:example.com/shop/orders.Order.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/admin",
+      "id": "edge:uses:[\"go:T:example.com/shop/admin\",\"go:T:example.com/shop/admin.handler\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/admin.handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders\",\"go:T:example.com/shop/orders.Service\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Service"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders\",\"go:T:example.com/shop/orders.Store\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Store"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.Service",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders.Service\",\"go:T:example.com/shop/orders.Order\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/orders.sqlStore",
+      "id": "edge:uses:[\"go:T:example.com/shop/orders.sqlStore\",\"go:T:example.com/shop/orders.Order\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/orders.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:T:example.com/shop/users",
+      "id": "edge:uses:[\"go:T:example.com/shop/users\",\"go:T:example.com/shop/users.UserModel\",\"parameter\"]",
+      "kind": "uses",
+      "to": "go:T:example.com/shop/users.UserModel"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/orders.Service.Place",
+      "id": "edge:writes:[\"go:M:example.com/shop/orders.Service.Place\",\"go:P:example.com/shop/orders.Order.Status\",\"\"]",
+      "kind": "writes",
+      "to": "go:P:example.com/shop/orders.Order.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "go:M:example.com/shop/users.Login",
+      "id": "edge:writes:[\"go:M:example.com/shop/users.Login\",\"go:P:example.com/shop/users.UserModel.Name\",\"\"]",
+      "kind": "writes",
+      "to": "go:P:example.com/shop/users.UserModel.Name"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "code-model/v0"
+  ]
+}

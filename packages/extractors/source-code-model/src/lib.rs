@@ -6,6 +6,7 @@
 //! (imports, packages, declared types) as far as the sources say, not by a compiler: a call whose receiver's type isn't
 //! written down where the model can see it is left out rather than guessed.
 
+mod golang;
 mod java;
 mod jvm;
 mod kotlin;
@@ -25,6 +26,7 @@ const LANGUAGES: &[(&str, &[&str], &[&str])] = &[
     ("java", jvm::EXTENSIONS, JVM_BUILDS),
     ("kotlin", jvm::EXTENSIONS, JVM_BUILDS),
     ("python", python::EXTENSIONS, python::BUILDS),
+    ("go", golang::EXTENSIONS, golang::BUILDS),
 ];
 
 const JVM_BUILDS: &[&str] = &["pom.xml", "build.gradle", "build.gradle.kts"];
@@ -41,14 +43,14 @@ pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Source code model",
-        description: "A Java, Kotlin or Python project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources",
+        description: "A Java, Kotlin, Python or Go project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources",
         schema: "architecture/v0",
         renderer: "archify",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "language": "The language to read: java or kotlin (either reads both, so calls between them resolve), or python",
+            "language": "The language to read: java or kotlin (either reads both, so calls between them resolve), python or go",
             "root": "The directory whose sources are read, relative to the repository (default: the whole repository)",
         }),
         template_inputs: Some(json!({"language": "java"})),
@@ -119,7 +121,11 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut sources = Vec::new();
     for path in files {
         let extension = path.rsplit_once('.').map(|(_, extension)| extension);
-        let skipped = *name == "python" && python::is_skipped(path);
+        let skipped = match *name {
+            "python" => python::is_skipped(path),
+            "go" => golang::is_skipped(path),
+            _ => false,
+        };
         if !path.starts_with(&prefix) || !extension.is_some_and(|e| extensions.contains(&e)) || is_test(path) || skipped {
             continue;
         }
@@ -133,6 +139,15 @@ pub fn collect(cx: &Context) -> Result<Value> {
     match *name {
         "java" | "kotlin" => jvm::model(&sources, &mut builder)?,
         "python" => python::model(&sources, &mut builder)?,
+        "go" => {
+            let mut modules = std::collections::BTreeMap::new();
+            for project in &projects {
+                if let Some(module) = golang::module_path(&cx.read_source(project)?) {
+                    modules.insert((*project).to_owned(), module);
+                }
+            }
+            golang::model(&sources, &modules, &mut builder)?;
+        }
         _ => unreachable!("every language in LANGUAGES has a model"),
     }
     // A revision with none of the language's sources under the root has no code to describe.

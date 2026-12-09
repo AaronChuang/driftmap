@@ -25,7 +25,8 @@ Use it for the class, sequence and architecture diagrams of a language without a
 compiler-based code model: Java and Kotlin, read together so calls between them
 resolve, with Spring's controllers, repositories and HTTP clients; and Python,
 with FastAPI's routes and dependencies, SQLAlchemy and SQLModel, `requests` and
-`httpx`. It needs no JDK or Python and runs nothing of the project's, so it
+`httpx`; and Go, with net/http, chi and Gin routes, `database/sql`, sqlx and
+GORM. It needs no JDK, Python or Go and runs nothing of the project's, so it
 needs no trust. For C# use [`dotnet-code-model`](dotnet-code-model.md), and for
 Angular [`typescript-code-model`](typescript-code-model.md).
 
