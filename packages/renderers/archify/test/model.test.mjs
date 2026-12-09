@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildModel, clearLabels, focusDiagram, parametersOf, typesOf} from '../node_modules/.cache/test/model.js'
+import {buildModel, clearLabels, focusDiagram, parametersOf, typesOf, unreferencedTypes} from '../node_modules/.cache/test/model.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -228,6 +228,56 @@ test('parameters read as UML writes them, from either language', () => {
     'a cancellation token is left out',
   )
   assert.equal(parametersOf('load(id: string, token?: CancellationToken)'), 'id: string')
+})
+
+test('a type nothing outside it refers to is possibly unreferenced, unless a framework or the runtime uses it', () => {
+  const type = (id, label, data = {}) => row(id, 'type', label, {typeKind: 'class', ...data})
+  const member = (id, label, data = {}) => row(id, 'member', label, {memberKind: 'method', accessibility: 'Public', ...data})
+  const model = buildModel(
+    [
+      type('Used', 'Used'),
+      member('used.go', 'go'),
+      type('Caller', 'Caller'),
+      member('caller.run', 'run', {entry: 'http'}),
+      member('caller.read', 'peek', {reads: ['read.value']}),
+      type('Lonely', 'Lonely'),
+      member('lonely.self', 'self'),
+      member('lonely.other', 'other'),
+      type('Base', 'Base'),
+      type('Child', 'Child'),
+      type('Held', 'Held'),
+      type('Read', 'Read'),
+      member('read.value', 'value', {memberKind: 'field'}),
+      type('Bean', 'Config', {annotations: ['Configuration']}),
+      type('App', 'App'),
+      member('app.main', 'main', {static: true}),
+      row('M', 'type', 'utils', {typeKind: 'module'}),
+      type('Gone', 'Gone', {}),
+      type('Port', 'Port', {typeKind: 'interface'}),
+      type('Adapter', 'Adapter'),
+      type('Reply', 'Reply'),
+      type('Shaper', 'Shaper'),
+      member('shaper.shape', 'Response', {signature: 'Response()', returns: '[]Reply'}),
+    ],
+    [
+      link('c1', 'contains', 'Used', 'used.go'),
+      link('c2', 'contains', 'Caller', 'caller.run'),
+      link('c3', 'contains', 'Lonely', 'lonely.self'),
+      link('c4', 'contains', 'Lonely', 'lonely.other'),
+      link('c5', 'contains', 'Read', 'read.value'),
+      link('c6', 'contains', 'App', 'app.main'),
+      link('x1', 'calls', 'caller.run', 'used.go', {order: 0}),
+      link('x2', 'calls', 'lonely.self', 'lonely.other', {order: 0}),
+      link('i1', 'inherits', 'Child', 'Base'),
+      link('h1', 'holds', 'Caller', 'Held', {member: 'caller.run'}),
+      link('h2', 'holds', 'Caller', 'Port', {member: 'caller.run'}),
+      link('m1', 'implements', 'Adapter', 'Port'),
+      link('c8', 'contains', 'Shaper', 'shaper.shape'),
+      link('c7', 'contains', 'Caller', 'caller.read'),
+    ],
+  )
+  assert.deepEqual([...model.unusedTypes].sort(), ['Child', 'Gone', 'Lonely', 'Shaper'], 'its own calls do not count; the others are reached or used by the runtime')
+  assert.deepEqual([...unreferencedTypes(new Map(), [])], [])
 })
 
 test('a line label covering a type moves where Archify suggests, then is left out if it still covers one', () => {

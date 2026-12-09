@@ -529,6 +529,8 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const changedTypes = comparing ? types.filter(type => type.changed).length : 0
   const [typeScope, setTypeScope] = useState<'changed' | 'all'>('changed')
   const [typeQuery, setTypeQuery] = useState('')
+  const [onlyUnused, setOnlyUnused] = useState(false)
+  const unusedTypes = useMemo(() => types.filter(type => code.unusedTypes.has(type.id)).length, [types, code])
   const [chosen, setChosen] = useState<string | null>(null)
   const [allMembers, setAllMembers] = useState(false)
   const [dimUnused, setDimUnused] = useState(true)
@@ -542,9 +544,10 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     return types.filter(
       type =>
         (!changedTypes || typeScope === 'all' || type.changed) &&
+        (!onlyUnused || code.unusedTypes.has(type.id)) &&
         (!words || `${type.label} ${placeOf(type) ?? ''}`.toLowerCase().includes(words)),
     )
-  }, [types, changedTypes, typeScope, typeQuery])
+  }, [types, changedTypes, typeScope, typeQuery, onlyUnused, code])
   const focus = (chosen && code.types.has(chosen) ? chosen : listedTypes[0]?.id) ?? null
   const classDrawn = useMemo(() => {
     if (tab !== 'class' || !focus) return undefined
@@ -890,6 +893,11 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 query={typeQuery}
                 setQuery={setTypeQuery}
               />
+              {unusedTypes ? (
+                <button type="button" className="ad-unused-filter" aria-pressed={onlyUnused} onClick={() => setOnlyUnused(!onlyUnused)}>
+                  {t(`只看可能未被引用的（${unusedTypes}）`, `Only possibly unreferenced (${unusedTypes})`)}
+                </button>
+              ) : null}
               {listedTypes.length ? (
                 <ul>
                   {listedTypes.map(type => (
@@ -899,10 +907,16 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                         className="ad-type"
                         aria-pressed={type.id === focus}
                         data-change={comparing && type.changed ? (type.status === 'unchanged' ? 'modified' : type.status) : undefined}
+                        data-unused={code.unusedTypes.has(type.id) ? '' : undefined}
                         onClick={() => choose(type.id)}
                       >
                         <span className="ad-type-name" title={type.label}>
                           {type.label}
+                          {code.unusedTypes.has(type.id) ? (
+                            <span className="ad-unused-tag" title={t('沒有其他型別引用它', 'No other type refers to it')}>
+                              {t('未被引用？', 'Unreferenced?')}
+                            </span>
+                          ) : null}
                         </span>
                         <span className="ad-type-place">
                           {[placeOf(type), comparing ? changeNote(type) : undefined].filter(Boolean).join(' · ')}
