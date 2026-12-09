@@ -31,6 +31,7 @@ pub(crate) mod process;
 mod reasons;
 mod remedies;
 mod revision;
+pub mod scope;
 pub mod sizes;
 mod stale_outputs;
 mod temporary;
