@@ -115,8 +115,10 @@ directory; its namespace is the directory from the module's root.
 
 - `type` entities for structs (`class`), interfaces, named types with constants
   declared of them (`enum`), and each package with functions or variables
-  (`typeKind` `module`). IDs name the package path: `go:T:example.com/shop/orders.Order`,
-  `go:M:example.com/shop/orders.Service.Place`, `go:P:example.com/shop/orders.Order.Status`.
+  (`typeKind` `module`). IDs name the package path:
+  `go:T:example.com/shop/orders.Order`,
+  `go:M:example.com/shop/orders.Service.Place`,
+  `go:P:example.com/shop/orders.Order.Status`.
 - Methods belong to their receiver's type wherever they are declared. An
   embedded own struct is `inherits` (its methods and fields are promoted); an
   embedded package type is `data.base`. A type `implements` an own interface by
@@ -134,12 +136,12 @@ directory; its namespace is the directory from the module's root.
   is made). `ServeMux` patterns with a method (`"GET /healthz"`) give
   `httpMethod`.
 - Statements (`sql`, `runs`) through `database/sql`'s and sqlx's `DB`, `Tx` and
-  `Conn`, constants in their text read; GORM's chains read a table from
-  `Model`, `Table` or the destination's type (`TableName()`, else the struct's
-  name in snake case and plural), writes (`persists`) through `Create`, `Save`,
-  `Delete` and `Updates`, and `Raw`/`Exec` with their SQL. Requests
-  (`external`, `contacts`) through `http.Get`, `http.Post` and a client's `Do`
-  of a request `http.NewRequest` built.
+  `Conn`, constants in their text read; GORM's chains read a table from `Model`,
+  `Table` or the destination's type (`TableName()`, else the struct's name in
+  snake case and plural), writes (`persists`) through `Create`, `Save`, `Delete`
+  and `Updates`, and `Raw`/`Exec` with their SQL. Requests (`external`,
+  `contacts`) through `http.Get`, `http.Post` and a client's `Do` of a request
+  `http.NewRequest` built.
 
 Not modeled: generics' type arguments, values that only flow through
 `interface{}`, closures stored in variables, and other routers and ORMs.

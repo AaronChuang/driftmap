@@ -8,6 +8,7 @@ import {createHosts, readLibraries} from './hosts.js'
 import {apiPackages} from './packages.js'
 import {exposed, patternMatch} from './patterns.js'
 import {buildPrograms} from './programs.js'
+import {VIRTUAL, vueScript} from '../codemodel/vue.js'
 
 /**
  * The tsconfig files `inputs.tsconfig` or `inputs.tsconfigs` select, or those nearest the entry points (with the
@@ -96,15 +97,23 @@ function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonl
   return entryFiles.flatMap(file => (file.includes('*') ? patternFiles(tracked, file) : [file]))
 }
 
-/** Tracked sources, manifests and tsconfig files: what the compiler starts from. */
-async function loadTracked(context: ExtractorContext, files: SourceFiles): Promise<void> {
+/**
+ * Tracked sources, manifests and tsconfig files: what the compiler starts from. A Vue component (`Cart.vue`) is read
+ * through its scripts, as `Cart.vue.ts` beside it: the compiler resolves `import Cart from './Cart.vue'` there, and a
+ * tsconfig's `src/**\/*` includes it.
+ */
+async function loadTracked(context: ExtractorContext, files: SourceFiles, withVue: boolean): Promise<void> {
   for (const file of context.files.toSorted()) {
+    const vue = withVue && file.endsWith('.vue')
     if (
-      (sourceExtension.test(file) || path.basename(file) === 'package.json' || /^tsconfig.*\.json$/u.test(path.basename(file))) &&
+      (sourceExtension.test(file) || vue || path.basename(file) === 'package.json' || /^tsconfig.*\.json$/u.test(path.basename(file))) &&
       !file.split('/').includes('node_modules')
     ) {
       await containedPath(context, file)
-      await files.load(path.join(files.root, file), true)
+      const absolute = path.join(files.root, file)
+      await files.load(absolute, true)
+      const text = files.texts.get(absolute)
+      if (vue && text !== undefined) files.texts.set(`${absolute}${VIRTUAL}`, vueScript(text))
     }
   }
 }
@@ -134,12 +143,18 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
   return sources.toSorted((a, b) => compareIds(a.source.fileName, b.source.fileName))
 }
 
-/** The project the definition selects; `check: false` skips type checking (see `buildPrograms`). */
-export async function projectFor(context: ExtractorContext, {check = true}: {check?: boolean} = {}): Promise<Project> {
+/**
+ * The project the definition selects; `check: false` skips type checking (see `buildPrograms`), and `vue: true` reads
+ * Vue components' scripts with it.
+ */
+export async function projectFor(
+  context: ExtractorContext,
+  {check = true, vue = false}: {check?: boolean; vue?: boolean} = {},
+): Promise<Project> {
   const options = inputs(context)
   const root = await sourcePath(context, '.')
   const files = new SourceFiles(context, root)
-  await loadTracked(context, files)
+  await loadTracked(context, files, vue)
   const entryFiles = selectedEntryFiles(options, context.files)
   const {configs, owners, adopt} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {

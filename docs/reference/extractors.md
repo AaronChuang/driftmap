@@ -889,6 +889,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `dotnet` | The .NET parts: {projects, contexts, applications, dotnet, configuration, runtime, framework}, as dotnet-feature-model takes them. |
+| `go` | The Go parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
 | `java` | The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
 | `python` | The Python parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
 | `typescript` | The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json. |
@@ -952,7 +953,7 @@ A definition to start from:
 
 ## `source-code-model`
 
-**Source code model.** A Java, Kotlin or Python project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources. See [its page](../builtins/extractors/source-code-model.md).
+**Source code model.** A Java, Kotlin, Python or Go project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources. See [its page](../builtins/extractors/source-code-model.md).
 
 - Schema: `architecture/v0`
 - Default renderer: `archify`
@@ -961,7 +962,7 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve), or python. |
+| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve), python or go. |
 | `root` | The directory whose sources are read, relative to the repository (default: the whole repository). |
 
 A definition to start from:
