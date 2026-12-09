@@ -147,9 +147,12 @@ impl Runner {
         if let Some(snapshot) = &snapshot {
             request["generations"] = json!({"file": snapshot.path()});
         }
-        let extraction = self
-            .run_request(definition, &argv, request, &placement)
+        let (extraction, warnings) = self
+            .run_request_warned(definition, &argv, request, &placement)
+            .map_err(|error| super::reasons::with_circumstance(placement.borrowed.as_deref(), error))
             .map_err(|error| super::unprepared::explain(placement.unprepared.as_deref(), error))?;
+        // What the extractor warned about without failing, among the extraction's limitations.
+        placement.limitations.extend(warnings.iter().map(super::limits::warned));
         drop(snapshot);
         self.label_changed_inputs(definition, &mut placement, &upstream_runs)?;
         let mut document = self.extraction_document(
@@ -262,16 +265,34 @@ impl Runner {
     /// Built-in and custom extractors share this path.
     pub fn run_extractor(&self, definition: &Value, argv: &[String], root: &Path, program: &Path) -> Result<Value> {
         let request = self.extractor_request(definition, root);
-        self.run_request_in(definition, argv, request, root, program)
+        Ok(self.run_request_in(definition, argv, request, root, program)?.0)
     }
 
     /// Runs an extractor placed by [`Runner::place`] with its request.
     pub(super) fn run_request(&self, definition: &Value, argv: &[String], request: Value, placement: &Placement) -> Result<Value> {
+        Ok(self.run_request_warned(definition, argv, request, placement)?.0)
+    }
+
+    /// [`Runner::run_request`], with the warnings the extractor reported.
+    fn run_request_warned(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        placement: &Placement,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let root = placement.root.clone().unwrap_or_else(|| placement.cwd.clone());
         self.run_request_in(definition, argv, request, &root, &placement.cwd)
     }
 
-    fn run_request_in(&self, definition: &Value, argv: &[String], request: Value, root: &Path, program: &Path) -> Result<Value> {
+    fn run_request_in(
+        &self,
+        definition: &Value,
+        argv: &[String],
+        request: Value,
+        root: &Path,
+        program: &Path,
+    ) -> Result<(Value, Vec<projections_extractor_sdk::Diagnostic>)> {
         let names: Vec<String> = definition["execution"]["environment"]
             .as_array()
             .map(|items| {
@@ -361,10 +382,10 @@ impl Runner {
             &output.stderr,
         );
         let bytes = output.stdout.len() as u64;
-        let extraction = super::limits::decode(definition, output.stdout)?;
+        let (extraction, warnings) = super::limits::decode(definition, &output.stdout)?;
         let entities = extraction["entities"].as_array().map_or(0, Vec::len) as u64;
         super::sizes::record(self, definition, bytes, entities);
-        Ok(extraction)
+        Ok((extraction, warnings))
     }
 
     /// The `projections` Python module's directory, unpacked in this runner's
@@ -388,9 +409,13 @@ impl Runner {
         let bytes = artifact::read_artifact(path, super::limits::MAX_OUTPUT_BYTES as usize)?;
         let written = bytes.len() as u64;
         let text = String::from_utf8(bytes).with_context(|| format!("{} is not UTF-8", path.display()))?;
-        let extraction = engine("decode", json!({"json": text}))?;
-        self.supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
-            .remove(0)
+        // As an extractor's output is read when it runs: the warnings beside it go among the limitations.
+        let (extraction, warnings) = super::extractor_output::read(&text)?;
+        let mut document = self
+            .supplied_within(id, vec![(extraction, path.to_path_buf(), Some(written))])?
+            .remove(0)?;
+        super::limits::record_warnings(&mut document, &warnings);
+        Ok(document)
     }
 
     /// The extraction document for a file to compare or show: a saved
