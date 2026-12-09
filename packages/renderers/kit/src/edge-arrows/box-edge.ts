@@ -7,8 +7,10 @@ import {sBend} from '../routes/s-bend.js'
 import {lineSpline, sampleSpline, splinePath} from '../splines.js'
 import {holding, respectsBoundaries, type ArrowBoundary} from './boundaries.js'
 import {anyInside, outward} from './boxes.js'
-import {boxEdgeTurn, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
+import {boxEdgeTurn, corridorLaneX, corridorRoute, fitTrack, type CorridorRun, type EdgeTurn} from './corridor.js'
 import {aroundCards, leastOverlap, overlapSpacing} from './around.js'
+import {centredS} from './gap-alignment.js'
+import {boundaryGaps, gapRuns, type GapRun} from './gaps.js'
 import {finishArrow} from './paths.js'
 
 /**
@@ -23,7 +25,8 @@ import {finishArrow} from './paths.js'
  * With `boundaries` (pass `BoxEdgeOptions` in place of `style`), the arrow keeps to the boundaries round cards: it
  * crosses an outline only to leave its source's boundaries or enter its target's, square to it and away from its
  * corners, never runs along one within `boundaryGutter`, never crosses a heading and passes through no other
- * boundary, going round them through the gaps between them; where no such route exists, it is routed as without them.
+ * boundary, going round them through the gaps between them, down each gap's middle (see `boundaryGaps`; `gapLanes`
+ * spreads routes sharing a gap); where no such route exists, it is routed as without them.
  *
  * @param from - The source card's box.
  * @param target - The target card's box.
@@ -71,6 +74,11 @@ export interface BoxEdgeOptions {
    * only to leave its source's or enter its target's, and headings it never crosses.
    */
   boundaries?: readonly ArrowBoundary[] | undefined
+  /**
+   * Where the arrow's runs through gaps between `boundaries` sit off each gap's centre line, by gap id, when routes
+   * share a gap (see `gapLanes`); each gap's centre line by default.
+   */
+  gapLanes?: ReadonlyMap<string, number> | undefined
 }
 
 /** A `boxEdge` arrow: its path `d`, endpoints, and the S turns a downward route takes. */
@@ -87,6 +95,8 @@ export interface BoxEdge {
   turns?: EdgeTurn[]
   /** A drafted route's run down a corridor between cards, for `corridorLanes`. */
   corridor?: CorridorRun
+  /** Its runs through the gaps between its `boundaries`, for `gapLanes`. */
+  gaps?: GapRun[]
 }
 
 /**
@@ -150,10 +160,10 @@ export function routeBoxEdge(
       options.outset ?? cardBorderOutset(),
       options.tracks ?? [],
       options.lane ?? 0,
-      options.boundaries ?? [],
+      {boundaries: options.boundaries ?? [], gapLanes: options.gapLanes ?? new Map()},
     )
   }
-  return routeWithin(from, target, obstacles, style, ports, outset, tracks, lane, [])
+  return routeWithin(from, target, obstacles, style, ports, outset, tracks, lane, {boundaries: [], gapLanes: new Map()})
 }
 
 /** A finished arrow as `boxEdge` returns it: without the spline it was drawn from. */
@@ -169,7 +179,7 @@ function routeWithin(
   outset: number,
   tracks: readonly number[],
   lane: number,
-  boundaries: readonly ArrowBoundary[],
+  {boundaries, gapLanes}: {boundaries: readonly ArrowBoundary[]; gapLanes: ReadonlyMap<string, number>},
 ): BoxEdge | BlockedBoxEdge {
   for (const box of [from, target, ...obstacles, ...boundaries]) {
     if (![box.x, box.y, box.width, box.height].every(Number.isFinite) || box.width < 0 || box.height < 0) {
@@ -211,7 +221,11 @@ function routeWithin(
   const facing = fromX === -toX && fromY === -toY ? {x: fromX, y: fromY} : undefined
   const cards = [from, to, ...obstacles]
   const turn = facing?.y === 1 ? boxEdgeTurn(start, end, cards, outset) : undefined
-  const s = facing ? sBend(start, end, facing, turn ? {band: turn.band, track: fitTrack(turn.band, tracks[0] ?? 0)} : {}) : undefined
+  const centring = {gaps: boundaryGaps(boundaries), lanes: gapLanes}
+  const sOptions = turn ? {band: turn.band, track: fitTrack(turn.band, tracks[0] ?? 0)} : {}
+  // Its run across between two boundaries down the middle of the gap between them (see `centredS`).
+  const centred = facing && centring.gaps.length ? centredS(start, end, facing, sOptions, centring) : undefined
+  const s = facing ? sBend(start, end, facing, centred?.options ?? sOptions) : undefined
   const direct = s
     ? {
         d: splinePath(
@@ -225,6 +239,7 @@ function routeWithin(
         base: {x: end.x - facing!.x * edgeArrowHeadLength, y: end.y - facing!.y * edgeArrowHeadLength},
         end,
         ...(turn ? {turns: [{start, end, axis: facing!, lead: true, band: turn.band}]} : {}),
+        ...(centred && centred.runs.length > 0 ? {gaps: centred.runs} : {}),
       }
     : arrowOf(finishArrow(start, control1, control2, end))
   // The boundaries holding either end: the route may run inside them, and crosses their outlines to leave or enter.
@@ -234,10 +249,12 @@ function routeWithin(
   const drawn = s ?? finishArrow(start, control1, control2, end).spline
   const shaft = sampleSpline(drawn, 4)
   const directKeeps = !boundaries.length || keeps(shaft.concat(direct.base))
-  if (!obstacles.length && style === 'curved' && directKeeps) return direct
+  // An S that can't lie on every gap's line it crosses is left to the grid search (see `centredS`).
+  const sKept = !centred?.deferred
+  if (!obstacles.length && style === 'curved' && directKeeps && sKept) return direct
   // The drawn route is sampled once and checked against every card (`anyInside`).
   const intersects = anyInside(shaft, obstacles, 1)
-  if (!intersects && style === 'curved' && directKeeps) return direct
+  if (!intersects && style === 'curved' && directKeeps && sKept) return direct
   // Down past a card in the way: drafted like a graph route around cards, through the corridor between columns.
   if (s && style === 'curved') {
     const corridor = corridorRoute(
@@ -251,7 +268,17 @@ function routeWithin(
       lane,
       route => keeps(sampleSpline(route, 4)),
     )
-    if (corridor) return corridor
+    // A corridor whose course passes through a gap between boundaries, down its run or across in its S bends, is left
+    // to the centred search below (`gapLegCost`).
+    const run = corridor?.corridor
+    const laneX = run ? corridorLaneX(run, lane) : 0
+    const inAGap =
+      run !== undefined &&
+      gapRuns(
+        [start, {x: start.x, y: run.top}, {x: laneX, y: run.top}, {x: laneX, y: run.bottom}, {x: end.x, y: run.bottom}, end],
+        centring.gaps,
+      ).length > 0
+    if (corridor && !inAGap) return corridor
   }
   const contacts = {
     source: [
@@ -266,7 +293,7 @@ function routeWithin(
     ],
   }
   return (
-    aroundCards([from, to, ...obstacles], obstacles, contacts, style, {boundaries, own, keeps}) ??
+    aroundCards([from, to, ...obstacles], obstacles, contacts, style, {boundaries, own, keeps, centring}) ??
     leastOverlap(obstacles, contacts, {route: direct, samples: sampleSpline(drawn, overlapSpacing)})
   )
 }
