@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 47)
+  assert.equal(allChecks.length, 48)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1486,4 +1486,36 @@ test('changes-shown fails a modified item drawn without what changed, and passes
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [skipped] = await runChecks(shownDriver([]), subject, {checks: ['changes-shown']})
   assert.equal(skipped.status, 'skip')
+})
+
+test('drawn-reported fails a renderer that painted without saying what it draws, whatever it says it draws', async () => {
+  const one = {protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'a', kind: 'item', label: 'a'}], relationships: []}
+  const comparison = {
+    protocolVersion: 0,
+    changes: [{id: 'a', collection: 'entities', before: [], after: ['a'], status: 'added', correspondence: 'none'}],
+    steps: [{changes: ['a']}],
+  }
+  const changed = {mode: 'comparison', before: {...one, entities: []}, after: one, comparison}
+  const run = async (presented, drawn, comparisonModes = ['diff', 'animated']) => {
+    const driver = {
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}, ...(drawn ? {drawn} : {})}),
+      seek: async () => ({}),
+      measure: async () => [],
+      sleep: async () => undefined,
+      state: async () => ({}),
+    }
+    const [result] = await runChecks(driver, presented, {checks: ['drawn-reported']})
+    return result
+  }
+  assert.equal((await run(changed, {items: 3, changes: 1})).status, 'pass')
+  const silent = await run(changed, undefined)
+  assert.equal(silent.status, 'fail')
+  assert.match(silent.details[0], /acknowledged painting without saying what it draws/u)
+  assert.equal((await run(changed, undefined, ['animated'])).status, 'fail')
+  // A view that aggregates can rightly draw no change for a comparison that has some.
+  assert.equal((await run(changed, {items: 3, changes: 0})).status, 'pass')
+  // One revision may draw changes it holds, such as a gallery's sample pictures.
+  assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
+  assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
+  assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
 })

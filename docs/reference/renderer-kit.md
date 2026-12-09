@@ -677,6 +677,16 @@ type ChangeClassification = "added" | "modified" | "removed" | "renamed" | "unch
 
 Identity change and content change are orthogonal; presentation folds them into one label.
 
+### `changedEnds`
+
+```ts
+changedEnds(links: Iterable<DrawnLink, any, any>): ReadonlySet<string>
+```
+
+The items a changed relationship starts or ends at. Relationships aren't counted among what a picture draws (they are
+read with what they join), so the items they join carry their change: a reader reads a rewired dependency, or a
+requirement that moved, at the cards it joins. A picture that only rewires its items still draws changes.
+
 ### `changeMark`
 
 ```ts
@@ -1495,6 +1505,32 @@ card's current scale, and the kit's arrowhead (see `arrowHead`) with its tip
 on the target card's face, the shaft running straight into the middle of
 its base.
 
+### `drawnItem`
+
+```ts
+drawnItem(changed: boolean, drawn?: boolean): DrawnSize
+```
+
+What one thing a person reads on its own (a card, a row, a fold) draws: one item, a change when `changed`; while it
+isn't `drawn` (a card a closed fold hides, one wholly faded out), nothing (`nothingDrawn`), rather than no size at all,
+so a picture whose every item is hidden still says what it draws.
+
+### `DrawnLink`
+
+```ts
+interface DrawnLink extends DrawnRow
+```
+
+A drawn relationship between two drawn items, by their IDs, with its change.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fromId` | `fromId: string` | The ID of the drawn item the relationship starts at. |
+| `id` | `id: string` | What the row draws, as its card's or row's ID: a row drawn twice counts once. |
+| `renamed` | `renamed?: boolean \| undefined` | Whether it was renamed, which draws it as a change too. |
+| `status` | `status: ChangeStatus` | Its change: anything but `unchanged` draws it as a change. |
+| `toId` | `toId: string` | The ID of the drawn item the relationship ends at. |
+
 ### `DrawnRow`
 
 ```ts
@@ -1518,6 +1554,15 @@ drawnSize(rows: Iterable<DrawnRow, any, any>, holdsChanges?: (id: string) => boo
 The size of a picture that lays out `rows`: each row once (by ID), a fold or summary card counting as one however
 many items it stands for. A row is drawn as a change when it is changed or renamed (`isChanged`), or when
 `holdsChanges` says it presents changes folded into it (an unchanged card that says `3 changes below`).
+
+### `drawsChange`
+
+```ts
+drawsChange(change: "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined | { renamed?: boolean | undefined; status: ChangeStatus }, mark?: "added" | "modified" | "removed" | "renamed" | "unchanged" | { renamed?: boolean | undefined; status: ChangeStatus }, holdsChanges?: boolean): boolean
+```
+
+Whether a kit primitive (a card, row, group or fold) is drawn as a change, for what the picture draws (`drawnSize`):
+when its change or its diff mark is anything but unchanged, or it presents changes drawn inside it (`holdsChanges`).
 
 ### `ease`
 
@@ -5199,6 +5244,14 @@ Props of `DataTable`.
 | `sort` | `sort?: TableSort` | The sort; the rows' own order when `null` or absent. |
 | `tone` | `tone?: (item: T) => Tone` | A row's tone (`Tone`), from the version it shows: `quiet` mutes a lesser row's text, `flag` sets a flagged row's text semibold. A changed cell's value change keeps its own colors. |
 
+### `DrawnContext`
+
+```ts
+DrawnContext(props: ProviderProps<((part: string, size: DrawnSize | undefined) => void) | undefined>): ReactNode
+```
+
+The shell's reporter of what the picture draws; absent outside a kit renderer.
+
 ### `EdgeArrowMarker`
 
 ```ts
@@ -5259,7 +5312,7 @@ and `children` explaining why, for example that a search matched nothing.
 ### `EntityCard`
 
 ```ts
-EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, children }: EntityCardProps): Element
+EntityCard({ id, label, titleFont, kind, icon, subtitle, subtitleFont, aside, identifier, selected, onSelect, change, emphasis, mark, presence, holdsChanges, joinsChanges, children }: EntityCardProps): Element
 ```
 
 One entity as a card: a unit the host rings on hover, focus and selection, a button that selects it, its name and
@@ -5287,6 +5340,7 @@ Props of `EntityCard`: one entity's card, its selection and its change.
 | `icon` | `icon?: "application" \| "bytecode" \| "command" \| "credential" \| "event" \| "file" \| "host" \| "job" \| "module" \| "namespace" \| "network" \| "other" \| "package" \| "page" \| "plugin" \| "policy" \| "process" \| "route" \| "schema" \| "setting" \| "symbol" \| "table" \| "workload" \| undefined` | The subject icon for that kind (`job`, `package`, `route`), small and muted before the kind word, in its color, so the eye lands on what kind of thing changed before reading. Decorative: drawn only beside a `kind`, never instead of it, and hidden from assistive technology, which reads the word. A name outside `subjectIconNames` draws nothing. |
 | `id` | `id: string` | The selection ID: the card's `data-entity-id`. |
 | `identifier` | `identifier?: string` | A code name shown under the label in the monospace font, usually the entity's ID. |
+| `joinsChanges` | `joinsChanges?: boolean \| undefined` | A changed relationship the picture draws starts or ends at it (the kit's `changedEnds`): the card is read with that change, so it counts among what the picture draws as changes, though its own look doesn't change. |
 | `kind` | `kind?: ReactNode` | What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. |
 | `label` | `label: ReactNode` | The entity's name, as text or as a `ValueChange` in the diff: the card's `title`, which leads it. Text wraps only between its words (`BreakableText`), a word too long for the card cut with an ellipsis. |
 | `mark` | `mark?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| { renamed?: boolean \| undefined; status: ChangeStatus }` | In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). |
@@ -5676,6 +5730,15 @@ What one cell holds: whether something is there, its change, and anything its he
 | `change` | `change?: "added" \| "modified" \| "removed" \| "renamed" \| "unchanged" \| undefined` | The cell's own change: it arrives or leaves while its row and column stay. |
 | `content` | `content?: ReactNode` | What tells the cell apart beyond its headings; a mark is drawn when there is nothing to show. |
 | `title` | `title?: string` | The cell's whole name, for a pointer and assistive technology (its headings needn't repeat it on screen). |
+
+### `matrixDrawn`
+
+```ts
+matrixDrawn(rows: MatrixAxis, columns: MatrixAxis | undefined, changeOf: (row: string, column: string | undefined) => "added" | "modified" | "removed" | "renamed" | "unchanged" | undefined): { changes: number; items: number }
+```
+
+What a grid draws (`DrawnSize`): each value along its axes once, a row read with its cells, so a row is a change when
+its value or any of its cells is, and a column when its value is.
 
 ### `MatrixGrid`
 
@@ -6178,6 +6241,17 @@ position; they all need rows keyed by identity and relationships resolved to
 those rows. `presence` defaults to linear fades; staged renderers pass their
 timeline's presence instead.
 
+### `useDrawnItem`
+
+```ts
+useDrawnItem(changed: boolean, drawn?: boolean): void
+```
+
+Reports one thing this component draws for a person to read on its own (a card, a row, a fold), drawn as a change
+when `changed` (`drawsChange`), while `drawn`: a card a closed fold hides, say, isn't drawn, and reports that it draws
+nothing (`drawnItem`). The kit's cards, table rows, groups and folds report themselves so; a renderer's own primitives
+call it too.
+
 ### `useDrawnPart`
 
 ```ts
@@ -6187,6 +6261,16 @@ useDrawnPart(size: DrawnSize | undefined): void
 Reports `size` (see `drawnSize`) as what this component draws of the pane's picture, until it unmounts or reports
 `undefined`. A component that lays out what the renderer draws calls it, as the graph canvas does; the shell sends
 the total of every part. Reported as the layout commits, so the host has it before the paint is acknowledged.
+
+### `useDrawnWithin`
+
+```ts
+useDrawnWithin(drawn: boolean): ((part: string, size: DrawnSize | undefined) => void) | undefined
+```
+
+The reporter for what a part holds (`DrawnContext`): its own while it is `drawn`, and none while it is hidden (a
+card a closed fold takes, or one wholly faded out), so the tables, grids and parts mounted inside a hidden card
+aren't counted among what the picture draws.
 
 ### `useFitScale`
 
