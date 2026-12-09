@@ -47,6 +47,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Query"
+        ],
         "memberKind": "method",
         "returns": "List<Order>",
         "signature": "List<Order> findByCustomer(String customer)"
@@ -110,6 +113,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Internal",
+        "annotations": [
+          "Scheduled"
+        ],
         "entry": "background",
         "memberKind": "method",
         "returns": "void",
@@ -172,6 +178,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Override"
+        ],
         "memberKind": "method",
         "returns": "List<Order>",
         "signature": "List<Order> byCustomer(String customer)",
@@ -203,6 +212,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Override"
+        ],
         "memberKind": "method",
         "returns": "Order",
         "signature": "Order find(long id)",
@@ -234,6 +246,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Override"
+        ],
         "memberKind": "method",
         "returns": "Order",
         "signature": "Order place(Order order)",
@@ -374,6 +389,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "GetMapping"
+        ],
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -408,6 +426,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "PostMapping"
+        ],
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -442,6 +463,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "RequestMapping"
+        ],
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -948,6 +972,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Component"
+        ],
         "namespace": "shop.client",
         "project": "pom.xml",
         "signature": "PaymentClient",
@@ -1089,6 +1116,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Service"
+        ],
         "namespace": "shop.service",
         "project": "pom.xml",
         "signature": "DefaultOrderService",
@@ -1135,6 +1165,10 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "RestController",
+          "RequestMapping"
+        ],
         "namespace": "shop.web",
         "project": "pom.xml",
         "signature": "OrderController",

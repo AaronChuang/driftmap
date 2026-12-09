@@ -14,6 +14,10 @@ export const codeModelDataRules = [
       project: {type: 'string', description: 'The project it belongs to (joined models).'},
       stub: {type: 'boolean', description: "Whether it stands for a referenced project's type, until that project's model is joined."},
       assembly: {type: 'string', description: 'The assembly or package a stub comes from.'},
+      annotations: {
+        type: 'strings',
+        description: 'The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.',
+      },
     },
   },
   {
@@ -39,6 +43,10 @@ export const codeModelDataRules = [
       route: {type: 'string', description: "The route a web action answers, without the application's path base (`api/orders/{id}`)."},
       httpMethod: {type: 'string', description: 'The HTTP method a web action answers, when it names one.'},
       reads: {type: 'strings', description: 'The IDs of the members it reads (joined models).'},
+      annotations: {
+        type: 'strings',
+        description: 'The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.',
+      },
       stub: {type: 'boolean', description: "Whether it stands for a referenced project's member."},
       assembly: {type: 'string', description: 'The assembly or package a stub comes from.'},
     },

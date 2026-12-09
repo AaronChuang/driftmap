@@ -21,6 +21,7 @@ The engine checks every typed field, and reports a violation at its path. Other 
 | `type` | `data.project` | string |  | The project it belongs to (joined models). |
 | `type` | `data.stub` | boolean |  | Whether it stands for a referenced project's type, until that project's model is joined. |
 | `type` | `data.assembly` | string |  | The assembly or package a stub comes from. |
+| `type` | `data.annotations` | array of string |  | The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by. |
 | `member` | `data.memberKind` | `"field"` or `"property"` or `"event"` or `"constructor"` or `"method"` |  | What kind of member. |
 | `member` | `data.signature` | string |  | Its declaration as the language writes it. |
 | `member` | `data.type` | string |  | A field's, property's or event's type. |
@@ -31,6 +32,7 @@ The engine checks every typed field, and reports a violation at its path. Other 
 | `member` | `data.route` | string |  | The route a web action answers, without the application's path base (`api/orders/{id}`). |
 | `member` | `data.httpMethod` | string |  | The HTTP method a web action answers, when it names one. |
 | `member` | `data.reads` | array of string |  | The IDs of the members it reads (joined models). |
+| `member` | `data.annotations` | array of string |  | The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by. |
 | `member` | `data.stub` | boolean |  | Whether it stands for a referenced project's member. |
 | `member` | `data.assembly` | string |  | The assembly or package a stub comes from. |
 | `sql` | `data.api` | string |  | The API that runs it: `ef`, `dapper` or `command`. |

@@ -46,6 +46,14 @@ internal static class CodeModel
             if (!entities.Add(id)) return;
             data["accessibility"] = symbol.DeclaredAccessibility.ToString();
             if (symbol.IsStatic) data["static"] = true;
+            // Its attributes' names (`Required` for RequiredAttribute): a renderer tells by them what a framework fills or calls.
+            var attributes = symbol.GetAttributes()
+                .Select(attribute => attribute.AttributeClass?.Name)
+                .OfType<string>()
+                .Select(name => name.EndsWith("Attribute", StringComparison.Ordinal) ? name[..^"Attribute".Length] : name)
+                .Distinct()
+                .ToArray();
+            if (attributes.Length > 0) data["annotations"] = attributes;
             var node = graph.Add(id, kind, symbol.Name, data);
             node.Evidence = symbol.Locations.Where(location => location.IsInSource).Select(location =>
             {

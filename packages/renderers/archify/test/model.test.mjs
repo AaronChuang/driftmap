@@ -130,21 +130,46 @@ test('private and internal members nothing reaches are possibly unused, and the 
       member('t.dunder', '__repr__'),
       member('t.entry', 'handle', {entry: {kind: 'http'}}),
       member('t.reader', 'reader', {accessibility: 'Public', reads: ['t.read']}),
+      member('t.bean', 'clock', {annotations: ['Bean']}),
+      member('t.override', 'quiet', {annotations: ['Override', 'Deprecated']}),
+      member('t.main', 'Main', {static: true}),
+      row('E', 'type', 'Order', {typeKind: 'class', annotations: ['Entity']}),
+      member('e.id', 'id', {memberKind: 'field'}),
+      member('e.audit', 'audit'),
     ],
     [
       link('k0', 'contains', 'A', 'a.hook'),
-      ...['t.run', 't.called', 't.read', 't.lonely', 't.internal', 't.hook', 't.ctor', 't.init', 't.dunder', 't.entry', 't.reader'].map(
-        (id, index) => link(`k${index + 1}`, 'contains', 'T', id),
-      ),
+      link('e1', 'contains', 'E', 'e.id'),
+      link('e2', 'contains', 'E', 'e.audit'),
+      ...[
+        't.run',
+        't.called',
+        't.read',
+        't.lonely',
+        't.internal',
+        't.hook',
+        't.ctor',
+        't.init',
+        't.dunder',
+        't.entry',
+        't.reader',
+        't.bean',
+        't.override',
+        't.main',
+      ].map((id, index) => link(`k${index + 1}`, 'contains', 'T', id)),
       link('i', 'inherits', 'T', 'A'),
       link('c', 'calls', 't.run', 't.called', {order: 0}),
     ],
   )
-  assert.deepEqual([...model.unused].sort(), ['t.internal', 't.lonely'])
+  assert.deepEqual(
+    [...model.unused].sort(),
+    ['e.audit', 't.internal', 't.lonely', 't.override'],
+    'a neutral annotation keeps the mark; a framework one, an entity field and Main do not',
+  )
   const service = focusDiagram(model, 'T', {allMembers: true}).diagram.types.find(type => type.label === 'Service')
   const dimmed = [...(service.attributes ?? []), ...service.methods].filter(each => each.dimmed).map(each => each.name)
-  assert.deepEqual(dimmed.sort(), ['helper', 'lonely'])
-  assert.equal(focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).unused, 2, 'counted whether dimmed or not')
+  assert.deepEqual(dimmed.sort(), ['helper', 'lonely', 'quiet'])
+  assert.equal(focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).unused, 3, 'counted whether dimmed or not')
   const plain = focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).diagram.types.find(type => type.label === 'Service')
   assert.equal(
     plain.methods.some(each => each.dimmed),

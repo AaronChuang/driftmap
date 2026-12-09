@@ -288,6 +288,8 @@ class Model {
     }
     data.accessibility = accessibility(node)
     if (hasModifier(node, ts.SyntaxKind.StaticKeyword)) data.static = true
+    const annotations = decoratorNames(node)
+    if (annotations.length) data.annotations = annotations
     if (isReactComponent(node)) data.component = 'react'
     const text = body(node)
     if (text !== undefined) data.sourceHash = digest(text)
@@ -979,6 +981,16 @@ function decorators(node: ts.Node): Decorator[] {
     return [
       {name: call.expression.text, arguments: call.arguments, options: first && ts.isObjectLiteralExpression(first) ? first : undefined},
     ]
+  })
+}
+
+/** The names of a declaration's decorators, called or not (`Input` for `@Input()`): a renderer tells by them what a framework calls or fills. */
+function decoratorNames(node: ts.Node): string[] {
+  if (!ts.canHaveDecorators(node)) return []
+  return (ts.getDecorators(node) ?? []).flatMap(decorator => {
+    const callee = ts.isCallExpression(decorator.expression) ? decorator.expression.expression : decorator.expression
+    const name = ts.isIdentifier(callee) ? callee.text : ts.isPropertyAccessExpression(callee) ? callee.name.text : undefined
+    return name ? [name] : []
   })
 }
 

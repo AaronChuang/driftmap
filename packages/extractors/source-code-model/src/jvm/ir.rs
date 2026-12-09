@@ -66,6 +66,7 @@ pub struct Field {
     /// The digest of its declaration's text, when it has code (an initializer).
     pub hash: Option<String>,
     pub signature: String,
+    pub annotations: Vec<Annotation>,
 }
 
 pub struct Parameter {

@@ -49,6 +49,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "post"
+        ],
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -84,6 +87,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "get"
+        ],
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -357,6 +363,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "shared_task"
+        ],
         "entry": "background",
         "memberKind": "method",
         "returns": "None",

@@ -66,16 +66,91 @@ const USES = new Set(['calls', 'requests', 'reads', 'writes', 'sets', 'assigns']
 const HIDDEN = new Set(['Private', 'Internal', 'ProtectedAndInternal'])
 
 /**
- * Names frameworks and runtimes call by convention, which no relationship shows: Go's `init` and `main`, Java's
- * serialization fields, Python's dunder methods, Angular's lifecycle hooks and Vue's `setup`.
+ * Names frameworks and runtimes call by convention, which no relationship shows: Go's `init` and `main`, a C#
+ * program's `Main`, Java's serialization hooks and fields, Python's dunder methods, Angular's lifecycle hooks and Vue's
+ * `setup`.
  */
-const CALLED_BY_CONVENTION = /^(?:init|main|setup|serialVersionUID|__\w+__|ng[A-Z]\w*)$/u
+const CALLED_BY_CONVENTION =
+  /^(?:init|main|Main|setup|serialVersionUID|readObject|writeObject|readObjectNoData|readResolve|writeReplace|__\w+__|ng[A-Z]\w*)$/u
+
+/**
+ * Annotations, attributes and decorators that say nothing about who uses a member. Any other one (`@Bean`,
+ * `@PostConstruct`, `@Autowired`, `@JsonProperty`, `@field_validator`, `[JsonInclude]`, `@Input`, `@ViewChild`) means a
+ * framework calls, fills or reads it, so the member is not possibly unused.
+ */
+const NEUTRAL_ANNOTATIONS = new Set([
+  // Java and Kotlin
+  'Override',
+  'Deprecated',
+  'SuppressWarnings',
+  'SafeVarargs',
+  'Nullable',
+  'NonNull',
+  'NotNull',
+  'Nonnull',
+  'Transient',
+  'JvmStatic',
+  'JvmOverloads',
+  'Synchronized',
+  'Throws',
+  // Python
+  'staticmethod',
+  'classmethod',
+  'abstractmethod',
+  'override',
+  // C#
+  'Obsolete',
+  'Pure',
+  'MethodImpl',
+  'DebuggerStepThrough',
+  'DebuggerHidden',
+  'CompilerGenerated',
+  'ExcludeFromCodeCoverage',
+  'SuppressMessage',
+  'MemberNotNull',
+  'NotNullWhen',
+  'MaybeNullWhen',
+  'AllowNull',
+  'DisallowNull',
+])
+
+/**
+ * Type annotations under which a framework reads and writes the fields: Lombok's generated accessors, JPA and document
+ * mappings, configuration binding and serialization.
+ */
+const FIELDS_USED_BY = new Set([
+  'Data',
+  'Getter',
+  'Setter',
+  'Value',
+  'Builder',
+  'SuperBuilder',
+  'AllArgsConstructor',
+  'RequiredArgsConstructor',
+  'NoArgsConstructor',
+  'ToString',
+  'EqualsAndHashCode',
+  'Entity',
+  'Embeddable',
+  'MappedSuperclass',
+  'Document',
+  'Table',
+  'ConfigurationProperties',
+  'Serializable',
+  'DataContract',
+])
+
+/** A declaration's annotations, attributes or decorators, as the extractor names them. */
+function annotationsOf(data: Record<string, unknown>): string[] {
+  return Array.isArray(data.annotations) ? data.annotations.filter((each): each is string => typeof each === 'string') : []
+}
 
 /**
  * The private and internal members nothing in the model calls, reads, writes or assigns: not an entry, a
  * constructor, a component, a name a framework calls by convention, nor one a supertype declares (an override or an
- * implementation is called through its supertype). A static reading can't see reflection, serialization or a
- * container wiring things up, so these are possibly unused, not unused.
+ * implementation is called through its supertype); nor one a framework uses, as its annotations say, or a field of a
+ * type whose annotations hand its fields to one. A static reading can't see all reflection, serialization or a container
+ * wiring things up, so these are possibly unused, not unused.
  */
 export function possiblyUnused(types: Map<string, Type>, relationships: readonly Row[], supertypes: Map<string, Set<string>>): Set<string> {
   const used = new Set<string>()
@@ -105,6 +180,7 @@ export function possiblyUnused(types: Map<string, Type>, relationships: readonly
   const unused = new Set<string>()
   for (const type of types.values()) {
     if (type.data.typeKind === 'interface') continue
+    const fieldsUsed = annotationsOf(type.data).some(name => FIELDS_USED_BY.has(name))
     for (const member of type.members) {
       const data = member.data
       if (
@@ -115,6 +191,8 @@ export function possiblyUnused(types: Map<string, Type>, relationships: readonly
         data.entry !== undefined ||
         data.component !== undefined ||
         CALLED_BY_CONVENTION.test(member.label) ||
+        annotationsOf(data).some(name => !NEUTRAL_ANNOTATIONS.has(name)) ||
+        (fieldsUsed && ['field', 'property'].includes(String(data.memberKind))) ||
         declaredAbove(type, member.label)
       ) {
         continue

@@ -48,7 +48,12 @@
                           "description": "Whether it stands for a referenced project's type, until that project's model is joined.",
                           "type": "boolean"
                         },
-                        "assembly": {"description": "The assembly or package a stub comes from.", "type": "string"}
+                        "assembly": {"description": "The assembly or package a stub comes from.", "type": "string"},
+                        "annotations": {
+                          "description": "The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        }
                       }
                     }
                   }
@@ -92,6 +97,11 @@
                         },
                         "reads": {
                           "description": "The IDs of the members it reads (joined models).",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "annotations": {
+                          "description": "The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.",
                           "type": "array",
                           "items": {"type": "string"}
                         },

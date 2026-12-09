@@ -109,6 +109,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Query"
+        ],
         "memberKind": "method",
         "returns": "List<Order>",
         "signature": "findByCustomer(customer: String): List<Order>"
@@ -184,6 +187,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Scheduled"
+        ],
         "entry": "background",
         "memberKind": "method",
         "returns": "Unit",
@@ -409,6 +415,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "GetMapping"
+        ],
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -443,6 +452,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "PostMapping"
+        ],
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -840,6 +852,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Component"
+        ],
         "namespace": "shop.client",
         "project": "build.gradle.kts",
         "sealed": true,
@@ -985,6 +1000,9 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "Service"
+        ],
         "namespace": "shop.service",
         "project": "build.gradle.kts",
         "sealed": true,
@@ -1032,6 +1050,10 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "annotations": [
+          "RestController",
+          "RequestMapping"
+        ],
         "namespace": "shop.web",
         "project": "build.gradle.kts",
         "sealed": true,

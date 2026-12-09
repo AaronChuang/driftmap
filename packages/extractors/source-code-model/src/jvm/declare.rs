@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use super::constant_of;
 use super::index::{Index, named_types};
-use super::ir::{Expr, Field, Method, Span};
+use super::ir::{Annotation, Expr, Field, Method, Span};
 use super::spring;
 use crate::model::Builder;
 
@@ -51,6 +51,7 @@ fn ty(index: &Index<'_>, builder: &mut Builder, at: usize) {
     if ty.is_final {
         data["sealed"] = json!(true);
     }
+    annotate(&mut data, &ty.annotations);
     heritage(index, builder, at, &mut data);
     builder.entity(&info.id, "type", &ty.name, data, evidence(&file.path, ty.span, false));
     if let Some(outer) = info.outer {
@@ -127,6 +128,7 @@ fn field(index: &Index<'_>, builder: &mut Builder, at: usize, field: &Field) {
     if let Some(hash) = &field.hash {
         data["sourceHash"] = json!(hash);
     }
+    annotate(&mut data, &field.annotations);
     builder.entity(
         &id,
         "member",
@@ -160,6 +162,7 @@ fn method(index: &Index<'_>, builder: &mut Builder, at: usize, method: &Method, 
     if let Some(hash) = &method.hash {
         data["sourceHash"] = json!(hash);
     }
+    annotate(&mut data, &method.annotations);
     let label = if constructor { info.ty.name.as_str() } else { method.name.as_str() };
     builder.entity(
         id,
@@ -176,6 +179,13 @@ fn method(index: &Index<'_>, builder: &mut Builder, at: usize, method: &Method, 
                 builder.link("uses", &info.id, &index.types[target].id, "parameter", json!({}));
             }
         }
+    }
+}
+
+/// The names of a declaration's annotations, when it has any: a renderer tells by them what a framework calls or fills.
+fn annotate(data: &mut Value, annotations: &[Annotation]) {
+    if !annotations.is_empty() {
+        data["annotations"] = json!(annotations.iter().map(|a| a.name.as_str()).collect::<Vec<_>>());
     }
 }
 

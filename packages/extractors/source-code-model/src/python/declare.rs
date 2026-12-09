@@ -220,6 +220,10 @@ fn function(index: &Index<'_>, builder: &mut Builder, routes: &Routes, module: u
     if let Some(returns) = &function.returns_text {
         data["returns"] = json!(returns);
     }
+    let annotations: Vec<String> = function.decorators.iter().filter_map(decorator_name).collect();
+    if !annotations.is_empty() {
+        data["annotations"] = json!(annotations);
+    }
     let decorated = |name: &str| function.decorators.iter().any(|d| d.dotted().is_some_and(|n| n == name));
     if class.is_none() || decorated("staticmethod") || decorated("classmethod") {
         data["static"] = json!(true);
@@ -265,4 +269,14 @@ fn mentioned(expr: &Expr) -> Vec<Expr> {
         Expr::Name(_) | Expr::Attr(..) if expr.dotted().is_some() => vec![expr.clone()],
         _ => expr.children().into_iter().flat_map(mentioned).collect(),
     }
+}
+
+/// A decorator's last name, called or not: `field_validator` for `@field_validator("name")`, `cached` for
+/// `@functools.cached`. A renderer tells by it what a framework calls.
+fn decorator_name(decorator: &Expr) -> Option<String> {
+    let named = match decorator {
+        Expr::Call(callee, _) => callee.dotted(),
+        other => other.dotted(),
+    }?;
+    Some(named.rsplit('.').next().unwrap_or(&named).to_owned())
 }

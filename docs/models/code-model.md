@@ -49,15 +49,19 @@ database or sends out of the process.
 
 ## Entities
 
-| Kind       | What it is                                                                         | `data`                                                                                                                                                                                                                           |
-| ---------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model)                                                                                                  |
-| `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model) |
-| `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                       |
-| `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                 |
+| Kind       | What it is                                                                         | `data`                                                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model); `annotations`                                                                                                  |
+| `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
+| `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                                      |
+| `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                                |
 
 Every entity also carries `accessibility`, and `stub` and `assembly` when it
 stands for a referenced project's symbol.
+
+`annotations` names a type's or member's annotations, attributes or decorators
+(`Entity`, `Bean`, `JsonInclude`, `Input`), without arguments: what tells that a
+framework calls, fills or reads it.
 
 A method's or property's `evidence` holds `declaration` (its first line and
 column) and `declaration-end` (its last line): a renderer reads its text from

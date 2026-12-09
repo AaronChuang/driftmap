@@ -192,6 +192,7 @@ impl<'s> Reader<'s> {
                         span: span(parameter),
                         hash: None,
                         signature: format!("{type_text} {component}"),
+                        annotations: self.annotations(parameter),
                     });
                 }
             }
@@ -246,6 +247,7 @@ impl<'s> Reader<'s> {
                         span: span(node),
                         hash: None,
                         signature: name.to_owned(),
+                        annotations: Vec::new(),
                     });
                 }
             }
@@ -279,6 +281,7 @@ impl<'s> Reader<'s> {
                 initializer,
                 span: span(node),
                 signature: format!("{type_text} {name}"),
+                annotations: self.annotations(node),
             });
         }
     }
