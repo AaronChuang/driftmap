@@ -152,6 +152,8 @@ async function modelOf(t: {after: (fn: () => Promise<void>) => void}, files: Rec
   }
   const extraction = await collectTypeScript(context)
   return {
+    root,
+    text: JSON.stringify(extraction),
     entity: (id: string): Entity | undefined => extraction.entities.find(item => item.id === id),
     edge: (kind: string, from: string, to: string): Relationship | undefined =>
       extraction.relationships.find(item => item.kind === kind && item.from === from && item.to === to),
@@ -162,6 +164,22 @@ async function modelOf(t: {after: (fn: () => Promise<void>) => void}, files: Rec
         .toSorted(),
   }
 }
+
+test('a type from a module the file does not import names no host directory', async t => {
+  const {root, text, entity} = await modelOf(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, target: 'es2022'}, include: ['src']}),
+      'src/user.ts': 'export class User { name = "" }\n',
+      'src/factory.ts': 'import {User} from "./user"\nexport function make() { return new User() }\n',
+      'src/shop.ts': 'import {make} from "./factory"\nexport class Shop { owner = make()\n  first() { return [make()] } }\n',
+    },
+    'tsconfig.json',
+  )
+  assert.equal(text.includes(root) || text.includes(root.split(path.sep).join('/')), false)
+  assert.equal(entity('ts:P:src/shop.ts#Shop.owner')?.data?.type, 'User')
+  assert.equal(entity('ts:M:src/shop.ts#Shop.first')?.data?.returns, 'User[]')
+})
 
 test('a Vue component script is read at its own positions, and its template events and tags', () => {
   const component =

@@ -282,9 +282,9 @@ class Model {
     const data: Data = {memberKind: memberKind(node), signature: signature(node, name, checker)}
     if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node) || ts.isFunctionDeclaration(node)) {
       const callSignature = checker.getSignatureFromDeclaration(node)
-      if (callSignature) data.returns = checker.typeToString(checker.getReturnTypeOfSignature(callSignature))
+      if (callSignature) data.returns = typeText(checker, checker.getReturnTypeOfSignature(callSignature))
     } else if (!ts.isConstructorDeclaration(node)) {
-      data.type = checker.typeToString(typeOf(checker, node))
+      data.type = typeText(checker, typeOf(checker, node))
     }
     data.accessibility = accessibility(node)
     if (hasModifier(node, ts.SyntaxKind.StaticKeyword)) data.static = true
@@ -881,7 +881,23 @@ function signature(node: Member, name: string, checker: ts.TypeChecker): string 
     )
     return `${name}(${parameters.join(', ')})`
   }
-  return `${name}: ${checker.typeToString(typeOf(checker, node))}`
+  return `${name}: ${typeText(checker, typeOf(checker, node))}`
+}
+
+/**
+ * A type's text. A type from a module the file doesn't import is written with the module's absolute path
+ * (`import("/home/amy/shop/src/user").User`): that path is left out (`User`), so the model names no host directory.
+ */
+function typeText(checker: ts.TypeChecker, type: ts.Type): string {
+  return checker
+    .typeToString(type)
+    .replaceAll(/import\("([^"]+)"\)(\.?)/gu, (whole, module: string, dot: string) =>
+      path.isAbsolute(module) || /^[A-Za-z]:[\\/]/u.test(module)
+        ? dot
+          ? ''
+          : `import(${JSON.stringify(path.basename(module).replace(/\.[cm]?[jt]sx?$/u, ''))})`
+        : whole,
+    )
 }
 
 /** The type a declaration declares. */
