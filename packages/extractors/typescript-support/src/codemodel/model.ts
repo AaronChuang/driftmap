@@ -9,9 +9,37 @@ import {extraction, readSource} from '../shared.js'
 import {native, slash, type Project} from '../typescript/model.js'
 import {compareIds} from '../values.js'
 import {eventBindings, handlerCalls} from './templates.js'
+import {isVueScript, pascal, VIRTUAL, vueBindings, vueHandlerCalls, vueTags, vueTemplate} from './vue.js'
 
 /** The vocabulary every extraction declares. */
 export const VOCABULARY = 'code-model/v0'
+
+/** Vue's lifecycle and watcher functions: a component's setup registering one runs code later, on Vue's call. */
+const VUE_HOOKS = new Set([
+  'onMounted',
+  'onBeforeMount',
+  'onUpdated',
+  'onUnmounted',
+  'onBeforeUnmount',
+  'onActivated',
+  'watch',
+  'watchEffect',
+])
+
+/** React's effect hooks: a component's effects run after it renders. */
+const REACT_EFFECTS = new Set(['useEffect', 'useLayoutEffect'])
+
+/** axios's methods and the HTTP method each sends; `request` names its own in its config. */
+const AXIOS: Record<string, string | null> = {
+  get: 'GET',
+  post: 'POST',
+  put: 'PUT',
+  patch: 'PATCH',
+  delete: 'DELETE',
+  head: 'HEAD',
+  options: 'OPTIONS',
+  request: null,
+}
 
 /** Angular lifecycle hooks: the framework calls them, so a flow starts there. */
 const LIFECYCLE = new Set(['ngOnInit', 'ngOnChanges', 'ngDoCheck', 'ngAfterContentInit', 'ngAfterViewInit', 'ngOnDestroy'])
@@ -34,6 +62,8 @@ type Data = Record<string, Json>
 /** A request whose address holds some of the member's parameters: each `[name, position]`. */
 interface Relay {
   method: string | null
+  /** The package sending it. */
+  assembly: string
   template: string
   parameters: (readonly [string, number])[]
 }
@@ -48,7 +78,13 @@ interface CallSite {
   parameters: string[]
   order: number
 }
-type Member = ts.ClassElement | ts.TypeElement | ts.ParameterDeclaration | ts.FunctionDeclaration | ts.VariableDeclaration
+type Member =
+  | ts.ClassElement
+  | ts.TypeElement
+  | ts.ParameterDeclaration
+  | ts.FunctionDeclaration
+  | ts.VariableDeclaration
+  | ts.PropertyAssignment
 type Declared = ts.ClassDeclaration | ts.InterfaceDeclaration | ts.EnumDeclaration
 
 class Builder {
@@ -84,14 +120,13 @@ export async function codeModel(project: Project): Promise<Extraction> {
   }
   model.relay()
   const byId = (a: {id: string}, b: {id: string}) => compareIds(a.id, b.id)
-  const result = extraction(
-    'architecture/v0',
-    [...builder.entities.values()].toSorted(byId),
-    [...builder.relationships.values()].toSorted(byId),
-    {
-      ecosystem: 'typescript',
-    },
-  )
+  // A relationship whose end isn't recorded is left out and counted, so one the model got wrong costs that line, not
+  // the whole extraction.
+  const relationships = [...builder.relationships.values()]
+  const kept = relationships.filter(item => builder.entities.has(item.from) && builder.entities.has(item.to))
+  const metadata: Data = {ecosystem: 'typescript'}
+  if (kept.length < relationships.length) metadata.danglingRelationships = relationships.length - kept.length
+  const result = extraction('architecture/v0', [...builder.entities.values()].toSorted(byId), kept.toSorted(byId), metadata)
   result.vocabularies = [VOCABULARY]
   return result
 }
@@ -105,7 +140,13 @@ class Model {
 
   /** A declaration's file, repository-relative. */
   private file(node: ts.Node): string {
-    return slash(path.relative(this.project.root, native(node.getSourceFile().fileName)))
+    return this.fileOf(node.getSourceFile().fileName)
+  }
+
+  /** A source's file, repository-relative; a Vue component's script is its component's file. */
+  private fileOf(fileName: string): string {
+    const relative = slash(path.relative(this.project.root, native(fileName)))
+    return isVueScript(relative) ? relative.slice(0, -VIRTUAL.length) : relative
   }
 
   private isOwn(node: ts.Node): boolean {
@@ -124,6 +165,14 @@ class Model {
 
   /** The ID of an own type's member, `M` for methods and constructors, `P` for data members. */
   memberId(node: ts.Node): string | undefined {
+    // A function declared without a body (`declare function`, an overload) is no member: nothing records it.
+    if (ts.isFunctionDeclaration(node) && !node.body) return undefined
+    const group = groupOf(node)
+    if (group) {
+      const groupId = this.memberId(group)
+      const name = memberName(node)
+      return groupId && name !== undefined ? `${groupId.replace(/^ts:P:/u, 'ts:M:')}.${name}` : undefined
+    }
     const module = topLevel(node)
     if (module) {
       const moduleId = this.typeId(module)
@@ -155,16 +204,25 @@ class Model {
   private module(source: ts.SourceFile, checker: ts.TypeChecker): void {
     const members = moduleMembers(source)
     const id = this.typeId(source)
-    if (!id || !members.length) return
+    const vue = isVueScript(source.fileName)
+    // A Vue component is a type even when its script declares nothing: its template renders it.
+    if (!id || (!members.length && !vue)) return
     const file = this.file(source)
-    const name = path.posix.basename(file).replace(/\.[cm]?[jt]sx?$/u, '')
-    this.builder.entity(id, 'type', name, {
+    const name = path.posix.basename(file).replace(/\.(?:[cm]?[jt]sx?|vue)$/u, '')
+    const data: Data = {
       typeKind: 'module',
-      namespace: file.replace(/\.[cm]?[jt]sx?$/u, ''),
+      namespace: file.replace(/\.(?:[cm]?[jt]sx?|vue)$/u, ''),
       signature: name,
       accessibility: 'Public',
-    })
+    }
+    if (vue) data.component = 'vue'
+    this.builder.entity(id, 'type', name, data, vue ? declaration(file, source) : [])
     for (const member of members) this.member(member, id, checker)
+    if (vue) {
+      const setup = setupId(id)
+      this.builder.entity(setup, 'member', 'setup', {memberKind: 'method', signature: 'setup()', accessibility: 'Public'})
+      this.builder.link('contains', id, setup, 'member')
+    }
   }
 
   private type(node: Declared, checker: ts.TypeChecker): void {
@@ -173,7 +231,7 @@ class Model {
     const file = this.file(node)
     const data: Data = {
       typeKind: ts.isClassDeclaration(node) ? 'class' : ts.isInterfaceDeclaration(node) ? 'interface' : 'enum',
-      namespace: file.replace(/\.[cm]?[jt]sx?$/u, ''),
+      namespace: file.replace(/\.(?:[cm]?[jt]sx?|vue)$/u, ''),
       signature: node.name.text + (ts.isEnumDeclaration(node) ? '' : typeParameters(node.typeParameters)),
       accessibility: hasModifier(node, ts.SyntaxKind.ExportKeyword) ? 'Public' : 'Internal',
     }
@@ -189,6 +247,7 @@ class Model {
     if (ts.isEnumDeclaration(node)) return
     for (const member of node.members) {
       this.member(member, id, checker)
+      for (const grouped of groupedFunctions(member)) this.member(grouped, id, checker)
       if (ts.isConstructorDeclaration(member)) {
         for (const parameter of member.parameters) {
           if (isParameterProperty(parameter)) this.member(parameter, id, checker)
@@ -214,7 +273,10 @@ class Model {
 
   private member(node: Member, owner: string, checker: ts.TypeChecker): void {
     const id = this.memberId(node)
-    const name = memberName(node)
+    const group = groupOf(node)
+    const own = memberName(node)
+    // A function of a group (`articles = {getArticles: () => …}`) is named with it: `articles.getArticles`.
+    const name = own !== undefined && group ? `${memberName(group)}.${own}` : own
     if (!id || name === undefined) return
     const file = this.file(node)
     const data: Data = {memberKind: memberKind(node), signature: signature(node, name, checker)}
@@ -226,6 +288,7 @@ class Model {
     }
     data.accessibility = accessibility(node)
     if (hasModifier(node, ts.SyntaxKind.StaticKeyword)) data.static = true
+    if (isReactComponent(node)) data.component = 'react'
     const text = body(node)
     if (text !== undefined) data.sourceHash = digest(text)
     this.builder.entity(id, 'member', name, data, text === undefined ? [] : declaration(file, node, true))
@@ -263,13 +326,24 @@ class Model {
       if (ts.isModuleDeclaration(node) || ts.isModuleBlock(node) || ts.isSourceFile(node)) ts.forEachChild(node, visit)
     }
     visit(source)
+    const vue = isVueScript(source.fileName)
     for (const member of moduleMembers(source)) {
       const id = this.memberId(member)
+      // A Vue component's setup runs its variables' initializers: `const {data} = useArticles()` is the component's.
+      if (vue && !ts.isFunctionDeclaration(member) && !holdsFunction(member)) continue
       const code = ts.isFunctionDeclaration(member) ? member.body : member.initializer
       if (id && code) new Flow(this, checker, id, parameterNames(member)).walk(code)
+      if (id && isReactComponent(member)) this.reactEntry(member, id)
     }
+    if (vue) this.vueComponent(source, checker)
     for (const node of classes) {
       for (const member of node.members) {
+        for (const grouped of groupedFunctions(member)) {
+          const groupedId = this.memberId(grouped)
+          if (groupedId) new Flow(this, checker, groupedId, parameterNames(grouped)).walk(grouped.initializer)
+        }
+        // A group's functions are members of their own; its initializer is nothing else.
+        if (groupedFunctions(member).length) continue
         const id = this.memberId(member)
         const code = ts.isPropertyDeclaration(member)
           ? member.initializer
@@ -280,6 +354,102 @@ class Model {
       }
       await this.entries(node)
     }
+  }
+
+  /**
+   * A React component's entry: the events its JSX binds (`onClick` on a `<button>`) and its effects, which start flows
+   * through the handlers and effects it declares inside itself.
+   */
+  private reactEntry(member: ts.FunctionDeclaration | ts.VariableDeclaration, id: string): void {
+    const triggers = new Set<string>()
+    const visit = (node: ts.Node): void => {
+      if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && /^on[A-Z]/u.test(node.name.text)) {
+        const element = node.parent.parent
+        const tag = ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element) ? element.tagName.getText() : ''
+        triggers.add(`(${node.name.text}) <${tag}>`)
+      }
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && REACT_EFFECTS.has(node.expression.text)) {
+        triggers.add(node.expression.text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(member)
+    const entity = this.builder.entities.get(id)
+    if (entity && triggers.size) entity.data = {...entity.data, entry: 'ui', triggers: [...triggers].toSorted()}
+  }
+
+  /**
+   * A Vue component: its setup runs its script's top-level code (registering lifecycle hooks and watchers, calling
+   * composables) and renders the own components its template names; its template's events call its functions.
+   */
+  private vueComponent(source: ts.SourceFile, checker: ts.TypeChecker): void {
+    const moduleId = this.typeId(source)
+    if (!moduleId) return
+    const setup = setupId(moduleId)
+    const flow = new Flow(this, checker, setup, [])
+    const triggers = new Set(['setup'])
+    for (const statement of source.statements) {
+      if (ts.isFunctionDeclaration(statement) || ts.isImportDeclaration(statement)) continue
+      if (ts.isVariableStatement(statement) && statement.declarationList.declarations.every(holdsFunction)) continue
+      flow.walk(statement)
+      const visit = (node: ts.Node): void => {
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && VUE_HOOKS.has(node.expression.text)) {
+          triggers.add(node.expression.text)
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(statement)
+    }
+    const text = this.project.texts.get(native(source.fileName).slice(0, -VIRTUAL.length)) ?? ''
+    const template = vueTemplate(text)
+    const imported = this.importedComponents(source)
+    for (const tag of vueTags(template)) {
+      const child = imported.get(tag.includes('-') ? pascal(tag) : tag)
+      if (child && child !== setup) flow.callsTo(child)
+    }
+    const setupEntity = this.builder.entities.get(setup)
+    if (setupEntity) setupEntity.data = {...setupEntity.data, entry: 'ui', triggers: [...triggers].toSorted()}
+    const handlers = new Map<string, Set<string>>()
+    for (const binding of vueBindings(template)) {
+      for (const name of vueHandlerCalls(binding.handler)) {
+        const set = handlers.get(name) ?? new Set<string>()
+        set.add(`(@${binding.event}) <${binding.element}>`)
+        handlers.set(name, set)
+      }
+    }
+    for (const member of moduleMembers(source)) {
+      const name = memberName(member)
+      const id = this.memberId(member)
+      const found = name === undefined ? undefined : handlers.get(name)
+      const entity = id ? this.builder.entities.get(id) : undefined
+      if (!entity || !found || !(ts.isFunctionDeclaration(member) || holdsFunction(member))) continue
+      entity.data = {...entity.data, entry: 'ui', triggers: [...found].toSorted()}
+    }
+  }
+
+  /** The own Vue components a script imports, by the name it imports each as, to each one's setup. */
+  private importedComponents(source: ts.SourceFile): Map<string, string> {
+    const result = new Map<string, string>()
+    const program = this.project.programs.find(candidate => candidate.getSourceFile(source.fileName))
+    const host: ts.ModuleResolutionHost = {
+      fileExists: file => this.project.texts.has(native(file)),
+      readFile: file => this.project.texts.get(native(file)),
+    }
+    for (const statement of source.statements) {
+      if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue
+      const specifier = statement.moduleSpecifier.text
+      if (!specifier.endsWith('.vue')) continue
+      const resolved = program
+        ? ts.resolveModuleName(specifier, source.fileName, program.getCompilerOptions(), host).resolvedModule?.resolvedFileName
+        : undefined
+      const target = resolved ?? path.posix.join(path.posix.dirname(source.fileName), `${specifier}${VIRTUAL}`)
+      if (!this.own.has(target)) continue
+      const names = [statement.importClause?.name?.text]
+      const bindings = statement.importClause?.namedBindings
+      if (bindings && ts.isNamedImports(bindings)) names.push(...bindings.elements.map(element => element.name.text))
+      for (const name of names) if (name) result.set(name, setupId(`ts:T:${this.fileOf(target)}`))
+    }
+    return result
   }
 
   /** Marks the members a component's template events, its host listeners or Angular's lifecycle start a flow from. */
@@ -387,7 +557,7 @@ class Model {
   private readonly sites: CallSite[] = []
 
   /** Records an outgoing HTTP request of `member`, made through `via` when a caller supplied its address. */
-  contact(member: string, method: string | null, target: string, via?: string): void {
+  contact(member: string, method: string | null, target: string, assembly: string, via?: string): void {
     const verb = method ?? 'REQUEST'
     const label = `${verb} ${target}`
     const counts = this.counts.get(member) ?? new Map<string, number>()
@@ -395,7 +565,7 @@ class Model {
     const nth = counts.get(label) ?? 0
     counts.set(label, nth + 1)
     const id = `${member}:external:http:${label}:${nth}`
-    const data: Data = {category: 'http', method: verb, target, assembly: '@angular/common/http'}
+    const data: Data = {category: 'http', method: verb, target, assembly}
     if (via) data.via = via
     this.builder.entity(id, 'external', label, data)
     this.builder.link('contacts', member, id)
@@ -434,11 +604,11 @@ class Model {
         )
         if (passed.length) {
           if (!this.relays.has(site.caller)) {
-            this.relays.set(site.caller, {method: relay.method, template, parameters: passed})
+            this.relays.set(site.caller, {method: relay.method, assembly: relay.assembly, template, parameters: passed})
             added = true
           }
         } else {
-          this.contact(site.caller, relay.method, template, site.target)
+          this.contact(site.caller, relay.method, template, relay.assembly, site.target)
         }
       }
       if (!added) break
@@ -463,11 +633,16 @@ class Flow {
   ) {}
 
   /** Records a request; one whose address holds the member's own parameters is also a relay for its callers. */
-  private request(method: string | null, address: ts.Expression | undefined): void {
-    const target = address ? this.model.text(address, this.checker) : '{}'
-    this.model.contact(this.member, method, target)
+  private request(method: string | null, address: ts.Expression | undefined, assembly: string, base = ''): void {
+    const target = base + (address ? this.model.text(address, this.checker) : '{}')
+    this.model.contact(this.member, method, target, assembly)
     const used = this.parameters.flatMap((name, position) => (name && target.includes(`{${name}}`) ? [[name, position] as const] : []))
-    if (used.length) this.model.addRelay(this.member, {method, template: target, parameters: used})
+    if (used.length) this.model.addRelay(this.member, {method, assembly, template: target, parameters: used})
+  }
+
+  /** Records a call of an own member from here, as rendering a child component calls its setup. */
+  callsTo(target: string): void {
+    this.model.links.link('calls', this.member, target, String(this.order), {order: this.order++})
   }
 
   walk(node: ts.Node): void {
@@ -486,15 +661,23 @@ class Flow {
     if (ts.isPropertyAccessExpression(callee) && callee.name.text in HTTP_CLIENT && this.isHttpClient(callee.expression)) {
       const named = HTTP_CLIENT[callee.name.text] ?? null
       const method = named ?? (node.arguments[0] && ts.isStringLiteralLike(node.arguments[0]) ? node.arguments[0].text.toUpperCase() : null)
-      this.request(method, node.arguments[named === null ? 1 : 0])
+      this.request(method, node.arguments[named === null ? 1 : 0], '@angular/common/http')
       return
     }
     if (ts.isIdentifier(callee) && callee.text === 'fetch' && !this.model.memberOf(declarationOf(this.checker, callee))) {
-      this.request(fetchMethod(node.arguments[1]), node.arguments[0])
+      this.request(fetchMethod(node.arguments[1]), node.arguments[0], 'fetch')
       return
     }
+    if (this.axios(node)) return
     const target = this.model.memberOf(declarationOf(this.checker, callee))
     if (!target) return
+    // A generated client's endpoint: `this.request({path: \`/articles/\${slug}\`, method: 'GET'})`.
+    const [config] = node.arguments
+    if (config && ts.isObjectLiteralExpression(config)) {
+      const method = propertyValue(config, 'method')
+      const address = propertyValue(config, 'path') ?? propertyValue(config, 'url')
+      if (method && ts.isStringLiteralLike(method) && address) this.request(method.text.toUpperCase(), address, 'http')
+    }
     this.model.addSite({
       caller: this.member,
       target,
@@ -530,6 +713,62 @@ class Flow {
     }
     const written = ts.isBinaryExpression(node.parent) && node.parent.left === node && isAssignment(node.parent.operatorToken.kind)
     this.model.links.link(written ? 'writes' : 'reads', this.member, target)
+  }
+
+  /**
+   * An axios request: `axios.get(url)`, `api.post(url, body)` on an instance `axios.create({baseURL})` made, whose base
+   * address leads the request's; `axios(config)` and `request(config)` name theirs in the config.
+   */
+  private axios(node: ts.CallExpression): boolean {
+    const callee = node.expression
+    if (ts.isPropertyAccessExpression(callee) && callee.name.text in AXIOS && this.isAxios(callee.expression)) {
+      const named = AXIOS[callee.name.text] ?? null
+      const base = this.baseUrl(callee.expression)
+      const config = named === null ? node.arguments[0] : undefined
+      if (config && ts.isObjectLiteralExpression(config)) {
+        this.request(fetchMethod(config), propertyValue(config, 'url'), 'axios', base)
+      } else {
+        this.request(named, node.arguments[0], 'axios', base)
+      }
+      return true
+    }
+    if (ts.isIdentifier(callee) && this.isAxios(callee)) {
+      const [first, second] = node.arguments
+      if (first && ts.isObjectLiteralExpression(first))
+        this.request(fetchMethod(first), propertyValue(first, 'url'), 'axios', this.baseUrl(callee))
+      else this.request(second && ts.isObjectLiteralExpression(second) ? fetchMethod(second) : 'GET', first, 'axios', this.baseUrl(callee))
+      return true
+    }
+    return false
+  }
+
+  /** Whether `node` is axios or an instance of it: by its type, or, when the packages aren't installed, as declared. */
+  private isAxios(node: ts.Expression): boolean {
+    const type = this.checker.getTypeAtLocation(node)
+    const name = type.aliasSymbol?.getName() ?? type.getSymbol()?.getName()
+    if (name && ['AxiosInstance', 'AxiosStatic', 'Axios'].includes(name)) return true
+    let symbol = this.checker.getSymbolAtLocation(ts.isPropertyAccessExpression(node) ? node.name : node)
+    const imported = symbol?.declarations?.[0]
+    if (imported && (ts.isImportClause(imported) || ts.isImportSpecifier(imported) || ts.isNamespaceImport(imported))) {
+      const declaration = ts.findAncestor(imported, ts.isImportDeclaration)
+      if (declaration && ts.isStringLiteral(declaration.moduleSpecifier) && declaration.moduleSpecifier.text === 'axios') return true
+    }
+    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = this.checker.getAliasedSymbol(symbol)
+    const declared = symbol?.valueDeclaration ?? symbol?.declarations?.[0]
+    if (!declared) return false
+    const annotation = 'type' in declared ? (declared.type as ts.TypeNode | undefined)?.getText() : undefined
+    const initializer = 'initializer' in declared ? (declared.initializer as ts.Expression | undefined)?.getText() : undefined
+    return annotation === 'AxiosInstance' || /^axios\s*\.\s*create\s*\(/u.test(initializer ?? '')
+  }
+
+  /** The base address of an axios instance `axios.create({baseURL})` made. */
+  private baseUrl(node: ts.Expression): string {
+    const declared = declarationOf(this.checker, node)
+    const initializer = declared && 'initializer' in declared ? (declared.initializer as ts.Expression | undefined) : undefined
+    if (!initializer || !ts.isCallExpression(initializer)) return ''
+    const [options] = initializer.arguments
+    const base = options && ts.isObjectLiteralExpression(options) ? propertyValue(options, 'baseURL') : undefined
+    return base ? this.model.text(base, this.checker).replace(/\/$/u, '') : ''
   }
 
   /** Whether `node` is an Angular `HttpClient`: by its type, or, when the packages aren't installed, as declared. */
@@ -584,7 +823,7 @@ function parameterNames(node: ts.Node): string[] {
     ts.isGetAccessorDeclaration(node) ||
     ts.isSetAccessorDeclaration(node)
       ? node
-      : (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node)) &&
+      : (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node)) &&
           node.initializer &&
           (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
         ? node.initializer
@@ -614,14 +853,15 @@ function moduleMembers(source: ts.SourceFile): (ts.FunctionDeclaration | ts.Vari
 
 /** A variable holding a function: called like a method. */
 function holdsFunction(node: ts.Node): boolean {
-  const initializer = ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node) ? node.initializer : undefined
+  const initializer =
+    ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node) || ts.isPropertyAssignment(node) ? node.initializer : undefined
   return initializer !== undefined && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
 }
 
 function memberKind(node: ts.Node): string {
   if (ts.isConstructorDeclaration(node)) return 'constructor'
   if (ts.isMethodDeclaration(node) || ts.isMethodSignature(node) || ts.isFunctionDeclaration(node)) return 'method'
-  if (ts.isVariableDeclaration(node) && holdsFunction(node)) return 'method'
+  if ((ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node)) && holdsFunction(node)) return 'method'
   if (ts.isGetAccessorDeclaration(node) || ts.isSetAccessorDeclaration(node) || ts.isPropertySignature(node)) return 'property'
   return 'field'
 }
@@ -630,7 +870,7 @@ function signature(node: Member, name: string, checker: ts.TypeChecker): string 
   const callable =
     ts.isMethodDeclaration(node) || ts.isMethodSignature(node) || ts.isConstructorDeclaration(node) || ts.isFunctionDeclaration(node)
       ? node
-      : ts.isVariableDeclaration(node) &&
+      : (ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node)) &&
           node.initializer &&
           (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
         ? node.initializer
@@ -681,7 +921,7 @@ function body(node: Member): string | undefined {
       ts.isGetAccessorDeclaration(node) ||
       ts.isSetAccessorDeclaration(node)) &&
       node.body) ||
-    ((ts.isPropertyDeclaration(node) || ts.isVariableDeclaration(node)) && node.initializer)
+    ((ts.isPropertyDeclaration(node) || ts.isVariableDeclaration(node) || ts.isPropertyAssignment(node)) && node.initializer)
   if (!hasCode) return undefined
   const source = node.getSourceFile()
   const indent = source.getLineAndCharacterOfPosition(node.getStart(source)).character
@@ -774,4 +1014,61 @@ function isConstant(node: ts.Expression): boolean {
 
 function skipParentheses(node: ts.Expression): ts.Expression {
   return ts.isParenthesizedExpression(node) ? skipParentheses(node.expression) : node
+}
+
+/** The ID of a Vue component's setup: the member that runs its script's top-level code. */
+function setupId(moduleId: string): string {
+  return `ts:M:${moduleId.slice('ts:T:'.length)}#setup`
+}
+
+/** The value of an object literal's property `name`. */
+function propertyValue(options: ts.ObjectLiteralExpression, name: string): ts.Expression | undefined {
+  for (const property of options.properties) {
+    if (ts.isPropertyAssignment(property) && memberName(property) === name) return property.initializer
+    if (ts.isShorthandPropertyAssignment(property) && property.name.text === name) return property.name
+  }
+  return undefined
+}
+
+/** A file's top-level function, or a variable holding one, named as a component is and returning JSX. */
+function isReactComponent(node: ts.Node): node is ts.FunctionDeclaration | ts.VariableDeclaration {
+  if (!topLevel(node)) return false
+  const name = memberName(node)
+  if (!name || !/^[A-Z]/u.test(name)) return false
+  const code = ts.isFunctionDeclaration(node)
+    ? node.body
+    : ts.isVariableDeclaration(node) && holdsFunction(node)
+      ? node.initializer
+      : undefined
+  if (!code) return false
+  let found = false
+  const visit = (child: ts.Node): void => {
+    if (found) return
+    if (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child) || ts.isJsxFragment(child)) {
+      found = true
+      return
+    }
+    ts.forEachChild(child, visit)
+  }
+  visit(code)
+  return found
+}
+
+/**
+ * The functions a class property groups in an object literal, as a generated API client's endpoints:
+ * `articles = {getArticles: (query) => this.request({…})}`.
+ */
+function groupedFunctions(member: ts.Node): ts.PropertyAssignment[] {
+  if (!ts.isPropertyDeclaration(member) || !member.initializer || !ts.isObjectLiteralExpression(member.initializer)) return []
+  return member.initializer.properties.filter(
+    (property): property is ts.PropertyAssignment => ts.isPropertyAssignment(property) && holdsFunction(property),
+  )
+}
+
+/** The class property whose object literal groups a function (see `groupedFunctions`). */
+function groupOf(node: ts.Node): ts.PropertyDeclaration | undefined {
+  if (!ts.isPropertyAssignment(node) || !holdsFunction(node)) return undefined
+  const literal = node.parent
+  const property = literal.parent
+  return ts.isPropertyDeclaration(property) && property.initializer === literal && ts.isClassLike(property.parent) ? property : undefined
 }

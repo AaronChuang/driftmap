@@ -59,7 +59,7 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
 
     under(
         ".",
-        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt", "**/*.py", "**/*.go"],
+        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt", "**/*.py", "**/*.go"],
     )
 }
 

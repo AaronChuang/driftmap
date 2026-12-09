@@ -42,10 +42,10 @@ guessed.
 
 <!-- generated: inputs -->
 
-| Input      | Meaning                                                                                             |
-| ---------- | --------------------------------------------------------------------------------------------------- |
-| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve), or python. |
-| `root`     | The directory whose sources are read, relative to the repository (default: the whole repository).   |
+| Input      | Meaning                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve), python or go. |
+| `root`     | The directory whose sources are read, relative to the repository (default: the whole repository).      |
 
 <!-- end generated: inputs -->
 

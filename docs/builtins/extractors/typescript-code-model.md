@@ -20,8 +20,10 @@ events and lifecycle hooks that start a flow.
 ## When to use it
 
 Use it for the front end of a feature model, so a flow can start at a page's
-button and follow its HTTP request into the server's code model. For a package's
-exported API alone, use [`typescript-public-api`](typescript-public-api.md).
+button and follow its HTTP request into the server's code model: Angular
+components and services, React components, and Vue components (`.vue` files'
+scripts and templates). For a package's exported API alone, use
+[`typescript-public-api`](typescript-public-api.md).
 
 ## What it reads
 

@@ -19,5 +19,5 @@ export async function collectCodeModel(context: ExtractorContext): Promise<Extra
     loadTypeScript(context.toolchain, startDirectory(context.toolchain, path.posix.dirname(configured)), context.extractor).ts,
   )
   // Type errors don't change what the code calls; the checker computes the types it is asked for.
-  return codeModel(await projectFor(context, {check: false}))
+  return codeModel(await projectFor(context, {check: false, vue: true}))
 }

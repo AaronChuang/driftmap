@@ -59,6 +59,12 @@ export function adviceOf(error: string): string | undefined {
   if (!/No `[\w@/.-]+` package is installed there/u.test(error)) return undefined
   const directory = /resolved from (\S+) in the repository checkout/u.exec(error)?.[1] ?? '.'
   const command = installCommand(error)
+  if (directory === '.') {
+    return t(
+      `這個專案的套件還沒安裝（例如剛 clone 下來）。在專案根目錄執行 ${command}，再回到 Driftmap 重新開啟這個專案。`,
+      `The repository has no packages installed yet (a fresh clone, say). Run ${command} at its root, then reopen it in Driftmap.`,
+    )
+  }
   return t(
     `${directory} 的套件還沒安裝（例如剛 clone 下來）。在 ${directory} 執行 ${command}，再回到 Driftmap 重新開啟這個專案。`,
     `${directory} has no packages installed yet (a fresh clone, say). Run ${command} in ${directory}, then reopen the repository in Driftmap.`,

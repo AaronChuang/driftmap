@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test} from 'node:test'
 import {collectTypeScript, type HelperContext} from './support.ts'
 import {eventBindings, handlerCalls} from '../src/codemodel/templates.ts'
+import {vueBindings, vueHandlerCalls, vueScript, vueTags} from '../src/codemodel/vue.ts'
 import type {Entity, Relationship} from '../src/types.js'
 
 test('template event bindings name their element and the component methods they call', () => {
@@ -129,4 +130,172 @@ export class FormComponent {
   assert.ok(edge('calls', `ts:M:${form}.ngOnInit`, 'ts:M:src/site.ts#login'), 'an imported function is called')
   assert.ok(edge('reads', 'ts:M:src/site.ts#login', 'ts:P:src/site.ts#BASE'))
   assert.ok(edge('contacts', `ts:M:${api}.load`, `ts:M:${api}.load:external:http:GET /api/items/{id}:0`))
+})
+
+/** Writes `files` under a fresh directory and extracts their code model through the tsconfig `tsconfig`. */
+async function modelOf(t: {after: (fn: () => Promise<void>) => void}, files: Record<string, string>, tsconfig: string) {
+  const root = path.resolve('test/fixtures/typescript', `.run-${randomUUID()}`)
+  t.after(() => rm(root, {recursive: true, force: true}))
+  for (const [file, text] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(root, file)), {recursive: true})
+    await writeFile(path.join(root, file), text)
+  }
+  const context: HelperContext = {
+    extractor: 'typescript-code-model',
+    files: Object.keys(files),
+    input: {
+      protocolVersion: 0,
+      projection: {id: 'test', definition: {id: 'test', extractor: 'typescript-code-model', renderer: 'graph', inputs: {tsconfig}}},
+      repository: {root, mode: 'materialized', revision: {kind: 'working-tree', ref: 'WORKTREE', commit: 'fixture', dirty: false}},
+      capabilities: {trusted: false, network: false},
+    },
+  }
+  const extraction = await collectTypeScript(context)
+  return {
+    entity: (id: string): Entity | undefined => extraction.entities.find(item => item.id === id),
+    edge: (kind: string, from: string, to: string): Relationship | undefined =>
+      extraction.relationships.find(item => item.kind === kind && item.from === from && item.to === to),
+    labels: (kind: string) =>
+      extraction.entities
+        .filter(item => item.kind === kind)
+        .map(item => item.label)
+        .toSorted(),
+  }
+}
+
+test('a Vue component script is read at its own positions, and its template events and tags', () => {
+  const component =
+    '<template>\n  <ArticleList @select="open" />\n  <button @click.prevent="save(item)">Save</button>\n</template>\n<script setup lang="ts">\nconst a = 1\n</script>\n'
+  const script = vueScript(component)
+  assert.equal(script.length, component.length)
+  assert.equal(script.split('\n')[5], 'const a = 1')
+  assert.equal(script.split('\n')[1]?.trim(), '')
+  assert.deepEqual(
+    vueBindings(component).map(binding => [binding.event, binding.element, vueHandlerCalls(binding.handler)]),
+    [
+      ['select', 'articlelist', ['open']],
+      ['click', 'button', ['save']],
+    ],
+  )
+  assert.deepEqual(vueTags('<div><article-preview v-for="a in list" /></div>'), ['div', 'article-preview'])
+})
+
+test('a React component is an entry through its events and effects, and renders the components its JSX names', async t => {
+  const axios = `export interface AxiosInstance { get<T>(url: string): Promise<T>; post<T>(url: string, body?: unknown): Promise<T> }
+declare const axios: AxiosInstance & { create(options: {baseURL: string}): AxiosInstance }
+export default axios
+`
+  const {entity, edge, labels} = await modelOf(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, target: 'es2022', jsx: 'preserve'}, include: ['src']}),
+      'src/jsx.d.ts': 'declare namespace JSX { interface IntrinsicElements { [name: string]: unknown } }\n',
+      'src/axios.ts': axios,
+      'src/api.ts': `import axios from './axios'
+const BASE = 'https://api.example.com'
+export const api = axios.create({baseURL: BASE})
+export function loadArticles() { return api.get<string[]>('/articles') }
+export function favorite(slug: string) { return api.post<void>(\`/articles/\${slug}/favorite\`) }
+`,
+      'src/ArticleList.tsx': `import {favorite} from './api'
+export function ArticleList(props: {items: string[]}) {
+  return <ul>{props.items.map(item => <li onClick={() => favorite(item)}>{item}</li>)}</ul>
+}
+`,
+      'src/Home.tsx': `import {loadArticles} from './api'
+import {ArticleList} from './ArticleList'
+declare function useEffect(effect: () => void, deps: unknown[]): void
+export const Home = () => {
+  useEffect(() => { void loadArticles() }, [])
+  return <section><ArticleList items={[]} /></section>
+}
+`,
+    },
+    'tsconfig.json',
+  )
+  const home = 'ts:M:src/Home.tsx#Home'
+  const list = 'ts:M:src/ArticleList.tsx#ArticleList'
+  assert.equal(entity(home)?.data?.component, 'react')
+  assert.deepEqual(entity(home)?.data?.triggers, ['useEffect'])
+  assert.deepEqual(entity(list)?.data?.triggers, ['(onClick) <li>'])
+  assert.ok(edge('calls', home, 'ts:M:src/api.ts#loadArticles'), 'an effect calls its function')
+  assert.ok(edge('calls', home, list), 'a component renders the component its JSX names')
+  assert.ok(edge('calls', list, 'ts:M:src/api.ts#favorite'), 'a handler declared inside a component is part of the component')
+  const externals = labels('external')
+  assert.ok(externals.includes('GET https://api.example.com/articles'), 'an instance request starts with its base address')
+  assert.ok(externals.includes('POST https://api.example.com/articles/{slug}/favorite'))
+  assert.equal(entity('ts:M:src/api.ts#loadArticles:external:http:GET https://api.example.com/articles:0')?.data?.assembly, 'axios')
+})
+
+test('a Vue component setup runs its script and renders its children; its template events call its functions', async t => {
+  const {entity, edge} = await modelOf(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler'},
+        include: ['src/**/*'],
+      }),
+      'src/vue.ts':
+        'export function onMounted(hook: () => void): void {}\nexport function ref<T>(value: T): {value: T} { return {value} }\n',
+      'src/client.ts': `class HttpClient {
+  request(config: {path: string; method: string}): Promise<unknown> { return fetch(config.path, {method: config.method}) }
+}
+export class Api extends HttpClient {
+  articles = {
+    getArticle: (slug: string) => this.request({path: \`/articles/\${slug}\`, method: 'GET'}),
+  }
+}
+export const api = new Api()
+`,
+      'src/api.ts': `export async function loadArticles(): Promise<string[]> { return (await fetch('/api/articles')).json() }
+export async function remove(slug: string): Promise<void> { await fetch(\`/api/articles/\${slug}\`, {method: 'DELETE'}) }
+`,
+      'src/components/ArticlePreview.vue': `<template>
+  <article><button @click="removeArticle">Delete</button></article>
+</template>
+
+<script setup lang="ts">
+import {remove} from '../api'
+const props = defineProps<{slug: string}>()
+async function removeArticle() {
+  await remove(props.slug)
+}
+declare function defineProps<T>(): T
+</script>
+`,
+      'src/pages/Home.vue': `<template>
+  <div>
+    <article-preview v-for="slug in articles.value" :slug="slug" />
+  </div>
+</template>
+
+<script setup lang="ts">
+import {onMounted, ref} from '../vue'
+import {loadArticles} from '../api'
+import {api} from '../client'
+import ArticlePreview from '../components/ArticlePreview.vue'
+const articles = ref<string[]>([])
+void api.articles.getArticle('welcome')
+onMounted(async () => {
+  articles.value = await loadArticles()
+})
+</script>
+`,
+    },
+    'tsconfig.json',
+  )
+  const home = 'ts:M:src/pages/Home.vue#setup'
+  const preview = 'ts:M:src/components/ArticlePreview.vue'
+  assert.equal(entity('ts:T:src/pages/Home.vue')?.data?.component, 'vue')
+  assert.deepEqual(entity(home)?.data?.triggers, ['onMounted', 'setup'])
+  assert.ok(edge('calls', home, 'ts:M:src/api.ts#loadArticles'), 'setup calls what its hooks call')
+  assert.ok(edge('calls', home, `${preview}#setup`), 'a kebab-case tag renders the component imported in PascalCase')
+  assert.deepEqual(entity(`${preview}#removeArticle`)?.data?.triggers, ['(@click) <button>'])
+  assert.ok(edge('calls', `${preview}#removeArticle`, 'ts:M:src/api.ts#remove'))
+  const endpoint = 'ts:M:src/client.ts#Api.articles.getArticle'
+  assert.equal(entity(endpoint)?.label, 'articles.getArticle', 'a function a class property groups is a member')
+  assert.ok(edge('calls', home, endpoint), 'a call through the group resolves')
+  assert.ok(entity(`${endpoint}:external:http:GET /articles/{slug}:0`), 'a request config names its path and method')
+  const evidence = entity(`${preview}#removeArticle`)?.evidence?.[0]
+  assert.deepEqual([evidence?.source, evidence?.location?.line], ['src/components/ArticlePreview.vue', 8])
 })

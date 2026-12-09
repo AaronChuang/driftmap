@@ -25,13 +25,32 @@ What it records:
   (member to a constant), from method and accessor bodies and field
   initializers.
 - `external` HTTP requests through Angular's `HttpClient` (`get`, `post`, …,
-  `request`) and `fetch`, with the address as the compiler knows it: literals,
-  template literals, concatenation, and constants or fields initialized to them;
-  anything else as `{expression}`.
+  `request`), `fetch` and axios, with the address as the compiler knows it:
+  literals, template literals, concatenation, and constants or fields
+  initialized to them; anything else as `{expression}`.
 - Angular entries (`data.entry: "ui"`, with `data.triggers`): a component's or
   directive's methods that its template's events call (`(click)="save()"`, read
   from `template` or `templateUrl`), `@HostListener` methods and lifecycle
   hooks.
+- React components (`data.component: "react"`): a file's top-level function, or
+  a variable holding one, named with a capital letter and returning JSX. One
+  whose JSX binds events (`onClick`, `onSubmit`, …) or that runs effects
+  (`useEffect`) is a `ui` entry with them as `data.triggers`; the handlers and
+  effects declared inside it are its code, and a component its JSX names
+  (`<ArticleList />`) is called from it.
+- Vue components: a `.vue` file's `<script>` and `<script setup>` are read as
+  TypeScript at their own positions (as `Cart.vue.ts` beside it, which
+  `import Cart from './Cart.vue'` resolves to), so its functions are members of
+  a `module` type with `data.component: "vue"`. Its `setup` member runs the
+  script's top-level code (composables, `onMounted`, `watch`) and is a `ui`
+  entry; it calls the `setup` of each own component its template renders
+  (`<article-preview>` is the imported `ArticlePreview`). A function its
+  template's events call (`@click="save"`, `v-on:submit`) is a `ui` entry with
+  them as `data.triggers`.
+- Requests through axios: `axios.get(url)`, `axios(config)`, and an instance's
+  methods, `axios.create({baseURL})`'s base address leading the request's.
+  `data.assembly` names the package sending each request:
+  `@angular/common/http`, `axios` or `fetch`.
 
 The program needs the project's packages installed for types from them to
 resolve; without them, `HttpClient` is still recognized by its declared type.
