@@ -249,8 +249,8 @@ impl Runner {
         {
             repository["checkout"] = json!(checkout);
         }
-        if let Some(scope) = effective_scope(definition) {
-            repository["scope"] = json!(scope);
+        if let Some(scope) = &placement.scope {
+            repository["scope"] = json!(super::scope::with_outputs(scope, &placement.build_outputs));
         }
         placement.describe_files(&mut repository);
         json!({"protocolVersion":0,"projection":{"id":definition["id"],"definition":definition},
