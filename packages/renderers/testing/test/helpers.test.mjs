@@ -28,7 +28,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 48)
+  assert.equal(allChecks.length, 50)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -1531,6 +1531,54 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
+})
+
+test('extraction-status presents the After alone and names status room it reserves', async () => {
+  const roomDriver = room => {
+    const loaded = []
+    return {
+      loaded,
+      load: async loadedSubject => {
+        loaded.push(loadedSubject.mode)
+        return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
+      },
+      measure: async call => (call === 'statusRoom' ? room : undefined),
+      sleep: () => Promise.resolve(),
+    }
+  }
+  const clean = roomDriver([])
+  assert.equal((await runChecks(clean, subject, {checks: ['extraction-status']}))[0].status, 'pass')
+  assert.ok(clean.loaded.slice(1).every(mode => mode === 'extraction'))
+  const reserved = roomDriver(['li.pk-entity-card[data-entity-id="a"] (1230×18px)', 'li.pk-entity-card[data-entity-id="b"] (1230×18px)'])
+  const [failing] = await runChecks(reserved, subject, {checks: ['extraction-status']})
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 2)
+  assert.match(
+    failing.details[0],
+    /^At full width, in a single extraction, li\.pk-entity-card\[data-entity-id="a"\] .* reserves room for a change status .* \(2 like it\)$/u,
+  )
+  assert.match(failing.details[1], /^At 390px/u)
+})
+
+test('card-insets passes equal insets and names a card with more room at its foot', async () => {
+  const insetDriver = cards => ({
+    load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+    measure: async call => (call === 'cardInsets' ? cards : undefined),
+    sleep: () => Promise.resolve(),
+  })
+  const even = [{card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 8.5}]
+  assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  const footed = [
+    {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
+    {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},
+  ]
+  const [failing] = await runChecks(insetDriver(footed), subject, {checks: ['card-insets']})
+  assert.equal(failing.status, 'fail')
+  assert.equal(failing.details.length, 2)
+  assert.match(
+    failing.details[0],
+    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom: .* \(2 like it\)$/u,
+  )
 })
 
 test('a measurement the renderer document never answers leaves its check inconclusive, not failed', async () => {
