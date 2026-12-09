@@ -7,10 +7,31 @@ use std::process::Command;
 
 use serde_json::{Value, json};
 use tauri::AppHandle;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 use tauri_plugin_shell::ShellExt;
 
 use crate::environment;
 use crate::language::{self, text};
+
+/// The variables the extractors' toolchains get besides `PATH` and `SystemRoot`: the home directory, Windows' per-user
+/// and machine-wide folders and temporary directory (where the .NET SDK, NuGet, Go and Gradle keep their state and
+/// caches), and the toolchains' own settings.
+const ENVIRONMENT: [&str; 14] = [
+    "HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramData",
+    "ProgramFiles",
+    "TEMP",
+    "TMP",
+    "DOTNET_ROOT",
+    "DOTNET_CLI_HOME",
+    "NUGET_PACKAGES",
+    "GOPATH",
+    "GOCACHE",
+    "GOMODCACHE",
+];
 
 /// Where the CLI reads definitions from, relative to the repository's root.
 const DEFINITION_DIRECTORIES: [&str; 2] = [".github/projections", ".projections"];
@@ -27,6 +48,7 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     let java = roots(&files, JAVA_BUILDS);
     let python = roots(&files, PYTHON_BUILDS);
     let go = roots(&files, GO_BUILDS);
+    let javascript = javascript_projects(root, &files);
     let mut inputs = json!({});
     if let Some(dotnet) = dotnet {
         inputs["dotnet"] = dotnet;
@@ -44,6 +66,9 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
         inputs["go"] = json!({"roots": go});
     }
     if inputs.as_object().is_some_and(serde_json::Map::is_empty) {
+        if !javascript.is_empty() {
+            return Err(javascript_advice(&javascript, false));
+        }
         return Err(text(
             "這個 repository 裡找不到 C# 專案（.csproj）、TypeScript 程式（tsconfig.json）、Java 專案（pom.xml、build.gradle）、Python 專案（pyproject.toml、setup.py）或 Go 模組（go.mod）。",
             "Driftmap found no C# project (.csproj), TypeScript program (tsconfig.json), Java project (pom.xml, build.gradle), Python project (pyproject.toml, setup.py) or Go module (go.mod) in this repository.",
@@ -61,7 +86,99 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
         let content = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
         std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
     }
-    exclude(root, ".projections/")
+    exclude(root, ".projections/")?;
+    if !javascript.is_empty() {
+        app.dialog()
+            .message(javascript_advice(&javascript, true))
+            .title("Driftmap")
+            .kind(MessageDialogKind::Info)
+            .show(|_| {});
+    }
+    Ok(())
+}
+
+/// The front ends written in JavaScript (React or Vue) that Driftmap can't model yet: each directory holding a
+/// `package.json` that depends on React or Vue, no `tsconfig.json`, and `.js` or `.jsx` sources. The TypeScript
+/// extractor reads them only through a tsconfig that allows JavaScript, with the `typescript` package installed.
+fn javascript_projects(root: &Path, files: &[String]) -> Vec<String> {
+    javascript_candidates(files)
+        .into_iter()
+        .filter(|directory| {
+            let manifest = root.join(if directory == "." { "package.json".to_owned() } else { format!("{directory}/package.json") });
+            std::fs::read_to_string(manifest)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .is_some_and(|manifest| uses_ui_framework(&manifest))
+        })
+        .collect()
+}
+
+/// The directories with a `package.json`, no `tsconfig.json` and `.js`, `.jsx` or `.mjs` sources of their own, `.` for
+/// the repository's root; dependencies' and build output's are left out.
+fn javascript_candidates(files: &[String]) -> Vec<String> {
+    let kept = |file: &&String| !file.split('/').any(|part| matches!(part, "node_modules" | "dist" | "build"));
+    let mut candidates: Vec<String> = files
+        .iter()
+        .filter(kept)
+        .filter(|file| name(file) == "package.json")
+        .map(|file| directory(file).to_owned())
+        .filter(|dir| !files.contains(&format!("{dir}tsconfig.json")))
+        .filter(|dir| {
+            files.iter().filter(kept).any(|file| {
+                file.starts_with(dir.as_str()) && (file.ends_with(".js") || file.ends_with(".jsx") || file.ends_with(".mjs"))
+            })
+        })
+        .map(|dir| if dir.is_empty() { ".".to_owned() } else { dir.trim_end_matches('/').to_owned() })
+        .collect();
+    candidates.sort();
+    candidates
+}
+
+/// Whether a `package.json` depends on React or Vue, in any of its dependency lists.
+fn uses_ui_framework(manifest: &Value) -> bool {
+    ["dependencies", "devDependencies", "peerDependencies"]
+        .iter()
+        .filter_map(|list| manifest[list].as_object())
+        .any(|list| list.contains_key("react") || list.contains_key("vue"))
+}
+
+/// What to add so Driftmap can read the JavaScript front ends in `directories`; `drawn` when the rest of the repository
+/// was set up without them, whose projections then have to be written again.
+fn javascript_advice(directories: &[String], drawn: bool) -> String {
+    let chinese = language::chinese();
+    let places: Vec<String> = directories
+        .iter()
+        .map(|directory| match (directory.as_str(), chinese) {
+            (".", true) => "專案根目錄".to_owned(),
+            (".", false) => "the repository's root".to_owned(),
+            (directory, true) => format!("{directory} 資料夾"),
+            (directory, false) => format!("the {directory} folder"),
+        })
+        .collect();
+    let places = places.join(if chinese { "、" } else { ", " });
+    let tsconfig = r#"{
+  "compilerOptions": {"allowJs": true, "checkJs": false, "jsx": "preserve", "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "noEmit": true},
+  "include": ["src"]
+}"#;
+    if chinese {
+        let after = if drawn {
+            "這次先畫出了其他部分。補好之後，刪掉專案裡的 .projections 資料夾再重新開啟，Driftmap 才會把前端一起畫進來。"
+        } else {
+            "補好之後重新開啟這個專案。"
+        };
+        format!(
+            "{places}是 JavaScript 寫的前端（React 或 Vue）。Driftmap 透過 TypeScript 編譯器讀程式，純 JavaScript 專案要先補兩樣東西：\n\n1. 在{places}新增 tsconfig.json（原始碼不在 src 的話，把 include 改成實際的資料夾）：\n\n{tsconfig}\n\n2. 在{places}執行：npm install -D typescript@5\n\n{after}"
+        )
+    } else {
+        let after = if drawn {
+            "The rest of the repository is drawn for now. Once they are added, delete the repository's .projections folder and open it again so Driftmap draws the front end too."
+        } else {
+            "Then open the repository again."
+        };
+        format!(
+            "{places} holds a front end written in JavaScript (React or Vue). Driftmap reads code through the TypeScript compiler, so a JavaScript project needs two things first:\n\n1. A tsconfig.json in {places} (change include if the sources are not under src):\n\n{tsconfig}\n\n2. In {places}, run: npm install -D typescript@5\n\n{after}"
+        )
+    }
 }
 
 /// The projection to show first: the first one the repository defines that draws architecture diagrams (Driftmap's
@@ -91,7 +208,7 @@ fn definition(id: &str, title: &str, renderer: &str, inputs: &Value) -> Value {
         "extractor": "feature-model",
         "renderer": renderer,
         "execution": {
-            "environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"],
+            "environment": ENVIRONMENT,
             "timeoutMs": 300000,
         },
         "inputs": inputs,
@@ -244,6 +361,31 @@ mod tests {
     fn without_applications_each_packages_tsconfig_is_modeled() {
         let listed = files(&["package.json", "tsconfig.json", "tools/tsconfig.json", "api/package.json", "api/tsconfig.json"]);
         assert_eq!(typescript_projects(&listed), ["tsconfig.json", "api/tsconfig.json"]);
+    }
+
+    #[test]
+    fn javascript_front_ends_are_packages_with_javascript_sources_and_no_tsconfig() {
+        let listed = files(&[
+            "package.json",
+            "src/App.jsx",
+            "web/package.json",
+            "web/tsconfig.json",
+            "web/src/main.ts",
+            "tools/package.json",
+            "tools/README.md",
+            "node_modules/react/package.json",
+            "node_modules/react/index.js",
+        ]);
+        assert_eq!(javascript_candidates(&listed), ["."]);
+        assert_eq!(javascript_candidates(&files(&["client/package.json", "client/src/index.js"])), ["client"]);
+    }
+
+    #[test]
+    fn a_front_end_depends_on_react_or_vue() {
+        assert!(uses_ui_framework(&json!({"dependencies": {"react": "^18.2.0", "react-dom": "^18.2.0"}})));
+        assert!(uses_ui_framework(&json!({"devDependencies": {"vue": "^3.4.0"}})));
+        assert!(!uses_ui_framework(&json!({"dependencies": {"express": "^4.19.0"}})));
+        assert!(!uses_ui_framework(&json!({"name": "tool"})));
     }
 
     #[test]
