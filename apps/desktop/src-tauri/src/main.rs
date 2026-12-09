@@ -316,13 +316,13 @@ mod tests {
 
     #[test]
     fn a_repository_another_user_owns_gets_the_command_git_suggests() {
-        let stderr = "fatal: detected dubious ownership in repository at '//wsl.localhost/Ubuntu/home/amy/shop'\n\
-            '//wsl.localhost/Ubuntu/home/amy/shop' is owned by:\n\t'S-1-5-21-1'\nbut the current user is:\n\t'S-1-5-21-2'\n\
+        let stderr = "fatal: detected dubious ownership in repository at '//wsl.localhost/Ubuntu/home/dev/shop'\n\
+            '//wsl.localhost/Ubuntu/home/dev/shop' is owned by:\n\t'S-1-5-21-1'\nbut the current user is:\n\t'S-1-5-21-2'\n\
             To add an exception for this directory, call:\n\n\
-            \tgit config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/amy/shop'\n";
+            \tgit config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/dev/shop'\n";
         assert_eq!(
             safe_directory_command(stderr).as_deref(),
-            Some("git config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/amy/shop'")
+            Some("git config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/dev/shop'")
         );
         assert_eq!(safe_directory_command("fatal: not a git repository (or any of the parent directories): .git\n"), None);
     }

@@ -13,6 +13,7 @@ pub(super) const TYPE: DataRule = DataRule {
         field("project", String, false),
         field("stub", Boolean, false),
         field("assembly", String, false),
+        field("annotations", Strings, false),
     ],
 };
 
@@ -32,6 +33,7 @@ pub(super) const MEMBER: DataRule = DataRule {
         field("route", String, false),
         field("httpMethod", String, false),
         field("reads", Strings, false),
+        field("annotations", Strings, false),
         field("stub", Boolean, false),
         field("assembly", String, false),
     ],

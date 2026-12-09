@@ -888,7 +888,7 @@ function signature(node: Member, name: string, checker: ts.TypeChecker): string 
 
 /**
  * A type's text. A type from a module the file doesn't import is written with the module's absolute path
- * (`import("/home/amy/shop/src/user").User`): that path is left out (`User`), so the model names no host directory.
+ * (`import("/home/dev/shop/src/user").User`): that path is left out (`User`), so the model names no host directory.
  */
 function typeText(checker: ts.TypeChecker, type: ts.Type): string {
   return checker
