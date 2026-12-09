@@ -12,8 +12,7 @@ sidecar. Opening a repository:
 2. when it defines no projections, writes Driftmap's two to `.projections/`
    (architecture diagrams and feature slices of one feature model, from its C#
    projects, TypeScript programs, Maven and Gradle projects, Python projects and
-   Go modules) and adds `.projections/` to the
-   repository's `info/exclude`;
+   Go modules) and adds `.projections/` to the repository's `info/exclude`;
 3. starts `projections view --trust` in it and shows the viewer in the window.
 
 **File → Open Repository…** (Cmd/Ctrl+O) opens another; **File → Start Page**
