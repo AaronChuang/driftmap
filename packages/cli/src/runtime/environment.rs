@@ -14,6 +14,9 @@ use super::{
     short, which,
 };
 
+/// The Git mode of a symbolic link.
+const SYMLINK_MODE: &str = "120000";
+
 impl Runner {
     /// The prepare steps' key hashes at a revision, from its blobs.
     pub(super) fn prepare_keys(
@@ -89,12 +92,14 @@ impl Runner {
         Ok(file(examined)? == file(program)?)
     }
 
-    /// Where the working tree's own prepare runs are recorded.
-    fn working_records(&self) -> Result<crate::environment::Records> {
+    /// Where the working tree's own prepare runs are recorded: by its checkout, not its repository, since what they
+    /// install or build is in that checkout alone, not in the repository's other linked worktrees.
+    pub(super) fn working_records(&self) -> Result<crate::environment::Records> {
+        let checkout = projections_extractor_sdk::canonical(&self.repository_root()?)?;
         Ok(crate::environment::Records::new(
             self.cache_base()?
                 .join("prepared")
-                .join(crate::extraction_cache::repository_name(&self.common_directory()?)),
+                .join(crate::extraction_cache::repository_name(&checkout)),
         ))
     }
 
@@ -233,9 +238,15 @@ impl Runner {
             .filter(|path| !examined.entries.contains_key(*path))
             .cloned()
             .collect();
+        // A lockfile linked in either revision is identified by its link, not what it holds, so the two can't be
+        // compared: it differs, and the commit installs its own dependencies (or borrows them, approximate).
+        let linked = |path: &String| {
+            examined.entries.get(path).is_some_and(|(mode, _)| mode == SYMLINK_MODE)
+                || std::fs::symlink_metadata(root.join(path)).is_ok_and(|metadata| metadata.is_symlink())
+        };
         for path in ours {
             let id = examined.entries.get(&path).and_then(|(_, object)| object.clone());
-            if id.is_none() || theirs_ids.get(&path) != id.as_ref() {
+            if id.is_none() || linked(&path) || theirs_ids.get(&path) != id.as_ref() {
                 differing.insert(path);
             }
         }
