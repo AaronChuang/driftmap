@@ -24,11 +24,13 @@ exclude = [
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
-  # Python projects as the python-dependencies extractor tests and the dependencies scenario read them. SchemaStore's
-  # catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed domains below; uv,
-  # Poetry and PDM validate these when they lock the fixtures.
+  # Python projects as the python-dependencies and source-code-model extractor tests and the dependencies scenario read
+  # them. SchemaStore's catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed
+  # domains below; uv, Poetry and PDM validate the dependency fixtures when they lock them, and the source-code-model
+  # fixture only names its project.
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
+  "packages/extractors/source-code-model/tests/fixtures/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
   # tetragon-policies extractor and its docs examples read them. Kubernetes schemas are per kind and per cluster
   # version, and none is published for a mixed manifest; the extractor validates the policies against the CRDs.
@@ -143,6 +145,10 @@ schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
 file = "packages/extractors/spring-di/tests/fixtures/spring.json"
+schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
+
+[[schemas.associations]]
+file = "packages/extractors/source-code-model/tests/fixtures/*-shop.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 # An extractor test's definition inputs.
