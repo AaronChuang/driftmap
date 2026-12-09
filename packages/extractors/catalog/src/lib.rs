@@ -40,6 +40,15 @@ pub fn identity_version(id: &str) -> &'static str {
 /// How long an extractor that only reads files may run by default.
 pub const STATIC_TIMEOUT_MS: u64 = 30_000;
 
+/// How long `go-public-api` may run by default: about 1.5× the slowest cold run seen, a large root module type-checked
+/// with an empty Go build cache on a 2-vCPU runner (traefik 414 s, consul 399 s, dagger 326 s; 14 to 78 s warm). A
+/// first run is cold on a fresh CI runner, clone or sweep, so the default is sized for one.
+pub const GO_PUBLIC_API_TIMEOUT_MS: u64 = 600_000;
+
+/// How long `nuget-dependencies` may run by default: about 1.5× a cold restore of a large solution on a 2-vCPU runner
+/// sharing it with other work (jellyfin: 179 s alone, so it timed out at 180 s beside a sweep).
+pub const NUGET_DEPENDENCIES_TIMEOUT_MS: u64 = 420_000;
+
 /// One registered built-in extractor.
 pub struct Extractor {
     pub id: &'static str,
@@ -74,18 +83,20 @@ macro_rules! registry {
 
 // Default timeouts: extractors that read files get `STATIC_TIMEOUT_MS`. Those that run a toolchain (a compiler, a
 // build, a package manager or a cloud CLI) get three to five minutes, enough for a first run on a cold cache that
-// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans.
+// downloads dependencies and builds, with five for the slowest: .NET, Rust, Swift and Terraform builds or plans. A
+// default is sized for a cold cache on a 2-vCPU machine, the usual first run: one a trial shows timing out cold is
+// raised to about 1.5× its slowest cold run, as `GO_PUBLIC_API_TIMEOUT_MS` and `NUGET_DEPENDENCIES_TIMEOUT_MS` were.
 registry!(
     projections_extractor_workspace_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_repository_map => STATIC_TIMEOUT_MS,
     projections_extractor_typescript_public_api => 180_000,
     projections_extractor_rust_public_api => 300_000,
-    projections_extractor_go_public_api => 240_000,
+    projections_extractor_go_public_api => GO_PUBLIC_API_TIMEOUT_MS,
     projections_extractor_swift_public_api => 300_000,
     projections_extractor_cargo_dependencies => 180_000,
     projections_extractor_swift_package_dependencies => 180_000,
     projections_extractor_xcode_modules => STATIC_TIMEOUT_MS,
-    projections_extractor_nuget_dependencies => 180_000,
+    projections_extractor_nuget_dependencies => NUGET_DEPENDENCIES_TIMEOUT_MS,
     projections_extractor_python_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_bundler_dependencies => STATIC_TIMEOUT_MS,
     projections_extractor_go_dependencies => STATIC_TIMEOUT_MS,
@@ -435,7 +446,12 @@ mod tests {
             if descriptor.access == projections_extractor_sdk::Access::Files && descriptor.trust == Trust::None {
                 assert_eq!(extractor.timeout_ms, STATIC_TIMEOUT_MS, "{id}");
             } else if descriptor.trust != Trust::None {
-                assert!((180_000..=300_000).contains(&extractor.timeout_ms), "{id}");
+                // Minutes: three to five, or what a cold run on a small machine was seen to need.
+                assert!(
+                    (180_000..=300_000).contains(&extractor.timeout_ms)
+                        || [GO_PUBLIC_API_TIMEOUT_MS, NUGET_DEPENDENCIES_TIMEOUT_MS].contains(&extractor.timeout_ms),
+                    "{id}"
+                );
             }
             // A proposal relies on the default rather than writing a shorter timeout of its own.
             if let Some(timeout) = descriptor
