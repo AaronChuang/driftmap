@@ -42,6 +42,7 @@ in the extraction's metadata, so the rest still draws.
 |---|---|
 | `dotnet` | The .NET parts: {projects, contexts, applications, dotnet, configuration, runtime, framework}, as dotnet-feature-model takes them. |
 | `java` | The Java and Kotlin parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
+| `python` | The Python parts: {roots}, the directories whose sources are modeled (default: the whole repository). |
 | `typescript` | The TypeScript parts: {projects}, the tsconfig of each program modeled, such as an Angular application's tsconfig.app.json. |
 
 <!-- end generated: inputs -->

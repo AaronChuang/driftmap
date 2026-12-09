@@ -13,6 +13,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 tree-sitter = "0.25"
 tree-sitter-java = "0.23"
 tree-sitter-kotlin-ng = "1.1"
+tree-sitter-python = "0.25"
 
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }

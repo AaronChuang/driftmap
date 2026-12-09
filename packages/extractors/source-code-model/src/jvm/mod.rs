@@ -2,7 +2,7 @@
 //! members are indexed together, so Java and Kotlin in one project resolve into each other, and what each member's
 //! code does is read.
 
-mod declare;
+pub(crate) mod declare;
 mod effects;
 mod flow;
 mod index;

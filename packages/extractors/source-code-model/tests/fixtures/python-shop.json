@@ -1,0 +1,2172 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "User",
+        "signature": "get_current_user(session: SessionDep)",
+        "sourceHash": "c580c4fa4cb08171",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 12
+          },
+          "source": "app/api/deps.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 16,
+            "line": 16
+          },
+          "source": "app/api/deps.py"
+        }
+      ],
+      "id": "py:M:app.api.deps.get_current_user",
+      "kind": "member",
+      "label": "get_current_user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlalchemy",
+        "tables": [
+          "user"
+        ],
+        "text": null
+      },
+      "id": "py:M:app.api.deps.get_current_user:sql:1",
+      "kind": "sql",
+      "label": "get user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "POST",
+        "memberKind": "method",
+        "returns": "Order",
+        "route": "api/v1/orders",
+        "signature": "place_order(session: SessionDep, current_user: CurrentUser, order_in: OrderCreate, tasks: BackgroundTasks)",
+        "sourceHash": "65b7a3a887517083",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 18
+          },
+          "source": "app/api/routes/orders.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 17,
+            "line": 22
+          },
+          "source": "app/api/routes/orders.py"
+        }
+      ],
+      "id": "py:M:app.api.routes.orders.place_order",
+      "kind": "member",
+      "label": "place_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "http",
+        "httpMethod": "GET",
+        "memberKind": "method",
+        "returns": "Order | None",
+        "route": "api/v1/orders/{id}",
+        "signature": "read_order(session: SessionDep, current_user: CurrentUser, id: int)",
+        "sourceHash": "010fea67fd8bd102",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 13
+          },
+          "source": "app/api/routes/orders.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 50,
+            "line": 14
+          },
+          "source": "app/api/routes/orders.py"
+        }
+      ],
+      "id": "py:M:app.api.routes.orders.read_order",
+      "kind": "member",
+      "label": "read_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "None",
+        "signature": "notify_placed(order_id: int)",
+        "sourceHash": "257b79067754e544",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "app/clients/notify.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 64,
+            "line": 8
+          },
+          "source": "app/clients/notify.py"
+        }
+      ],
+      "id": "py:M:app.clients.notify.notify_placed",
+      "kind": "member",
+      "label": "notify_placed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "assembly": "httpx",
+        "category": "http",
+        "method": "POST",
+        "target": "https://notify.example.com/events"
+      },
+      "id": "py:M:app.clients.notify.notify_placed:external:http:POST https://notify.example.com/events:0",
+      "kind": "external",
+      "label": "POST https://notify.example.com/events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "dict",
+        "signature": "charge(amount: float)",
+        "sourceHash": "908229a9818ea35b"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "app/clients/payments.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 31,
+            "line": 9
+          },
+          "source": "app/clients/payments.py"
+        }
+      ],
+      "id": "py:M:app.clients.payments.PaymentClient.charge",
+      "kind": "member",
+      "label": "charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "assembly": "requests",
+        "category": "http",
+        "method": "POST",
+        "target": "https://payments.example.com/charges"
+      },
+      "id": "py:M:app.clients.payments.PaymentClient.charge:external:http:POST https://payments.example.com/charges:0",
+      "kind": "external",
+      "label": "POST https://payments.example.com/charges"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Generator[Session, None, None]",
+        "signature": "get_session()",
+        "sourceHash": "e6357fab39cc558b",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 10
+          },
+          "source": "app/core/db.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 22,
+            "line": 12
+          },
+          "source": "app/core/db.py"
+        }
+      ],
+      "id": "py:M:app.core.db.get_session",
+      "kind": "member",
+      "label": "get_session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order | None",
+        "signature": "get_order(*, session: Session, id: int)",
+        "sourceHash": "129fb0990f3dd300",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "app/crud.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 43,
+            "line": 8
+          },
+          "source": "app/crud.py"
+        }
+      ],
+      "id": "py:M:app.crud.get_order",
+      "kind": "member",
+      "label": "get_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlalchemy",
+        "tables": [
+          "orders"
+        ],
+        "text": null
+      },
+      "id": "py:M:app.crud.get_order:sql:1",
+      "kind": "sql",
+      "label": "select orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "constructor",
+        "signature": "__init__(session: Session)",
+        "sourceHash": "051a3f96c7ada2d3"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "app/services/orders.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 40,
+            "line": 10
+          },
+          "source": "app/services/orders.py"
+        }
+      ],
+      "id": "py:M:app.services.orders.OrderService.__init__",
+      "kind": "member",
+      "label": "OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "method",
+        "returns": "Order",
+        "signature": "place(order_in: OrderCreate, user: User)",
+        "sourceHash": "1d9e7b1ac06afb9a"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 12
+          },
+          "source": "app/services/orders.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 21,
+            "line": 19
+          },
+          "source": "app/services/orders.py"
+        }
+      ],
+      "id": "py:M:app.services.orders.OrderService.place",
+      "kind": "member",
+      "label": "place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlalchemy",
+        "tables": [
+          "order_counts"
+        ],
+        "text": "update order_counts set placed = placed + 1 where owner_id = :id"
+      },
+      "id": "py:M:app.services.orders.OrderService.place:sql:1",
+      "kind": "sql",
+      "label": "update order_counts set placed = placed + 1 where owner_i..."
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "entry": "background",
+        "memberKind": "method",
+        "returns": "None",
+        "signature": "purge()",
+        "sourceHash": "ee2046f3d278a300",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 9
+          },
+          "source": "app/tasks.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 70,
+            "line": 11
+          },
+          "source": "app/tasks.py"
+        }
+      ],
+      "id": "py:M:app.tasks.purge",
+      "kind": "member",
+      "label": "purge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "api": "sqlalchemy",
+        "tables": [
+          "orders"
+        ],
+        "text": null
+      },
+      "id": "py:M:app.tasks.purge:sql:1",
+      "kind": "sql",
+      "label": "delete orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "CurrentUser",
+        "sourceHash": "11d20522ad51b53b",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 19
+          },
+          "source": "app/api/deps.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 57,
+            "line": 19
+          },
+          "source": "app/api/deps.py"
+        }
+      ],
+      "id": "py:P:app.api.deps.CurrentUser",
+      "kind": "member",
+      "label": "CurrentUser"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "SessionDep",
+        "sourceHash": "9645c7564fd913c5",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 9
+          },
+          "source": "app/api/deps.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 54,
+            "line": 9
+          },
+          "source": "app/api/deps.py"
+        }
+      ],
+      "id": "py:P:app.api.deps.SessionDep",
+      "kind": "member",
+      "label": "SessionDep"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "api_router",
+        "sourceHash": "13815a51345154ee",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 5
+          },
+          "source": "app/api/main.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 25,
+            "line": 5
+          },
+          "source": "app/api/main.py"
+        }
+      ],
+      "id": "py:P:app.api.main.api_router",
+      "kind": "member",
+      "label": "api_router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "router",
+        "sourceHash": "f44fb1e3a42fe075",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 9
+          },
+          "source": "app/api/routes/orders.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 54,
+            "line": 9
+          },
+          "source": "app/api/routes/orders.py"
+        }
+      ],
+      "id": "py:P:app.api.routes.orders.router",
+      "kind": "member",
+      "label": "router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "NOTIFY_URL",
+        "sourceHash": "8ea70af56e4bb4e1",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 3
+          },
+          "source": "app/clients/notify.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 49,
+            "line": 3
+          },
+          "source": "app/clients/notify.py"
+        }
+      ],
+      "id": "py:P:app.clients.notify.NOTIFY_URL",
+      "kind": "member",
+      "label": "NOTIFY_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "API_V1_STR: str",
+        "sourceHash": "994cb072b8936b09",
+        "type": "str"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 5
+          },
+          "source": "app/core/config.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 32,
+            "line": 5
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:P:app.core.config.Settings.API_V1_STR",
+      "kind": "member",
+      "label": "API_V1_STR"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "DATABASE_URL: str",
+        "sourceHash": "fa6c3311f17be454",
+        "type": "str"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "app/core/config.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 44,
+            "line": 7
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:P:app.core.config.Settings.DATABASE_URL",
+      "kind": "member",
+      "label": "DATABASE_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "PAYMENTS_URL: str",
+        "sourceHash": "40769a95d69cdb44",
+        "type": "str"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 6
+          },
+          "source": "app/core/config.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 55,
+            "line": 6
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:P:app.core.config.Settings.PAYMENTS_URL",
+      "kind": "member",
+      "label": "PAYMENTS_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "settings",
+        "sourceHash": "ec0ca31225b46ad3",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 10
+          },
+          "source": "app/core/config.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 22,
+            "line": 10
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:P:app.core.config.settings",
+      "kind": "member",
+      "label": "settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "engine",
+        "sourceHash": "d786f6c023239503",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 7
+          },
+          "source": "app/core/db.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 46,
+            "line": 7
+          },
+          "source": "app/core/db.py"
+        }
+      ],
+      "id": "py:P:app.core.db.engine",
+      "kind": "member",
+      "label": "engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "app",
+        "sourceHash": "ffda96af5985a53d",
+        "static": true
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "app/main.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 28,
+            "line": 6
+          },
+          "source": "app/main.py"
+        }
+      ],
+      "id": "py:P:app.main.app",
+      "kind": "member",
+      "label": "app"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "__tablename__",
+        "sourceHash": "e3112970c6d009ba"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 22
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 29,
+            "line": 22
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Order.__tablename__",
+      "kind": "member",
+      "label": "__tablename__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "id: int | None",
+        "sourceHash": "4b41d4f990c6545c",
+        "type": "int | None"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 24
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 59,
+            "line": 24
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Order.id",
+      "kind": "member",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "owner: User | None",
+        "sourceHash": "b1dedd8c496a236a",
+        "type": "User | None"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 27
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 63,
+            "line": 27
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Order.owner",
+      "kind": "member",
+      "label": "owner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "owner_id: int",
+        "sourceHash": "843121fa49803ef6",
+        "type": "int"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 26
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 49,
+            "line": 26
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Order.owner_id",
+      "kind": "member",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "status: Status",
+        "sourceHash": "52697aee31e2fd3d",
+        "type": "Status"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 25
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 32,
+            "line": 25
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Order.status",
+      "kind": "member",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "total: float",
+        "type": "float"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 18
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.OrderCreate.total",
+      "kind": "member",
+      "label": "total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "NEW",
+        "sourceHash": "d5fa91687eb4f155"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 7
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 16,
+            "line": 7
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Status.NEW",
+      "kind": "member",
+      "label": "NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "PLACED",
+        "sourceHash": "1ab070d7fc25d399"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 22,
+            "line": 8
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.Status.PLACED",
+      "kind": "member",
+      "label": "PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "email: str",
+        "type": "str"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 13
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.User.email",
+      "kind": "member",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "id: int | None",
+        "sourceHash": "4b41d4f990c6545c",
+        "type": "int | None"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 12
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 59,
+            "line": 12
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.User.id",
+      "kind": "member",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "orders: list[\"Order\"]",
+        "sourceHash": "1d518dde2b74d5e4",
+        "type": "list[\"Order\"]"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 14
+          },
+          "source": "app/models.py"
+        },
+        {
+          "kind": "declaration-end",
+          "location": {
+            "column": 65,
+            "line": 14
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:P:app.models.User.orders",
+      "kind": "member",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "payments"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "app/services/orders.py"
+        }
+      ],
+      "id": "py:P:app.services.orders.OrderService.payments",
+      "kind": "member",
+      "label": "payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "memberKind": "field",
+        "signature": "session"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 5,
+            "line": 8
+          },
+          "source": "app/services/orders.py"
+        }
+      ],
+      "id": "py:P:app.services.orders.OrderService.session",
+      "kind": "member",
+      "label": "session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.api",
+        "project": "pyproject.toml",
+        "signature": "app.api.deps",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/api/deps.py"
+        }
+      ],
+      "id": "py:T:app.api.deps",
+      "kind": "type",
+      "label": "deps"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.api",
+        "project": "pyproject.toml",
+        "signature": "app.api.main",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/api/main.py"
+        }
+      ],
+      "id": "py:T:app.api.main",
+      "kind": "type",
+      "label": "main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.api.routes",
+        "project": "pyproject.toml",
+        "signature": "app.api.routes.orders",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/api/routes/orders.py"
+        }
+      ],
+      "id": "py:T:app.api.routes.orders",
+      "kind": "type",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.clients",
+        "project": "pyproject.toml",
+        "signature": "app.clients.notify",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/clients/notify.py"
+        }
+      ],
+      "id": "py:T:app.clients.notify",
+      "kind": "type",
+      "label": "notify"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.clients",
+        "project": "pyproject.toml",
+        "signature": "PaymentClient",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "app/clients/payments.py"
+        }
+      ],
+      "id": "py:T:app.clients.payments.PaymentClient",
+      "kind": "type",
+      "label": "PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.core",
+        "project": "pyproject.toml",
+        "signature": "app.core.config",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:T:app.core.config",
+      "kind": "type",
+      "label": "config"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "base": "BaseSettings",
+        "namespace": "app.core",
+        "project": "pyproject.toml",
+        "signature": "Settings",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 4
+          },
+          "source": "app/core/config.py"
+        }
+      ],
+      "id": "py:T:app.core.config.Settings",
+      "kind": "type",
+      "label": "Settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.core",
+        "project": "pyproject.toml",
+        "signature": "app.core.db",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/core/db.py"
+        }
+      ],
+      "id": "py:T:app.core.db",
+      "kind": "type",
+      "label": "db"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "app.crud",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/crud.py"
+        }
+      ],
+      "id": "py:T:app.crud",
+      "kind": "type",
+      "label": "crud"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "app.main",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/main.py"
+        }
+      ],
+      "id": "py:T:app.main",
+      "kind": "type",
+      "label": "main"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "Order",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 21
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:T:app.models.Order",
+      "kind": "type",
+      "label": "Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "base": "SQLModel",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "OrderCreate",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 17
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:T:app.models.OrderCreate",
+      "kind": "type",
+      "label": "OrderCreate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "base": "str",
+        "interfaces": [
+          "Enum"
+        ],
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "Status",
+        "typeKind": "enum"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 6
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:T:app.models.Status",
+      "kind": "type",
+      "label": "Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "base": "SQLModel",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "User",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 11
+          },
+          "source": "app/models.py"
+        }
+      ],
+      "id": "py:T:app.models.User",
+      "kind": "type",
+      "label": "User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app.services",
+        "project": "pyproject.toml",
+        "signature": "OrderService",
+        "typeKind": "class"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 7
+          },
+          "source": "app/services/orders.py"
+        }
+      ],
+      "id": "py:T:app.services.orders.OrderService",
+      "kind": "type",
+      "label": "OrderService"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "accessibility": "Public",
+        "namespace": "app",
+        "project": "pyproject.toml",
+        "signature": "app.tasks",
+        "typeKind": "module"
+      },
+      "evidence": [
+        {
+          "kind": "declaration",
+          "location": {
+            "column": 1,
+            "line": 1
+          },
+          "source": "app/tasks.py"
+        }
+      ],
+      "id": "py:T:app.tasks",
+      "kind": "type",
+      "label": "tasks"
+    }
+  ],
+  "metadata": {
+    "ecosystem": "python"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "py:M:app.api.deps.get_current_user",
+      "id": "edge:calls:[\"py:M:app.api.deps.get_current_user\",\"py:M:app.core.db.get_session\",\"0\"]",
+      "kind": "calls",
+      "to": "py:M:app.core.db.get_session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.place_order\",\"py:M:app.api.deps.get_current_user\",\"1\"]",
+      "kind": "calls",
+      "to": "py:M:app.api.deps.get_current_user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 4
+      },
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.place_order\",\"py:M:app.clients.notify.notify_placed\",\"4\"]",
+      "kind": "calls",
+      "to": "py:M:app.clients.notify.notify_placed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.place_order\",\"py:M:app.core.db.get_session\",\"0\"]",
+      "kind": "calls",
+      "to": "py:M:app.core.db.get_session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 2
+      },
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.place_order\",\"py:M:app.services.orders.OrderService.__init__\",\"2\"]",
+      "kind": "calls",
+      "to": "py:M:app.services.orders.OrderService.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 3
+      },
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.place_order\",\"py:M:app.services.orders.OrderService.place\",\"3\"]",
+      "kind": "calls",
+      "to": "py:M:app.services.orders.OrderService.place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 1
+      },
+      "from": "py:M:app.api.routes.orders.read_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.read_order\",\"py:M:app.api.deps.get_current_user\",\"1\"]",
+      "kind": "calls",
+      "to": "py:M:app.api.deps.get_current_user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "py:M:app.api.routes.orders.read_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.read_order\",\"py:M:app.core.db.get_session\",\"0\"]",
+      "kind": "calls",
+      "to": "py:M:app.core.db.get_session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 2
+      },
+      "from": "py:M:app.api.routes.orders.read_order",
+      "id": "edge:calls:[\"py:M:app.api.routes.orders.read_order\",\"py:M:app.crud.get_order\",\"2\"]",
+      "kind": "calls",
+      "to": "py:M:app.crud.get_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "order": 0
+      },
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:calls:[\"py:M:app.services.orders.OrderService.place\",\"py:M:app.clients.payments.PaymentClient.charge\",\"0\"]",
+      "kind": "calls",
+      "to": "py:M:app.clients.payments.PaymentClient.charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.clients.notify.notify_placed",
+      "id": "edge:contacts:[\"py:M:app.clients.notify.notify_placed\",\"py:M:app.clients.notify.notify_placed:external:http:POST https://notify.example.com/events:0\",\"\"]",
+      "kind": "contacts",
+      "to": "py:M:app.clients.notify.notify_placed:external:http:POST https://notify.example.com/events:0"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.clients.payments.PaymentClient.charge",
+      "id": "edge:contacts:[\"py:M:app.clients.payments.PaymentClient.charge\",\"py:M:app.clients.payments.PaymentClient.charge:external:http:POST https://payments.example.com/charges:0\",\"\"]",
+      "kind": "contacts",
+      "to": "py:M:app.clients.payments.PaymentClient.charge:external:http:POST https://payments.example.com/charges:0"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.deps",
+      "id": "edge:contains:[\"py:T:app.api.deps\",\"py:M:app.api.deps.get_current_user\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.api.deps.get_current_user"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.deps",
+      "id": "edge:contains:[\"py:T:app.api.deps\",\"py:P:app.api.deps.CurrentUser\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.api.deps.CurrentUser"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.deps",
+      "id": "edge:contains:[\"py:T:app.api.deps\",\"py:P:app.api.deps.SessionDep\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.api.deps.SessionDep"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.main",
+      "id": "edge:contains:[\"py:T:app.api.main\",\"py:P:app.api.main.api_router\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.api.main.api_router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:contains:[\"py:T:app.api.routes.orders\",\"py:M:app.api.routes.orders.place_order\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.api.routes.orders.place_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:contains:[\"py:T:app.api.routes.orders\",\"py:M:app.api.routes.orders.read_order\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.api.routes.orders.read_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:contains:[\"py:T:app.api.routes.orders\",\"py:P:app.api.routes.orders.router\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.api.routes.orders.router"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.clients.notify",
+      "id": "edge:contains:[\"py:T:app.clients.notify\",\"py:M:app.clients.notify.notify_placed\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.clients.notify.notify_placed"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.clients.notify",
+      "id": "edge:contains:[\"py:T:app.clients.notify\",\"py:P:app.clients.notify.NOTIFY_URL\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.clients.notify.NOTIFY_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.clients.payments.PaymentClient",
+      "id": "edge:contains:[\"py:T:app.clients.payments.PaymentClient\",\"py:M:app.clients.payments.PaymentClient.charge\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.clients.payments.PaymentClient.charge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.config",
+      "id": "edge:contains:[\"py:T:app.core.config\",\"py:P:app.core.config.settings\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.core.config.settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.config.Settings",
+      "id": "edge:contains:[\"py:T:app.core.config.Settings\",\"py:P:app.core.config.Settings.API_V1_STR\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.core.config.Settings.API_V1_STR"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.config.Settings",
+      "id": "edge:contains:[\"py:T:app.core.config.Settings\",\"py:P:app.core.config.Settings.DATABASE_URL\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.core.config.Settings.DATABASE_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.config.Settings",
+      "id": "edge:contains:[\"py:T:app.core.config.Settings\",\"py:P:app.core.config.Settings.PAYMENTS_URL\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.core.config.Settings.PAYMENTS_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.db",
+      "id": "edge:contains:[\"py:T:app.core.db\",\"py:M:app.core.db.get_session\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.core.db.get_session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.core.db",
+      "id": "edge:contains:[\"py:T:app.core.db\",\"py:P:app.core.db.engine\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.core.db.engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.crud",
+      "id": "edge:contains:[\"py:T:app.crud\",\"py:M:app.crud.get_order\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.crud.get_order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.main",
+      "id": "edge:contains:[\"py:T:app.main\",\"py:P:app.main.app\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.main.app"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:contains:[\"py:T:app.models.Order\",\"py:P:app.models.Order.__tablename__\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Order.__tablename__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:contains:[\"py:T:app.models.Order\",\"py:P:app.models.Order.id\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Order.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:contains:[\"py:T:app.models.Order\",\"py:P:app.models.Order.owner\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Order.owner"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:contains:[\"py:T:app.models.Order\",\"py:P:app.models.Order.owner_id\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Order.owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:contains:[\"py:T:app.models.Order\",\"py:P:app.models.Order.status\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.OrderCreate",
+      "id": "edge:contains:[\"py:T:app.models.OrderCreate\",\"py:P:app.models.OrderCreate.total\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.OrderCreate.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Status",
+      "id": "edge:contains:[\"py:T:app.models.Status\",\"py:P:app.models.Status.NEW\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Status.NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Status",
+      "id": "edge:contains:[\"py:T:app.models.Status\",\"py:P:app.models.Status.PLACED\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.Status.PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.User",
+      "id": "edge:contains:[\"py:T:app.models.User\",\"py:P:app.models.User.email\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.User.email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.User",
+      "id": "edge:contains:[\"py:T:app.models.User\",\"py:P:app.models.User.id\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.User.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.User",
+      "id": "edge:contains:[\"py:T:app.models.User\",\"py:P:app.models.User.orders\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.models.User.orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:contains:[\"py:T:app.services.orders.OrderService\",\"py:M:app.services.orders.OrderService.__init__\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.services.orders.OrderService.__init__"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:contains:[\"py:T:app.services.orders.OrderService\",\"py:M:app.services.orders.OrderService.place\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.services.orders.OrderService.place"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:contains:[\"py:T:app.services.orders.OrderService\",\"py:P:app.services.orders.OrderService.payments\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.services.orders.OrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:contains:[\"py:T:app.services.orders.OrderService\",\"py:P:app.services.orders.OrderService.session\",\"member\"]",
+      "kind": "contains",
+      "to": "py:P:app.services.orders.OrderService.session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.tasks",
+      "id": "edge:contains:[\"py:T:app.tasks\",\"py:M:app.tasks.purge\",\"member\"]",
+      "kind": "contains",
+      "to": "py:M:app.tasks.purge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "py:P:app.models.Order.status"
+      },
+      "from": "py:T:app.models.Order",
+      "id": "edge:holds:[\"py:T:app.models.Order\",\"py:T:app.models.Status\",\"status\"]",
+      "kind": "holds",
+      "to": "py:T:app.models.Status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "py:P:app.models.Order.owner"
+      },
+      "from": "py:T:app.models.Order",
+      "id": "edge:holds:[\"py:T:app.models.Order\",\"py:T:app.models.User\",\"owner\"]",
+      "kind": "holds",
+      "to": "py:T:app.models.User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "py:P:app.models.User.orders"
+      },
+      "from": "py:T:app.models.User",
+      "id": "edge:holds:[\"py:T:app.models.User\",\"py:T:app.models.Order\",\"orders\"]",
+      "kind": "holds",
+      "to": "py:T:app.models.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "member": "py:P:app.services.orders.OrderService.payments"
+      },
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:holds:[\"py:T:app.services.orders.OrderService\",\"py:T:app.clients.payments.PaymentClient\",\"payments\"]",
+      "kind": "holds",
+      "to": "py:T:app.clients.payments.PaymentClient"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.models.Order",
+      "id": "edge:inherits:[\"py:T:app.models.Order\",\"py:T:app.models.OrderCreate\",\"base\"]",
+      "kind": "inherits",
+      "to": "py:T:app.models.OrderCreate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "operation": "add"
+      },
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:persists:[\"py:M:app.services.orders.OrderService.place\",\"py:T:app.models.Order\",\"add\"]",
+      "kind": "persists",
+      "to": "py:T:app.models.Order"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.api.routes.orders.place_order",
+      "id": "edge:reads:[\"py:M:app.api.routes.orders.place_order\",\"py:P:app.models.Order.id\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Order.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.clients.notify.notify_placed",
+      "id": "edge:reads:[\"py:M:app.clients.notify.notify_placed\",\"py:P:app.clients.notify.NOTIFY_URL\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.clients.notify.NOTIFY_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.clients.payments.PaymentClient.charge",
+      "id": "edge:reads:[\"py:M:app.clients.payments.PaymentClient.charge\",\"py:P:app.core.config.Settings.PAYMENTS_URL\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.config.Settings.PAYMENTS_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.clients.payments.PaymentClient.charge",
+      "id": "edge:reads:[\"py:M:app.clients.payments.PaymentClient.charge\",\"py:P:app.core.config.settings\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.config.settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.core.db.get_session",
+      "id": "edge:reads:[\"py:M:app.core.db.get_session\",\"py:P:app.core.db.engine\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.db.engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.crud.get_order",
+      "id": "edge:reads:[\"py:M:app.crud.get_order\",\"py:P:app.models.Order.id\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Order.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:reads:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.models.OrderCreate.total\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.OrderCreate.total"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:reads:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.models.Status.PLACED\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Status.PLACED"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:reads:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.models.User.id\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.User.id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:reads:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.services.orders.OrderService.payments\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.services.orders.OrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:reads:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.services.orders.OrderService.session\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.services.orders.OrderService.session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.tasks.purge",
+      "id": "edge:reads:[\"py:M:app.tasks.purge\",\"py:P:app.core.db.engine\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.db.engine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.tasks.purge",
+      "id": "edge:reads:[\"py:M:app.tasks.purge\",\"py:P:app.models.Order.status\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.tasks.purge",
+      "id": "edge:reads:[\"py:M:app.tasks.purge\",\"py:P:app.models.Status.NEW\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Status.NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:P:app.core.db.engine",
+      "id": "edge:reads:[\"py:P:app.core.db.engine\",\"py:P:app.core.config.Settings.DATABASE_URL\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.config.Settings.DATABASE_URL"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:P:app.core.db.engine",
+      "id": "edge:reads:[\"py:P:app.core.db.engine\",\"py:P:app.core.config.settings\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.core.config.settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:P:app.models.Order.status",
+      "id": "edge:reads:[\"py:P:app.models.Order.status\",\"py:P:app.models.Status.NEW\",\"\"]",
+      "kind": "reads",
+      "to": "py:P:app.models.Status.NEW"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.api.deps.get_current_user",
+      "id": "edge:runs:[\"py:M:app.api.deps.get_current_user\",\"py:M:app.api.deps.get_current_user:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "py:M:app.api.deps.get_current_user:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.crud.get_order",
+      "id": "edge:runs:[\"py:M:app.crud.get_order\",\"py:M:app.crud.get_order:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "py:M:app.crud.get_order:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:runs:[\"py:M:app.services.orders.OrderService.place\",\"py:M:app.services.orders.OrderService.place:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "py:M:app.services.orders.OrderService.place:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.tasks.purge",
+      "id": "edge:runs:[\"py:M:app.tasks.purge\",\"py:M:app.tasks.purge:sql:1\",\"sql\"]",
+      "kind": "runs",
+      "to": "py:M:app.tasks.purge:sql:1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "value": "Status.PLACED"
+      },
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:sets:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.models.Order.status\",\"Status.PLACED\"]",
+      "kind": "sets",
+      "to": "py:P:app.models.Order.status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:uses:[\"py:T:app.api.routes.orders\",\"py:T:app.models.OrderCreate\",\"parameter\"]",
+      "kind": "uses",
+      "to": "py:T:app.models.OrderCreate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.api.routes.orders",
+      "id": "edge:uses:[\"py:T:app.api.routes.orders\",\"py:T:app.models.User\",\"parameter\"]",
+      "kind": "uses",
+      "to": "py:T:app.models.User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:uses:[\"py:T:app.services.orders.OrderService\",\"py:T:app.models.OrderCreate\",\"parameter\"]",
+      "kind": "uses",
+      "to": "py:T:app.models.OrderCreate"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:T:app.services.orders.OrderService",
+      "id": "edge:uses:[\"py:T:app.services.orders.OrderService\",\"py:T:app.models.User\",\"parameter\"]",
+      "kind": "uses",
+      "to": "py:T:app.models.User"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.__init__",
+      "id": "edge:writes:[\"py:M:app.services.orders.OrderService.__init__\",\"py:P:app.services.orders.OrderService.payments\",\"\"]",
+      "kind": "writes",
+      "to": "py:P:app.services.orders.OrderService.payments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.__init__",
+      "id": "edge:writes:[\"py:M:app.services.orders.OrderService.__init__\",\"py:P:app.services.orders.OrderService.session\",\"\"]",
+      "kind": "writes",
+      "to": "py:P:app.services.orders.OrderService.session"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {},
+      "from": "py:M:app.services.orders.OrderService.place",
+      "id": "edge:writes:[\"py:M:app.services.orders.OrderService.place\",\"py:P:app.models.Order.status\",\"\"]",
+      "kind": "writes",
+      "to": "py:P:app.models.Order.status"
+    }
+  ],
+  "schema": "architecture/v0",
+  "vocabularies": [
+    "code-model/v0"
+  ]
+}

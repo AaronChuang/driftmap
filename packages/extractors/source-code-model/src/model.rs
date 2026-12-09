@@ -76,6 +76,14 @@ impl Builder {
         self.link("runs", member, &id, "sql", json!({}));
     }
 
+    /// Records a statement an ORM builds, known by its operation and the tables it reaches rather than its text.
+    pub fn query(&mut self, member: &str, api: &str, label: &str, tables: Vec<String>) {
+        let nth = self.count(&format!("{member}|sql")) + 1;
+        let id = format!("{member}:sql:{nth}");
+        self.entity(&id, "sql", label, json!({"api": api, "text": null, "tables": tables}), vec![]);
+        self.link("runs", member, &id, "sql", json!({}));
+    }
+
     fn count(&mut self, key: &str) -> usize {
         let count = self.counts.entry(key.to_owned()).or_insert(0);
         *count += 1;
