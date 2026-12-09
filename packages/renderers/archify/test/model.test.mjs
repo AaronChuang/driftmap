@@ -276,7 +276,11 @@ test('a type nothing outside it refers to is possibly unreferenced, unless a fra
       link('c7', 'contains', 'Caller', 'caller.read'),
     ],
   )
-  assert.deepEqual([...model.unusedTypes].sort(), ['Child', 'Gone', 'Lonely', 'Shaper'], 'its own calls do not count; the others are reached or used by the runtime')
+  assert.deepEqual(
+    [...model.unusedTypes].sort(),
+    ['Child', 'Gone', 'Lonely', 'Shaper'],
+    'its own calls do not count; the others are reached or used by the runtime',
+  )
   assert.deepEqual([...unreferencedTypes(new Map(), [])], [])
 })
 
