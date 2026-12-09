@@ -1349,6 +1349,91 @@ test('a program scoped to entry points keeps the ambient type packages its tscon
     ['Options', 'path', 'open'],
   )
 })
+test("`--only` reads one of a group's tsconfigs with the entry points it owns in the group", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      'packages/b/package.json': JSON.stringify({name: '@acme/b', types: './index.ts'}),
+      'packages/b/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/b/index.ts': 'export const beta = 2',
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {
+      tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json', 'packages/c/tsconfig.json'],
+      // Each package's map, as explore writes them.
+      entrypoints: [{'.': 'packages/a/index.ts'}, {'.': './packages/b/index.ts'}],
+    },
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  assert.deepEqual(await labels(), ['alpha', 'beta'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/b/tsconfig.json'), ['beta'])
+  // A tsconfig the entry points don't reach adds nothing, as in the group.
+  assert.deepEqual(await labels('packages/c/tsconfig.json'), [])
+  await assert.rejects(collectTypeScript({...context, only: 'packages/d/tsconfig.json'}), /is not one of the definition's/u)
+  // Read alone, it names the packages it read.
+  assert.deepEqual((await collectTypeScript({...context, only: 'packages/a/tsconfig.json'})).metadata?.packages, [
+    {name: '@acme/a', directory: 'packages/a'},
+  ])
+  // Entry points no package manifest holds are the repository root's API, read alone as together.
+  const rootless = structuredClone(context)
+  rootless.files = rootless.files.filter(file => !file.endsWith('package.json'))
+  assert.deepEqual(
+    (await collectTypeScript({...rootless, only: 'packages/a/tsconfig.json'})).entities.map(entity => entity.label),
+    ['alpha'],
+  )
+  // One map is one package's API: one naming two tsconfigs' sources can't be read apart.
+  const spanning = structuredClone(context)
+  spanning.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts', './b': 'packages/b/index.ts'}],
+  }
+  await assert.rejects(collectTypeScript({...spanning, only: 'packages/b/tsconfig.json'}), /can't be read apart/u)
+  // Nor can a package whose separate items different tsconfigs own (`packages/a/b/tsconfig.json` is in `@acme/a`).
+  const split = structuredClone(context)
+  split.input.projection.definition.inputs = {
+    tsconfigs: ['packages/a/tsconfig.json', 'packages/a/b/tsconfig.json'],
+    entrypoints: [{'.': 'packages/a/index.ts'}, {'./b': 'packages/a/b/index.ts'}],
+  }
+  await mkdir(path.join(context.input.repository.root, 'packages/a/b'), {recursive: true})
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/index.ts'), 'export const inner = 4')
+  await writeFile(path.join(context.input.repository.root, 'packages/a/b/tsconfig.json'), JSON.stringify({...options, include: ['.']}))
+  split.files = [...split.files, 'packages/a/b/index.ts', 'packages/a/b/tsconfig.json']
+  await assert.rejects(collectTypeScript({...split, only: 'packages/a/tsconfig.json'}), /can't be read apart from them/u)
+})
+test("`--only` keeps the group's packages: a solution read alone adds none the group leaves out", async t => {
+  const options = {compilerOptions: {strict: true, module: 'ESNext', moduleResolution: 'Bundler', skipLibCheck: true, types: []}}
+  const context = await fixture(
+    t,
+    {
+      'package.json': JSON.stringify({name: 'workspace', private: true}),
+      'packages/a/package.json': JSON.stringify({name: '@acme/a', types: './index.ts'}),
+      'packages/a/tsconfig.json': JSON.stringify({...options, include: ['.']}),
+      'packages/a/index.ts': 'export const alpha = 1',
+      // A package-local solution: no files of its own, referencing another package's project.
+      'packages/s/package.json': JSON.stringify({name: '@acme/s', private: true}),
+      'packages/s/tsconfig.json': JSON.stringify({files: [], references: [{path: '../c'}]}),
+      'packages/c/package.json': JSON.stringify({name: '@acme/c', types: './index.ts'}),
+      'packages/c/tsconfig.json': JSON.stringify({compilerOptions: {...options.compilerOptions, composite: true}, include: ['.']}),
+      'packages/c/index.ts': 'export const gamma = 3',
+    },
+    'typescript-public-api',
+    {tsconfigs: ['packages/a/tsconfig.json', 'packages/s/tsconfig.json']},
+  )
+  const labels = async (only?: string) => (await collectTypeScript({...context, only})).entities.map(entity => entity.label)
+  // Read together, the group's packages are those its tsconfigs are in: `@acme/c`, which the solution reaches, isn't.
+  assert.deepEqual(await labels(), ['alpha'])
+  assert.deepEqual(await labels('packages/a/tsconfig.json'), ['alpha'])
+  assert.deepEqual(await labels('packages/s/tsconfig.json'), [])
+})
 test('actionable diagnostics and missing config/entrypoints fail instead of empty success', async t => {
   await assert.rejects(
     collectTypeScript(await fixture(t, {'index.ts': 'export const x: number = "bad";'}, 'typescript-public-api')),
