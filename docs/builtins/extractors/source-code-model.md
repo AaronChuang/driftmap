@@ -23,10 +23,11 @@ and data paths they gained or lost.
 
 Use it for the class, sequence and architecture diagrams of a language without a
 compiler-based code model: Java and Kotlin, read together so calls between them
-resolve, with Spring's controllers, repositories and HTTP clients. It needs no
-JDK and runs nothing of the project's, so it needs no trust. For C# use
-[`dotnet-code-model`](dotnet-code-model.md), and for Angular
-[`typescript-code-model`](typescript-code-model.md).
+resolve, with Spring's controllers, repositories and HTTP clients; and Python,
+with FastAPI's routes and dependencies, SQLAlchemy and SQLModel, `requests` and
+`httpx`. It needs no JDK or Python and runs nothing of the project's, so it
+needs no trust. For C# use [`dotnet-code-model`](dotnet-code-model.md), and for
+Angular [`typescript-code-model`](typescript-code-model.md).
 
 ## What it reads
 
@@ -40,10 +41,10 @@ guessed.
 
 <!-- generated: inputs -->
 
-| Input      | Meaning                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------- |
-| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve).          |
-| `root`     | The directory whose sources are read, relative to the repository (default: the whole repository). |
+| Input      | Meaning                                                                                             |
+| ---------- | --------------------------------------------------------------------------------------------------- |
+| `language` | The language to read: java or kotlin (either reads both, so calls between them resolve), or python. |
+| `root`     | The directory whose sources are read, relative to the repository (default: the whole repository).   |
 
 <!-- end generated: inputs -->
 

@@ -11,13 +11,14 @@ toolchain and runs nothing of the project's, so it needs no trust.
 
 | Input      | Meaning                                                              |
 | ---------- | -------------------------------------------------------------------- |
-| `language` | The language to read: `java` or `kotlin`                             |
+| `language` | The language to read: `java` or `kotlin`, or `python`                |
 | `root`     | The directory whose sources are read (default: the whole repository) |
 
 Tests are left out: files under a `test`, `tests`, `androidTest` or
-`testFixtures` directory, and files named `*Test`, `*Tests` or `*IT`. Each
-type's `data.project` is the build file (`pom.xml`, `build.gradle`,
-`build.gradle.kts`) of the deepest project directory that holds it.
+`testFixtures` directory, and files named `*Test`, `*Tests`, `*IT`, `test_*`,
+`*_test` or `conftest`. Each type's `data.project` is the build file (`pom.xml`,
+`build.gradle`, `build.gradle.kts`, `pyproject.toml`, `setup.py`, `setup.cfg`)
+of the deepest project directory that holds it.
 
 ## Java and Kotlin
 
@@ -62,3 +63,46 @@ named for a type is a constructor call.
 Not modeled: lambdas' parameter types (their calls are kept when the receiver's
 type is known otherwise), generics' type arguments as receiver types,
 reflection, and calls into packages other than those above.
+
+## Python
+
+`python` reads a project's `.py` files, leaving out migrations (`alembic`,
+`migrations`) and virtual environments. A file is named as Python imports it:
+its path from its project's directory, without a `src/` layout's `src`, an
+`__init__.py` being its package. Imports resolve between own modules, relative
+ones too; anything else is a package's name.
+
+- `type` entities for classes (`enum` for `Enum` subclasses, `interface` for
+  `Protocol`s) and for each module with functions or variables (`typeKind`
+  `module`), all in their package's namespace. IDs name the module and class:
+  `py:T:app.models.Order`, `py:M:app.crud.get_order`,
+  `py:P:app.models.Order.status`.
+- `member` entities for functions, methods (`__init__` as the constructor),
+  class attributes, the attributes `__init__` assigns to `self`, and module
+  variables.
+- `inherits` between own classes, `holds` for attributes annotated with own
+  classes and `uses` for parameters, through aliases like
+  `CurrentUser = Annotated[User, Depends(…)]` too.
+- `calls` in order, `reads`, `writes`, `assigns` and `sets`. A receiver is typed
+  from annotations, the class a call constructs, what a module variable or an
+  attribute is assigned where it is declared
+  (`self.payments = PaymentClient()`), own functions' return annotations,
+  properties and pydantic's `model_validate`. A receiver whose type the sources
+  don't say is left unlinked.
+- FastAPI: a function decorated with a router's or app's method (`@router.get`)
+  is an `http` entry. Its `route` joins the prefixes of its router and of every
+  `include_router` that mounts it, constants read (`settings.API_V1_STR`). The
+  dependencies FastAPI calls first (`Depends` in parameters, `Annotated` aliases
+  and routers' `dependencies`) are its first calls, and
+  `BackgroundTasks.add_task` calls its task. Celery tasks, scheduled jobs and
+  startup events are `background` entries.
+- Statements (`sql`, `runs`) run through SQLAlchemy's and SQLModel's sessions
+  and connections: `select`, `insert`, `update` and `delete` with the tables of
+  the models they name (`__tablename__`, else the class name in lowercase),
+  `text("…")` with its SQL, and `session.get`; entity writes (`persists`)
+  through `session.add`, `merge` and `delete`. Requests (`external`, `contacts`)
+  through `requests` and `httpx`, their functions and clients.
+
+Not modeled: types that only flow through untyped parameters or containers,
+decorators other than those above, Django and Flask, and dynamic attribute
+access.

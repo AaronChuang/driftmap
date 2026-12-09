@@ -38,6 +38,10 @@ npm run build   # or npm run dev
 bundles the app into `src-tauri/target/release/bundle/`: a `.dmg` on macOS, an
 NSIS installer on Windows.
 
+The app's own `npm run build` and `npm run dev` copy the CLI already built; they
+don't build it. After changing an extractor or renderer, run `npm run build`
+from the repository's root again first, or the app keeps the old CLI.
+
 The app is unsigned. On macOS, open it the first time from the Finder with
 Control-click → Open (or allow it in System Settings → Privacy & Security); on
 Windows, choose More info → Run anyway in the SmartScreen prompt.

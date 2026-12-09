@@ -20,11 +20,12 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     if DEFINITION_DIRECTORIES.iter().any(|directory| root.join(directory).is_dir()) {
         return Ok(());
     }
-    status(text("正在尋找 C#、TypeScript 與 Java 專案…", "Looking for C#, TypeScript and Java projects…"));
+    status(text("正在尋找 C#、TypeScript、Java 與 Python 專案…", "Looking for C#, TypeScript, Java and Python projects…"));
     let dotnet = dotnet_parts(app, root).await?;
     let files = repository_files(root)?;
     let typescript = typescript_projects(&files);
-    let java = java_roots(&files);
+    let java = roots(&files, JAVA_BUILDS);
+    let python = roots(&files, PYTHON_BUILDS);
     let mut inputs = json!({});
     if let Some(dotnet) = dotnet {
         inputs["dotnet"] = dotnet;
@@ -35,10 +36,13 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     if !java.is_empty() {
         inputs["java"] = json!({"roots": java});
     }
+    if !python.is_empty() {
+        inputs["python"] = json!({"roots": python});
+    }
     if inputs.as_object().is_some_and(serde_json::Map::is_empty) {
         return Err(text(
-            "這個 repository 裡找不到 C# 專案（.csproj）、TypeScript 程式（tsconfig.json）或 Java 專案（pom.xml、build.gradle）。",
-            "Driftmap found no C# project (.csproj), TypeScript program (tsconfig.json) or Java project (pom.xml, build.gradle) in this repository.",
+            "這個 repository 裡找不到 C# 專案（.csproj）、TypeScript 程式（tsconfig.json）、Java 專案（pom.xml、build.gradle）或 Python 專案（pyproject.toml、setup.py）。",
+            "Driftmap found no C# project (.csproj), TypeScript program (tsconfig.json), Java project (pom.xml, build.gradle) or Python project (pyproject.toml, setup.py) in this repository.",
         )
         .into());
     }
@@ -161,12 +165,18 @@ fn typescript_projects(files: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The outermost Java projects: each directory with a Maven or Gradle build file that no other such directory holds,
-/// `.` for the repository's root. A project's modules are read with it.
-fn java_roots(files: &[String]) -> Vec<String> {
+/// The build files that mark a Java or Kotlin project: Maven's and Gradle's.
+const JAVA_BUILDS: &[&str] = &["pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"];
+
+/// The files that mark a Python project.
+const PYTHON_BUILDS: &[&str] = &["pyproject.toml", "setup.py", "setup.cfg"];
+
+/// The outermost projects: each directory with one of `builds` that no other such directory holds, `.` for the
+/// repository's root. A project's modules are read with it.
+fn roots(files: &[String], builds: &[&str]) -> Vec<String> {
     let builds: Vec<&str> = files
         .iter()
-        .filter(|file| matches!(name(file), "pom.xml" | "build.gradle" | "build.gradle.kts" | "settings.gradle" | "settings.gradle.kts"))
+        .filter(|file| builds.contains(&name(file)))
         .map(|file| directory(file))
         .collect();
     let mut roots: Vec<String> = builds
@@ -230,9 +240,10 @@ mod tests {
     }
 
     #[test]
-    fn java_projects_are_read_from_their_outermost_build_files() {
-        assert_eq!(java_roots(&files(&["pom.xml", "orders/pom.xml", "billing/build.gradle.kts"])), ["."]);
-        assert_eq!(java_roots(&files(&["orders/pom.xml", "orders/api/pom.xml", "billing/build.gradle"])), ["billing", "orders"]);
-        assert!(java_roots(&files(&["web/package.json"])).is_empty());
+    fn projects_are_read_from_their_outermost_build_files() {
+        assert_eq!(roots(&files(&["pom.xml", "orders/pom.xml", "billing/build.gradle.kts"]), JAVA_BUILDS), ["."]);
+        assert_eq!(roots(&files(&["orders/pom.xml", "orders/api/pom.xml", "billing/build.gradle"]), JAVA_BUILDS), ["billing", "orders"]);
+        assert!(roots(&files(&["web/package.json"]), JAVA_BUILDS).is_empty());
+        assert_eq!(roots(&files(&["backend/pyproject.toml", "backend/app/main.py"]), PYTHON_BUILDS), ["backend"]);
     }
 }

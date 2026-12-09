@@ -10,6 +10,7 @@ mod java;
 mod jvm;
 mod kotlin;
 mod model;
+mod python;
 mod syntax;
 
 use anyhow::{Result, bail};
@@ -20,7 +21,11 @@ pub const ID: &str = "source-code-model";
 
 /// The languages it reads, each with its file extensions and the build files that mark a project.
 /// `java` and `kotlin` both read a project's Java and Kotlin sources together, so calls between them resolve.
-const LANGUAGES: &[(&str, &[&str], &[&str])] = &[("java", jvm::EXTENSIONS, JVM_BUILDS), ("kotlin", jvm::EXTENSIONS, JVM_BUILDS)];
+const LANGUAGES: &[(&str, &[&str], &[&str])] = &[
+    ("java", jvm::EXTENSIONS, JVM_BUILDS),
+    ("kotlin", jvm::EXTENSIONS, JVM_BUILDS),
+    ("python", python::EXTENSIONS, python::BUILDS),
+];
 
 const JVM_BUILDS: &[&str] = &["pom.xml", "build.gradle", "build.gradle.kts"];
 
@@ -36,14 +41,14 @@ pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Source code model",
-        description: "A Java or Kotlin project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources",
+        description: "A Java, Kotlin or Python project's types, members, calls, reads, writes and assignments, its web actions, HTTP requests and SQL, read from its sources",
         schema: "architecture/v0",
         renderer: "archify",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Files,
         determinism: projections_extractor_sdk::Determinism::Pure,
         inputs: json!({
-            "language": "The language to read: java or kotlin (either reads both, so calls between them resolve)",
+            "language": "The language to read: java or kotlin (either reads both, so calls between them resolve), or python",
             "root": "The directory whose sources are read, relative to the repository (default: the whole repository)",
         }),
         template_inputs: Some(json!({"language": "java"})),
@@ -80,6 +85,9 @@ fn is_test(path: &str) -> bool {
         || stem.ends_with("Test")
         || stem.ends_with("Tests")
         || stem.ends_with("IT")
+        || stem.starts_with("test_")
+        || stem.ends_with("_test")
+        || stem == "conftest"
 }
 
 pub fn collect(cx: &Context) -> Result<Value> {
@@ -111,7 +119,8 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut sources = Vec::new();
     for path in files {
         let extension = path.rsplit_once('.').map(|(_, extension)| extension);
-        if !path.starts_with(&prefix) || !extension.is_some_and(|e| extensions.contains(&e)) || is_test(path) {
+        let skipped = *name == "python" && python::is_skipped(path);
+        if !path.starts_with(&prefix) || !extension.is_some_and(|e| extensions.contains(&e)) || is_test(path) || skipped {
             continue;
         }
         sources.push(Source {
@@ -123,6 +132,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut builder = model::Builder::default();
     match *name {
         "java" | "kotlin" => jvm::model(&sources, &mut builder)?,
+        "python" => python::model(&sources, &mut builder)?,
         _ => unreachable!("every language in LANGUAGES has a model"),
     }
     // A revision with none of the language's sources under the root has no code to describe.
@@ -161,5 +171,8 @@ mod tests {
         assert!(is_test("orders/src/test/java/shop/OrderServiceTest.java"));
         assert!(is_test("src/main/java/shop/OrderIT.java"));
         assert!(!is_test("src/main/java/shop/Contest.java"));
+        assert!(is_test("app/test_orders.py"));
+        assert!(is_test("conftest.py"));
+        assert!(!is_test("app/latest.py"));
     }
 }
