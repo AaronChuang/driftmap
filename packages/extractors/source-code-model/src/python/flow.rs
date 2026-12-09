@@ -108,16 +108,13 @@ impl<'i, 'a> Flow<'i, 'a> {
 
     /// The parameters' types, and the dependencies their annotations and defaults make FastAPI call.
     fn parameters(&mut self, function: &Function) {
-        let is_static = function
-            .decorators
-            .iter()
-            .any(|d| d.dotted().is_some_and(|n| n == "staticmethod"));
-        let is_class = function
-            .decorators
-            .iter()
-            .any(|d| d.dotted().is_some_and(|n| n == "classmethod"));
+        let is_static = function.decorators.iter().any(|d| d.dotted().is_some_and(|n| n == "staticmethod"));
+        let is_class = function.decorators.iter().any(|d| d.dotted().is_some_and(|n| n == "classmethod"));
         for (at, parameter) in function.parameters.iter().enumerate() {
-            if at == 0 && !is_static && let Some(class) = self.class {
+            if at == 0
+                && !is_static
+                && let Some(class) = self.class
+            {
                 let typed = if is_class { Typed::Class(class) } else { Typed::Instance(class) };
                 self.locals.insert(parameter.name.clone(), typed);
                 continue;
@@ -133,7 +130,9 @@ impl<'i, 'a> Flow<'i, 'a> {
             }
             if let Some(default) = &parameter.default {
                 for dependency in super::types::depended(default) {
-                    if typed == Typed::Unknown && let Callee::Own(scope, name) = self.types.callee(&self.place(), &dependency) {
+                    if typed == Typed::Unknown
+                        && let Callee::Own(scope, name) = self.types.callee(&self.place(), &dependency)
+                    {
                         typed = self.types.returns(scope, &name);
                     }
                     self.depend(self.module, &dependency);
@@ -250,7 +249,8 @@ impl<'i, 'a> Flow<'i, 'a> {
         let order = self.order;
         self.order += 1;
         let member = self.member.clone();
-        self.builder.link("calls", &member, target, &order.to_string(), json!({"order": order}));
+        self.builder
+            .link("calls", &member, target, &order.to_string(), json!({"order": order}));
     }
 
     fn calls_function(&mut self, scope: Scope, name: &str) {

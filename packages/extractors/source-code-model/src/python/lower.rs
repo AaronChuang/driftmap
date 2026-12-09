@@ -51,7 +51,9 @@ impl<'s> Reader<'s> {
     }
 
     fn name(&self, node: Node<'_>) -> String {
-        node.child_by_field_name("name").map(|n| self.text(n).to_owned()).unwrap_or_default()
+        node.child_by_field_name("name")
+            .map(|n| self.text(n).to_owned())
+            .unwrap_or_default()
     }
 
     /// The module's top-level statements; imports and definitions under `if` and `try` count too.
@@ -100,7 +102,9 @@ impl<'s> Reader<'s> {
             }
             return;
         }
-        let Some(from) = node.child_by_field_name("module_name") else { return };
+        let Some(from) = node.child_by_field_name("module_name") else {
+            return;
+        };
         let module = self.from_module(file, from);
         for name in fields(node, "name") {
             let (symbol, alias) = if name.kind() == "aliased_import" {
@@ -111,7 +115,8 @@ impl<'s> Reader<'s> {
             } else {
                 (self.text(name), self.text(name))
             };
-            file.imports.insert(alias.to_owned(), Imported::Symbol(module.clone(), symbol.to_owned()));
+            file.imports
+                .insert(alias.to_owned(), Imported::Symbol(module.clone(), symbol.to_owned()));
         }
     }
 
@@ -166,7 +171,9 @@ impl<'s> Reader<'s> {
                 }
             }
         }
-        let Some(body) = node.child_by_field_name("body") else { return class };
+        let Some(body) = node.child_by_field_name("body") else {
+            return class;
+        };
         for statement in named(body) {
             match statement.kind() {
                 "class_definition" => class.nested.push(self.class(statement)),
@@ -259,9 +266,7 @@ impl<'s> Reader<'s> {
                     parameter.child_by_field_name("type"),
                     parameter.child_by_field_name("value"),
                 ),
-                "list_splat_pattern" | "dictionary_splat_pattern" => {
-                    (self.text(parameter).trim_start_matches('*').to_owned(), None, None)
-                }
+                "list_splat_pattern" | "dictionary_splat_pattern" => (self.text(parameter).trim_start_matches('*').to_owned(), None, None),
                 _ => continue,
             };
             found.push(Parameter {
@@ -350,14 +355,19 @@ impl<'s> Reader<'s> {
                 Expr::Attr(Box::new(object), name.to_owned())
             }
             "call" => {
-                let function = node.child_by_field_name("function").map_or(Expr::Other(Vec::new()), |f| self.expr(f));
+                let function = node
+                    .child_by_field_name("function")
+                    .map_or(Expr::Other(Vec::new()), |f| self.expr(f));
                 let arguments = node
                     .child_by_field_name("arguments")
                     .map(|a| {
                         if a.kind() == "argument_list" {
                             self.arguments(a)
                         } else {
-                            vec![Argument { name: None, value: self.expr(a) }]
+                            vec![Argument {
+                                name: None,
+                                value: self.expr(a),
+                            }]
                         }
                     })
                     .unwrap_or_default();
@@ -392,7 +402,13 @@ impl<'s> Reader<'s> {
                 Expr::Lambda(parameters, Box::new(body))
             }
             "for_in_clause" | "for_statement" | "with_statement" | "block" => self.any(node),
-            _ => Expr::Other(named(node).into_iter().filter(|n| n.kind() != "comment").map(|n| self.any(n)).collect()),
+            _ => Expr::Other(
+                named(node)
+                    .into_iter()
+                    .filter(|n| n.kind() != "comment")
+                    .map(|n| self.any(n))
+                    .collect(),
+            ),
         }
     }
 
@@ -454,7 +470,11 @@ impl<'s> Reader<'s> {
 
     /// A string's text; an f-string's interpolations are the expressions they hold.
     fn string(&self, node: Node<'_>) -> Expr {
-        let start = named(node).into_iter().find(|n| n.kind() == "string_start").map(|n| self.text(n)).unwrap_or("\"");
+        let start = named(node)
+            .into_iter()
+            .find(|n| n.kind() == "string_start")
+            .map(|n| self.text(n))
+            .unwrap_or("\"");
         let prefix = start.trim_end_matches(['"', '\'']).to_ascii_lowercase();
         let raw = prefix.contains('r');
         let formatted = prefix.contains('f');

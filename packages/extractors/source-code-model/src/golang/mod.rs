@@ -70,7 +70,12 @@ fn package_of(path: &str, project: &str, modules: &BTreeMap<String, String>) -> 
         directory.strip_prefix(root).map_or(directory, |r| r.trim_start_matches('/'))
     };
     let module = modules.get(project).cloned().unwrap_or_default();
-    let package = [module.as_str(), relative].iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join("/");
+    let package = [module.as_str(), relative]
+        .iter()
+        .filter(|p| !p.is_empty())
+        .copied()
+        .collect::<Vec<_>>()
+        .join("/");
     (package, relative.to_owned())
 }
 
@@ -85,7 +90,13 @@ mod tests {
             package_of("backend/users/models.go", "backend/go.mod", &modules),
             ("github.com/acme/shop/users".to_owned(), "users".to_owned())
         );
-        assert_eq!(package_of("backend/main.go", "backend/go.mod", &modules), ("github.com/acme/shop".to_owned(), String::new()));
-        assert_eq!(module_path("module github.com/acme/shop\n\ngo 1.22\n"), Some("github.com/acme/shop".to_owned()));
+        assert_eq!(
+            package_of("backend/main.go", "backend/go.mod", &modules),
+            ("github.com/acme/shop".to_owned(), String::new())
+        );
+        assert_eq!(
+            module_path("module github.com/acme/shop\n\ngo 1.22\n"),
+            Some("github.com/acme/shop".to_owned())
+        );
     }
 }

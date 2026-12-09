@@ -116,7 +116,9 @@ impl<'s> Reader<'s> {
                     if field.kind() != "field_declaration" {
                         continue;
                     }
-                    let Some(type_node) = field.child_by_field_name("type") else { continue };
+                    let Some(type_node) = field.child_by_field_name("type") else {
+                        continue;
+                    };
                     let type_ref = self.type_ref(type_node);
                     let type_text = self.text(type_node).to_owned();
                     let names = fields(field, "name");
@@ -212,7 +214,9 @@ impl<'s> Reader<'s> {
     fn parameters(&self, list: Node<'_>) -> Vec<Parameter> {
         let mut found = Vec::new();
         for declaration in named(list) {
-            let Some(type_node) = declaration.child_by_field_name("type") else { continue };
+            let Some(type_node) = declaration.child_by_field_name("type") else {
+                continue;
+            };
             let mut ty = self.type_ref(type_node);
             if declaration.kind() == "variadic_parameter_declaration" {
                 ty = TypeRef::Slice(Box::new(ty));
@@ -248,7 +252,9 @@ impl<'s> Reader<'s> {
                 self.field(node, "package").map(str::to_owned),
                 self.field(node, "name").unwrap_or_default().to_owned(),
             ),
-            "pointer_type" => named(node).first().map_or(TypeRef::Other, |inner| TypeRef::Pointer(Box::new(self.type_ref(*inner)))),
+            "pointer_type" => named(node)
+                .first()
+                .map_or(TypeRef::Other, |inner| TypeRef::Pointer(Box::new(self.type_ref(*inner)))),
             "slice_type" | "array_type" | "implicit_length_array_type" => node
                 .child_by_field_name("element")
                 .map_or(TypeRef::Other, |element| TypeRef::Slice(Box::new(self.type_ref(element)))),
@@ -322,10 +328,17 @@ impl<'s> Reader<'s> {
                 if operator == "=" {
                     Expr::Assign(targets, values)
                 } else {
-                    Expr::Other(values.into_iter().chain(targets.into_iter().map(|t| Expr::Update(Box::new(t)))).collect())
+                    Expr::Other(
+                        values
+                            .into_iter()
+                            .chain(targets.into_iter().map(|t| Expr::Update(Box::new(t))))
+                            .collect(),
+                    )
                 }
             }
-            "inc_statement" | "dec_statement" => named(node).first().map_or(Expr::Other(Vec::new()), |t| Expr::Update(Box::new(self.expr(*t)))),
+            "inc_statement" | "dec_statement" => named(node)
+                .first()
+                .map_or(Expr::Other(Vec::new()), |t| Expr::Update(Box::new(self.expr(*t)))),
             "for_statement" => {
                 let mut parts = Vec::new();
                 for child in named(node) {
@@ -346,25 +359,36 @@ impl<'s> Reader<'s> {
                 Expr::Other(named(node).into_iter().map(|n| self.statement(n)).collect())
             }
             kind if kind.ends_with("_statement") || kind.ends_with("_clause") || kind.ends_with("_case") || kind == "statement_list" => {
-                Expr::Other(named(node).into_iter().filter(|n| n.kind() != "comment").map(|n| self.statement(n)).collect())
+                Expr::Other(
+                    named(node)
+                        .into_iter()
+                        .filter(|n| n.kind() != "comment")
+                        .map(|n| self.statement(n))
+                        .collect(),
+                )
             }
             _ => self.expr(node),
         }
     }
 
     fn list(&self, node: Option<Node<'_>>) -> Vec<Expr> {
-        node.map(|list| named(list).into_iter().map(|n| self.expr(n)).collect()).unwrap_or_default()
+        node.map(|list| named(list).into_iter().map(|n| self.expr(n)).collect())
+            .unwrap_or_default()
     }
 
     fn expr(&self, node: Node<'_>) -> Expr {
         match node.kind() {
             "identifier" | "field_identifier" | "package_identifier" => Expr::Name(self.text(node).to_owned()),
             "selector_expression" => {
-                let operand = node.child_by_field_name("operand").map_or(Expr::Other(Vec::new()), |o| self.expr(o));
+                let operand = node
+                    .child_by_field_name("operand")
+                    .map_or(Expr::Other(Vec::new()), |o| self.expr(o));
                 Expr::Select(Box::new(operand), self.field(node, "field").unwrap_or_default().to_owned())
             }
             "call_expression" => {
-                let function = node.child_by_field_name("function").map_or(Expr::Other(Vec::new()), |f| self.expr(f));
+                let function = node
+                    .child_by_field_name("function")
+                    .map_or(Expr::Other(Vec::new()), |f| self.expr(f));
                 let arguments = node
                     .child_by_field_name("arguments")
                     .map(|a| named(a).into_iter().map(|n| self.argument(n)).collect())
@@ -373,7 +397,9 @@ impl<'s> Reader<'s> {
             }
             "interpreted_string_literal" => {
                 let inner = self.text(node);
-                Expr::Text(crate::java::unescape(inner.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(inner)))
+                Expr::Text(crate::java::unescape(
+                    inner.strip_prefix('"').and_then(|t| t.strip_suffix('"')).unwrap_or(inner),
+                ))
             }
             "raw_string_literal" => Expr::Text(self.text(node).trim_matches('`').to_owned()),
             "int_literal" | "float_literal" | "imaginary_literal" | "rune_literal" | "true" | "false" | "nil" | "iota" => {
@@ -411,22 +437,35 @@ impl<'s> Reader<'s> {
             }
             "parenthesized_expression" => named(node).first().map_or(Expr::Other(Vec::new()), |n| self.expr(*n)),
             "func_literal" => {
-                let parameters = node.child_by_field_name("parameters").map(|p| self.parameters(p)).unwrap_or_default();
+                let parameters = node
+                    .child_by_field_name("parameters")
+                    .map(|p| self.parameters(p))
+                    .unwrap_or_default();
                 let body = node.child_by_field_name("body").map(|b| self.block(b)).unwrap_or_default();
                 Expr::Func(parameters, body)
             }
             "type_assertion_expression" => {
-                let operand = node.child_by_field_name("operand").map_or(Expr::Other(Vec::new()), |o| self.expr(o));
+                let operand = node
+                    .child_by_field_name("operand")
+                    .map_or(Expr::Other(Vec::new()), |o| self.expr(o));
                 let ty = node.child_by_field_name("type").map_or(TypeRef::Other, |t| self.type_ref(t));
                 Expr::Assert(Box::new(operand), ty)
             }
             "type_conversion_expression" => {
-                let operand = node.child_by_field_name("operand").map_or(Expr::Other(Vec::new()), |o| self.expr(o));
+                let operand = node
+                    .child_by_field_name("operand")
+                    .map_or(Expr::Other(Vec::new()), |o| self.expr(o));
                 let ty = node.child_by_field_name("type").map_or(TypeRef::Other, |t| self.type_ref(t));
                 Expr::Composite(ty, vec![operand])
             }
             kind if kind.ends_with("_type") || kind == "type_identifier" || kind == "qualified_type" => Expr::Type(self.type_ref(node)),
-            _ => Expr::Other(named(node).into_iter().filter(|n| n.kind() != "comment").map(|n| self.statement(n)).collect()),
+            _ => Expr::Other(
+                named(node)
+                    .into_iter()
+                    .filter(|n| n.kind() != "comment")
+                    .map(|n| self.statement(n))
+                    .collect(),
+            ),
         }
     }
 

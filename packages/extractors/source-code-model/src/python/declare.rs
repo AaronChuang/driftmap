@@ -49,7 +49,13 @@ fn module(index: &Index<'_>, builder: &mut Builder, routes: &Routes, at: usize) 
         "project": file.project,
     });
     let label = last(&file.module);
-    builder.entity(&info.id, "type", label, data, vec![json!({"kind": "declaration", "source": file.path, "location": {"line": 1, "column": 1}})]);
+    builder.entity(
+        &info.id,
+        "type",
+        label,
+        data,
+        vec![json!({"kind": "declaration", "source": file.path, "location": {"line": 1, "column": 1}})],
+    );
     for variable in &file.variables {
         if let Some(field) = info.variables.get(variable.name.as_str()) {
             self::variable(index, builder, at, &info.id, variable, field, true);
@@ -88,11 +94,22 @@ fn class(index: &Index<'_>, builder: &mut Builder, routes: &Routes, at: usize) {
         "accessibility": accessibility(&info.class.name),
         "project": file.project,
     });
-    if info.class.bases.iter().any(|b| b.dotted().is_some_and(|d| ABSTRACT.contains(&last(&d)))) {
+    if info
+        .class
+        .bases
+        .iter()
+        .any(|b| b.dotted().is_some_and(|d| ABSTRACT.contains(&last(&d))))
+    {
         data["abstract"] = json!(true);
     }
     heritage(index, builder, at, &mut data);
-    builder.entity(&info.id, "type", &info.class.name, data, evidence(&file.path, info.class.span, false));
+    builder.entity(
+        &info.id,
+        "type",
+        &info.class.name,
+        data,
+        evidence(&file.path, info.class.span, false),
+    );
     if let Some(outer) = info.outer {
         builder.link("contains", &index.classes[outer].id, &info.id, "type", json!({}));
     }
@@ -131,7 +148,15 @@ fn heritage(index: &Index<'_>, builder: &mut Builder, at: usize, data: &mut Valu
     }
 }
 
-fn variable(index: &Index<'_>, builder: &mut Builder, module: usize, owner: &str, variable: &Variable, field: &FieldInfo<'_>, is_static: bool) {
+fn variable(
+    index: &Index<'_>,
+    builder: &mut Builder,
+    module: usize,
+    owner: &str,
+    variable: &Variable,
+    field: &FieldInfo<'_>,
+    is_static: bool,
+) {
     let file = index.modules[module].file;
     let signature = match &variable.annotation_text {
         Some(annotation) => format!("{}: {annotation}", variable.name),
@@ -151,14 +176,22 @@ fn variable(index: &Index<'_>, builder: &mut Builder, module: usize, owner: &str
     if let Some(hash) = &variable.hash {
         data["sourceHash"] = json!(hash);
     }
-    builder.entity(&field.id, "member", &variable.name, data, evidence(&file.path, variable.span, variable.hash.is_some()));
+    builder.entity(
+        &field.id,
+        "member",
+        &variable.name,
+        data,
+        evidence(&file.path, variable.span, variable.hash.is_some()),
+    );
     builder.link("contains", owner, &field.id, "member", json!({}));
     holds(index, builder, module, owner, &variable.name, &field.id, field.annotation, None);
 }
 
 /// The attributes `__init__` assigns to `self` that the class body doesn't declare.
 fn attributes(index: &Index<'_>, builder: &mut Builder, at: usize, info: &ClassInfo<'_>) {
-    let Some(init) = info.class.functions.iter().find(|f| f.name == "__init__") else { return };
+    let Some(init) = info.class.functions.iter().find(|f| f.name == "__init__") else {
+        return;
+    };
     let file = index.modules[info.module].file;
     for (name, field) in &info.fields {
         if info.class.variables.iter().any(|v| v.name == *name) {
@@ -207,7 +240,15 @@ fn holds(
     }
 }
 
-fn function(index: &Index<'_>, builder: &mut Builder, routes: &Routes, module: usize, owner: &str, class: Option<usize>, info: &FnInfo<'_>) {
+fn function(
+    index: &Index<'_>,
+    builder: &mut Builder,
+    routes: &Routes,
+    module: usize,
+    owner: &str,
+    class: Option<usize>,
+    info: &FnInfo<'_>,
+) {
     let function: &Function = info.function;
     let file = index.modules[module].file;
     let constructor = class.is_some() && function.name == "__init__";

@@ -13,7 +13,19 @@ const DATABASE_SQL: &str = "database/sql";
 const HTTP_FUNCTIONS: &[(&str, &str)] = &[("Get", "GET"), ("Post", "POST"), ("Head", "HEAD"), ("PostForm", "POST")];
 
 /// GORM's methods that read rows, and those that write the entity they are given.
-const GORM_READS: &[&str] = &["Find", "First", "Last", "Take", "Scan", "Count", "Pluck", "FirstOrInit", "FirstOrCreate", "Rows", "Row"];
+const GORM_READS: &[&str] = &[
+    "Find",
+    "First",
+    "Last",
+    "Take",
+    "Scan",
+    "Count",
+    "Pluck",
+    "FirstOrInit",
+    "FirstOrCreate",
+    "Rows",
+    "Row",
+];
 const GORM_WRITES: &[&str] = &["Create", "Save", "Delete", "Updates", "Update", "UpdateColumn", "UpdateColumns"];
 
 /// Whether an import path is GORM's: `gorm.io/gorm` or `github.com/jinzhu/gorm`.
@@ -52,8 +64,12 @@ pub fn returned(types: &Types<'_, '_>, place: &Place<'_>, path: &str, name: &str
         (NET_HTTP, "NewServeMux") => foreign(path, "ServeMux"),
         (NET_HTTP, "NewRequest" | "NewRequestWithContext") => {
             let skip = usize::from(name == "NewRequestWithContext");
-            let method = arguments.get(skip).map_or_else(|| "REQUEST".to_owned(), |m| http_method(types, place, m));
-            let url = arguments.get(skip + 1).map_or_else(|| "{}".to_owned(), |u| template(types, place, u, 0).0);
+            let method = arguments
+                .get(skip)
+                .map_or_else(|| "REQUEST".to_owned(), |m| http_method(types, place, m));
+            let url = arguments
+                .get(skip + 1)
+                .map_or_else(|| "{}".to_owned(), |u| template(types, place, u, 0).0);
             Typed::Spec(format!("http:{method} {url}"))
         }
         (DATABASE_SQL, "Open" | "OpenDB") => foreign(path, "DB"),
@@ -83,8 +99,14 @@ pub fn method_returns(types: &Types<'_, '_>, place: &Place<'_>, receiver: &Typed
 /// A GORM chain after one more method: `Model(&User{})` and `Table("users")` name its table.
 fn gorm_chain(types: &Types<'_, '_>, place: &Place<'_>, table: &str, name: &str, arguments: &[Expr]) -> Typed {
     let table = match name {
-        "Model" => arguments.first().and_then(|a| table_of(types, place, a)).unwrap_or_else(|| table.to_owned()),
-        "Table" => arguments.first().and_then(|a| known(types, place, a)).unwrap_or_else(|| table.to_owned()),
+        "Model" => arguments
+            .first()
+            .and_then(|a| table_of(types, place, a))
+            .unwrap_or_else(|| table.to_owned()),
+        "Table" => arguments
+            .first()
+            .and_then(|a| known(types, place, a))
+            .unwrap_or_else(|| table.to_owned()),
         _ => table.to_owned(),
     };
     Typed::Spec(format!("gorm:{table}"))
@@ -93,7 +115,9 @@ fn gorm_chain(types: &Types<'_, '_>, place: &Place<'_>, table: &str, name: &str,
 /// Records what a call into a package does.
 pub fn call(flow: &mut Flow<'_, '_>, receiver: Option<&Typed>, path_name: Option<(&str, &str)>, method: &str, arguments: &[Expr]) {
     if let Some((path, name)) = path_name {
-        if path == NET_HTTP && let Some((_, verb)) = HTTP_FUNCTIONS.iter().find(|(f, _)| *f == name) {
+        if path == NET_HTTP
+            && let Some((_, verb)) = HTTP_FUNCTIONS.iter().find(|(f, _)| *f == name)
+        {
             let url = arguments.first().map_or_else(|| "{}".to_owned(), |u| flow.address(u));
             flow.contact(Some(verb), &url, "net/http");
         }
@@ -138,7 +162,11 @@ fn gorm(flow: &mut Flow<'_, '_>, table: &str, method: &str, arguments: &[Expr]) 
             table.to_owned()
         };
         let tables: Vec<String> = if table.is_empty() { Vec::new() } else { vec![table.clone()] };
-        let label = if table.is_empty() { "select".to_owned() } else { format!("select {table}") };
+        let label = if table.is_empty() {
+            "select".to_owned()
+        } else {
+            format!("select {table}")
+        };
         flow.query("gorm", &label, tables);
     } else if GORM_WRITES.contains(&method) {
         let entity = arguments.first().and_then(|a| flow.own_type(a));

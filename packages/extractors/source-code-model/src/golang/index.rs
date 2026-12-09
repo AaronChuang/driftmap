@@ -97,12 +97,22 @@ impl<'a> Index<'a> {
                 let specs = decl
                     .methods
                     .iter()
-                    .map(|spec| (spec.name.as_str(), (format!("go:M:{}.{}.{}", file.package, decl.name, spec.name), spec)))
+                    .map(|spec| {
+                        (
+                            spec.name.as_str(),
+                            (format!("go:M:{}.{}.{}", file.package, decl.name, spec.name), spec),
+                        )
+                    })
                     .collect();
                 let fields = decl
                     .fields
                     .iter()
-                    .map(|field| (field.name.as_str(), (format!("go:P:{}.{}.{}", file.package, decl.name, field.name), field)))
+                    .map(|field| {
+                        (
+                            field.name.as_str(),
+                            (format!("go:P:{}.{}.{}", file.package, decl.name, field.name), field),
+                        )
+                    })
                     .collect();
                 let type_at = index.types.len();
                 index.types.push(TypeInfo {
@@ -124,9 +134,13 @@ impl<'a> Index<'a> {
         for (at, file) in files.iter().enumerate() {
             for function in &file.functions {
                 let Some((_, receiver)) = &function.receiver else { continue };
-                let Some(&owner) = index.packages.get(&file.package).and_then(|p| p.types.get(receiver.as_str())) else { continue };
+                let Some(&owner) = index.packages.get(&file.package).and_then(|p| p.types.get(receiver.as_str())) else {
+                    continue;
+                };
                 let id = format!("go:M:{}.{}.{}", file.package, receiver, function.name);
-                index.types[owner].methods.insert(function.name.as_str(), FnInfo { id, function, file: at });
+                index.types[owner]
+                    .methods
+                    .insert(function.name.as_str(), FnInfo { id, function, file: at });
             }
         }
         for at in 0..index.types.len() {

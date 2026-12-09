@@ -112,7 +112,10 @@ impl Walker<'_, '_, '_> {
         };
         let index = self.types.index;
         if let Some((name, receiver)) = &info.function.receiver
-            && let Some(ty) = index.packages.get(&index.files[info.file].package).and_then(|p| p.types.get(receiver.as_str()))
+            && let Some(ty) = index
+                .packages
+                .get(&index.files[info.file].package)
+                .and_then(|p| p.types.get(receiver.as_str()))
         {
             scope.locals.insert(name.clone(), Typed::Value(Ty::Own(*ty)));
         }
@@ -126,7 +129,13 @@ impl Walker<'_, '_, '_> {
     }
 
     fn typed(&self, scope: &Scope, expr: &Expr) -> Typed {
-        self.types.typed(&Place { file: scope.file, locals: &scope.locals }, expr)
+        self.types.typed(
+            &Place {
+                file: scope.file,
+                locals: &scope.locals,
+            },
+            expr,
+        )
     }
 
     /// Follows an expression's routers, returning the router it is, if it is one.
@@ -200,7 +209,10 @@ impl Walker<'_, '_, '_> {
             return self.router_method(router, operand, method, arguments, scope, depth);
         }
         let routers: Vec<Option<Router>> = arguments.iter().map(|a| self.eval(a, scope, depth)).collect();
-        let place = Place { file: scope.file, locals: &scope.locals };
+        let place = Place {
+            file: scope.file,
+            locals: &scope.locals,
+        };
         match self.types.callee(&place, function) {
             Callee::Foreign(path, name) => {
                 if let Typed::Value(Ty::Foreign(p, ty)) = super::effects::returned(self.types, &place, &path, &name, arguments)
@@ -239,8 +251,19 @@ impl Walker<'_, '_, '_> {
         }
     }
 
-    fn router_method(&mut self, router: Router, operand: &Expr, method: &str, arguments: &[Expr], scope: &mut Scope, depth: usize) -> Option<Router> {
-        let place = Place { file: scope.file, locals: &scope.locals };
+    fn router_method(
+        &mut self,
+        router: Router,
+        operand: &Expr,
+        method: &str,
+        arguments: &[Expr],
+        scope: &mut Scope,
+        depth: usize,
+    ) -> Option<Router> {
+        let place = Place {
+            file: scope.file,
+            locals: &scope.locals,
+        };
         let path = arguments.first().and_then(|a| known(self.types, &place, a)).unwrap_or_default();
         match method {
             // chi's `r.Group(func(r chi.Router) {…})`, Gin's `r.Group("/api", middleware…)`
@@ -249,9 +272,17 @@ impl Walker<'_, '_, '_> {
                     Expr::Func(parameters, body) => Some((parameters, body)),
                     _ => None,
                 });
-                let middleware = if callback.is_none() { self.dependencies(arguments.get(1..).unwrap_or_default(), scope) } else { Vec::new() };
+                let middleware = if callback.is_none() {
+                    self.dependencies(arguments.get(1..).unwrap_or_default(), scope)
+                } else {
+                    Vec::new()
+                };
                 let child = Router {
-                    prefix: if method == "Route" || callback.is_none() { join(&router.prefix, &path) } else { router.prefix.clone() },
+                    prefix: if method == "Route" || callback.is_none() {
+                        join(&router.prefix, &path)
+                    } else {
+                        router.prefix.clone()
+                    },
                     middleware: router.middleware.iter().cloned().chain(middleware).collect(),
                 };
                 if let Some((parameters, body)) = callback {
@@ -272,7 +303,12 @@ impl Walker<'_, '_, '_> {
             }
             "With" => Some(Router {
                 prefix: router.prefix.clone(),
-                middleware: router.middleware.iter().cloned().chain(self.dependencies(arguments, scope)).collect(),
+                middleware: router
+                    .middleware
+                    .iter()
+                    .cloned()
+                    .chain(self.dependencies(arguments, scope))
+                    .collect(),
             }),
             "Use" => {
                 let added = self.dependencies(arguments, scope);
@@ -285,7 +321,10 @@ impl Walker<'_, '_, '_> {
             }
             "Mount" => {
                 if let Some(Expr::Call(function, _)) = arguments.get(1) {
-                    let place = Place { file: scope.file, locals: &scope.locals };
+                    let place = Place {
+                        file: scope.file,
+                        locals: &scope.locals,
+                    };
                     if let Callee::Function(info) | Callee::Method(Method::Body(info)) = self.types.callee(&place, function) {
                         let fresh = Router {
                             prefix: join(&router.prefix, &path),
@@ -306,7 +345,10 @@ impl Walker<'_, '_, '_> {
 
     /// `r.GET(path, middleware…, handler)`, chi's `r.Get(path, handler)`, `mux.HandleFunc("GET /x/{id}", handler)`.
     fn register(&mut self, router: &Router, method: &str, arguments: &[Expr], scope: &Scope) {
-        let place = Place { file: scope.file, locals: &scope.locals };
+        let place = Place {
+            file: scope.file,
+            locals: &scope.locals,
+        };
         let text = |at: usize| arguments.get(at).and_then(|a| known(self.types, &place, a));
         let upper = method.to_ascii_uppercase();
         let (verb, path, handlers) = if VERBS.contains(&upper.as_str()) && method != "Handle" {
@@ -322,17 +364,23 @@ impl Walker<'_, '_, '_> {
                 "Handle" | "HandleFunc" => {
                     let pattern = text(0).unwrap_or_default();
                     match pattern.split_once(' ') {
-                        Some((verb, path)) if VERBS.contains(&verb) => (Some(verb.to_owned()), Some(path.trim().to_owned()), arguments.get(1..)),
+                        Some((verb, path)) if VERBS.contains(&verb) => {
+                            (Some(verb.to_owned()), Some(path.trim().to_owned()), arguments.get(1..))
+                        }
                         _ => (None, Some(pattern), arguments.get(1..)),
                     }
                 }
                 _ => return,
             }
         };
-        let Some((handler, middleware)) = handlers.and_then(<[Expr]>::split_last) else { return };
+        let Some((handler, middleware)) = handlers.and_then(<[Expr]>::split_last) else {
+            return;
+        };
         let mut dependencies = router.middleware.clone();
         dependencies.extend(self.dependencies(middleware, scope));
-        let Some(id) = self.handler(handler, scope, &mut dependencies) else { return };
+        let Some(id) = self.handler(handler, scope, &mut dependencies) else {
+            return;
+        };
         let route = join(&router.prefix, &path.unwrap_or_default());
         self.routes.entries.entry(id.clone()).or_insert(Entry { route, method: verb });
         self.routes.dependencies.entry(id).or_insert(dependencies);
@@ -355,7 +403,10 @@ impl Walker<'_, '_, '_> {
 
     /// The own function or method an expression names.
     fn target(&self, expr: &Expr, scope: &Scope) -> Option<String> {
-        let place = Place { file: scope.file, locals: &scope.locals };
+        let place = Place {
+            file: scope.file,
+            locals: &scope.locals,
+        };
         match self.types.callee(&place, expr) {
             Callee::Function(info) => Some(info.id.clone()),
             Callee::Method(method) => Some(method.id().to_owned()),

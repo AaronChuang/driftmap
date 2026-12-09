@@ -59,7 +59,19 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
 
     under(
         ".",
-        &["**/*.cs", "**/*.csproj", "**/*.ts", "**/*.tsx", "**/*.vue", "**/*.html", "**/tsconfig*.json", "**/*.java", "**/*.kt", "**/*.py", "**/*.go"],
+        &[
+            "**/*.cs",
+            "**/*.csproj",
+            "**/*.ts",
+            "**/*.tsx",
+            "**/*.vue",
+            "**/*.html",
+            "**/tsconfig*.json",
+            "**/*.java",
+            "**/*.kt",
+            "**/*.py",
+            "**/*.go",
+        ],
     )
 }
 
@@ -781,7 +793,10 @@ mod tests {
         );
         assert!(entity("table:[null,\"rows\"]:column:\"name\"").unwrap()["data"]["primaryKey"].is_null());
         assert!(entity("code:P:Lib.Row.Name").is_some(), "a member mapped to a column is on a flow");
-        assert!(entity("code:M:Lib.Store.Idle").is_some(), "a member on no flow is kept while the model is small");
+        assert!(
+            entity("code:M:Lib.Store.Idle").is_some(),
+            "a member on no flow is kept while the model is small"
+        );
         assert_eq!(joined["metadata"]["pruned"], 0);
         assert!(
             short("code:T:Lib.IStore").starts_with('e') && short("code:T:Lib.IStore").len() == 17,

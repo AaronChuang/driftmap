@@ -21,11 +21,20 @@ fn shop() -> Value {
 }
 
 fn entity<'a>(extraction: &'a Value, id: &str) -> &'a Value {
-    extraction["entities"].as_array().unwrap().iter().find(|e| e["id"] == id).unwrap_or_else(|| panic!("no {id}"))
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == id)
+        .unwrap_or_else(|| panic!("no {id}"))
 }
 
 fn linked(extraction: &Value, kind: &str, from: &str, to: &str) -> bool {
-    extraction["relationships"].as_array().unwrap().iter().any(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|r| r["kind"] == kind && r["from"] == from && r["to"] == to)
 }
 
 fn route(extraction: &Value, id: &str) -> (String, String) {
@@ -52,21 +61,60 @@ fn packages_types_and_interfaces() {
     assert_eq!(entity(&shop, &format!("go:T:{ORDERS}.Order"))["data"]["namespace"], "orders");
     assert_eq!(entity(&shop, &format!("go:T:{USERS}"))["data"]["typeKind"], "module");
     assert_eq!(entity(&shop, &format!("go:T:{USERS}.UserModel"))["data"]["base"], "gorm.Model");
-    assert!(linked(&shop, "implements", &format!("go:T:{ORDERS}.sqlStore"), &format!("go:T:{ORDERS}.Store")));
-    assert!(linked(&shop, "holds", &format!("go:T:{ORDERS}.Service"), &format!("go:T:{ORDERS}.Store")));
-    assert!(linked(&shop, "holds", &format!("go:T:{ORDERS}.Service"), "go:T:example.com/shop/payments.Client"));
-    assert!(shop["entities"].as_array().unwrap().iter().all(|e| !e["id"].as_str().unwrap().contains("TestPlace")));
+    assert!(linked(
+        &shop,
+        "implements",
+        &format!("go:T:{ORDERS}.sqlStore"),
+        &format!("go:T:{ORDERS}.Store")
+    ));
+    assert!(linked(
+        &shop,
+        "holds",
+        &format!("go:T:{ORDERS}.Service"),
+        &format!("go:T:{ORDERS}.Store")
+    ));
+    assert!(linked(
+        &shop,
+        "holds",
+        &format!("go:T:{ORDERS}.Service"),
+        "go:T:example.com/shop/payments.Client"
+    ));
+    assert!(
+        shop["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|e| !e["id"].as_str().unwrap().contains("TestPlace"))
+    );
 }
 
 #[test]
 fn routes_follow_routers_into_the_functions_they_are_passed_to() {
     let shop = shop();
-    assert_eq!(route(&shop, &format!("go:M:{USERS}.Login")), ("api/users/login".to_owned(), "POST".to_owned()));
-    assert_eq!(route(&shop, &format!("go:M:{ORDERS}.Handler.Get")), ("api/orders/:id".to_owned(), "GET".to_owned()));
-    assert_eq!(route(&shop, &format!("go:M:{ORDERS}.Handler.Place")), ("api/orders".to_owned(), "POST".to_owned()));
-    assert_eq!(route(&shop, "go:M:example.com/shop/health.check"), ("healthz".to_owned(), "GET".to_owned()));
-    assert_eq!(route(&shop, "go:M:example.com/shop/admin.handler.reports"), ("admin/reports".to_owned(), "GET".to_owned()));
-    assert_eq!(route(&shop, "go:M:example.com/shop/admin.handler.daily"), ("admin/daily".to_owned(), "GET".to_owned()));
+    assert_eq!(
+        route(&shop, &format!("go:M:{USERS}.Login")),
+        ("api/users/login".to_owned(), "POST".to_owned())
+    );
+    assert_eq!(
+        route(&shop, &format!("go:M:{ORDERS}.Handler.Get")),
+        ("api/orders/:id".to_owned(), "GET".to_owned())
+    );
+    assert_eq!(
+        route(&shop, &format!("go:M:{ORDERS}.Handler.Place")),
+        ("api/orders".to_owned(), "POST".to_owned())
+    );
+    assert_eq!(
+        route(&shop, "go:M:example.com/shop/health.check"),
+        ("healthz".to_owned(), "GET".to_owned())
+    );
+    assert_eq!(
+        route(&shop, "go:M:example.com/shop/admin.handler.reports"),
+        ("admin/reports".to_owned(), "GET".to_owned())
+    );
+    assert_eq!(
+        route(&shop, "go:M:example.com/shop/admin.handler.daily"),
+        ("admin/daily".to_owned(), "GET".to_owned())
+    );
 }
 
 #[test]
@@ -93,11 +141,31 @@ fn middleware_runs_first_for_the_groups_made_after_it_and_calls_resolve_through_
 #[test]
 fn statements_writes_and_requests_leave_the_process() {
     let shop = shop();
-    assert_eq!(entity(&shop, &format!("go:M:{ORDERS}.sqlStore.Find:sql:1"))["data"]["tables"], json!(["orders"]));
-    assert_eq!(entity(&shop, &format!("go:M:{ORDERS}.sqlStore.Save:sql:1"))["data"]["api"], "database/sql");
+    assert_eq!(
+        entity(&shop, &format!("go:M:{ORDERS}.sqlStore.Find:sql:1"))["data"]["tables"],
+        json!(["orders"])
+    );
+    assert_eq!(
+        entity(&shop, &format!("go:M:{ORDERS}.sqlStore.Save:sql:1"))["data"]["api"],
+        "database/sql"
+    );
     assert_eq!(entity(&shop, &format!("go:M:{USERS}.FindOne:sql:1"))["label"], "select user_models");
-    assert!(linked(&shop, "persists", &format!("go:M:{USERS}.Save"), &format!("go:T:{USERS}.UserModel")));
-    assert_eq!(entity(&shop, "go:M:example.com/shop/admin.handler.reports:sql:1")["data"]["tables"], json!(["daily_totals"]));
-    entity(&shop, "go:M:example.com/shop/payments.Client.Charge:external:http:POST https://payments.example.com/charges:0");
-    entity(&shop, "go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0");
+    assert!(linked(
+        &shop,
+        "persists",
+        &format!("go:M:{USERS}.Save"),
+        &format!("go:T:{USERS}.UserModel")
+    ));
+    assert_eq!(
+        entity(&shop, "go:M:example.com/shop/admin.handler.reports:sql:1")["data"]["tables"],
+        json!(["daily_totals"])
+    );
+    entity(
+        &shop,
+        "go:M:example.com/shop/payments.Client.Charge:external:http:POST https://payments.example.com/charges:0",
+    );
+    entity(
+        &shop,
+        "go:M:example.com/shop/health.check:external:http:GET https://status.example.com/ping:0",
+    );
 }

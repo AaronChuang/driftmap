@@ -48,7 +48,14 @@ pub fn chained(types: &Types<'_, '_>, place: &Place<'_>, spec: &str, method: &st
     if !matches!(method, "join" | "outerjoin" | "select_from") || !spec.starts_with("sql:") {
         return Typed::Spec(spec.to_owned());
     }
-    let mut tables: Vec<String> = spec.rsplit(':').next().unwrap_or("").split(',').filter(|t| !t.is_empty()).map(str::to_owned).collect();
+    let mut tables: Vec<String> = spec
+        .rsplit(':')
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .filter(|t| !t.is_empty())
+        .map(str::to_owned)
+        .collect();
     for table in tables_of(types, place, arguments) {
         if !tables.contains(&table) {
             tables.push(table);
@@ -129,7 +136,13 @@ fn session(flow: &mut Flow<'_, '_>, method: &str, arguments: &[Argument]) {
             Typed::Spec(spec) if spec.starts_with("sql:") => {
                 let mut parts = spec.splitn(3, ':').skip(1);
                 let operation = parts.next().unwrap_or("select");
-                let tables: Vec<String> = parts.next().unwrap_or("").split(',').filter(|t| !t.is_empty()).map(str::to_owned).collect();
+                let tables: Vec<String> = parts
+                    .next()
+                    .unwrap_or("")
+                    .split(',')
+                    .filter(|t| !t.is_empty())
+                    .map(str::to_owned)
+                    .collect();
                 flow.builder.query(&member, "sqlalchemy", &label(operation, &tables), tables);
             }
             _ => {

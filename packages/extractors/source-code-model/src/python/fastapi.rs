@@ -75,8 +75,12 @@ fn routers(types: &Types<'_, '_>) -> BTreeMap<Key, Router> {
     let mut found = BTreeMap::new();
     for (at, module) in index.modules.iter().enumerate() {
         for variable in &module.file.variables {
-            let Some(Expr::Call(function, arguments)) = &variable.value else { continue };
-            let Symbol::Foreign(dotted) = index.resolve(at, function) else { continue };
+            let Some(Expr::Call(function, arguments)) = &variable.value else {
+                continue;
+            };
+            let Symbol::Foreign(dotted) = index.resolve(at, function) else {
+                continue;
+            };
             if !matches!(last(&dotted), "APIRouter" | "FastAPI") {
                 continue;
             }
@@ -162,7 +166,9 @@ fn action(
     for decorator in &function.decorators {
         let Expr::Call(callee, arguments) = decorator else { continue };
         let Expr::Attr(object, verb) = &**callee else { continue };
-        let Some(key) = router(types.index, at, object, routers) else { continue };
+        let Some(key) = router(types.index, at, object, routers) else {
+            continue;
+        };
         let method = match verb.as_str() {
             verb if VERBS.contains(&verb) => Some(verb.to_ascii_uppercase()),
             "api_route" => keyword(arguments, "methods").and_then(first_text).map(|m| m.to_ascii_uppercase()),

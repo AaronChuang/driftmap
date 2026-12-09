@@ -19,13 +19,23 @@ pub fn all(index: &Index<'_>, builder: &mut Builder, routes: &Routes) {
         ty(index, builder, routes, at);
     }
     for (ty, interface) in index.implementations() {
-        builder.link("implements", &index.types[ty].id, &index.types[interface].id, "interface", json!({}));
+        builder.link(
+            "implements",
+            &index.types[ty].id,
+            &index.types[interface].id,
+            "interface",
+            json!({}),
+        );
     }
 }
 
 /// An exported name starts with an upper-case letter.
 fn accessibility(name: &str) -> &'static str {
-    if name.starts_with(char::is_uppercase) { "Public" } else { "Private" }
+    if name.starts_with(char::is_uppercase) {
+        "Public"
+    } else {
+        "Private"
+    }
 }
 
 /// A package with functions or variables is a type of its own namespace holding them.
@@ -59,7 +69,13 @@ fn package(index: &Index<'_>, builder: &mut Builder, routes: &Routes, path: &str
         if let Some(hash) = &v.hash {
             data["sourceHash"] = json!(hash);
         }
-        builder.entity(&variable.id, "member", &v.name, data, evidence(&declared.path, v.span, v.hash.is_some()));
+        builder.entity(
+            &variable.id,
+            "member",
+            &v.name,
+            data,
+            evidence(&declared.path, v.span, v.hash.is_some()),
+        );
         builder.link("contains", &info.id, &variable.id, "member", json!({}));
     }
     for function in info.functions.values() {

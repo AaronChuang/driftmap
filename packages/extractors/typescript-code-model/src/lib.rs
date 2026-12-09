@@ -36,7 +36,14 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     let directory = path(inputs, "tsconfig").map_or_else(|| ".".to_owned(), |tsconfig| parent(&tsconfig));
     under(
         &directory,
-        &["**/*.ts", "**/*.tsx", "**/*.vue", "**/*.html", "**/tsconfig*.json", "**/package.json"],
+        &[
+            "**/*.ts",
+            "**/*.tsx",
+            "**/*.vue",
+            "**/*.html",
+            "**/tsconfig*.json",
+            "**/package.json",
+        ],
     )
 }
 

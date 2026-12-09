@@ -56,7 +56,9 @@ pub struct Place<'l> {
 
 const DEPTH: usize = 12;
 
-const BUILTINS: &[&str] = &["new", "make", "append", "len", "cap", "copy", "delete", "panic", "recover", "print", "println", "min", "max", "clear"];
+const BUILTINS: &[&str] = &[
+    "new", "make", "append", "len", "cap", "copy", "delete", "panic", "recover", "print", "println", "min", "max", "clear",
+];
 
 pub struct Types<'i, 'a> {
     pub index: &'i Index<'a>,
@@ -114,7 +116,10 @@ impl<'i, 'a> Types<'i, 'a> {
         }
         let empty = BTreeMap::new();
         let place = Place { file, locals: &empty };
-        variable.value.as_ref().map_or(Typed::Unknown, |v| self.typed_at(&place, v, depth + 1))
+        variable
+            .value
+            .as_ref()
+            .map_or(Typed::Unknown, |v| self.typed_at(&place, v, depth + 1))
     }
 
     /// A member of a package: an own package's function, variable or type, or a package's name.

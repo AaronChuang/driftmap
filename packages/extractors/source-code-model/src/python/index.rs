@@ -90,7 +90,15 @@ impl<'a> Index<'a> {
                 functions: file
                     .functions
                     .iter()
-                    .map(|f| (f.name.as_str(), FnInfo { id: function_id(&file.module, &f.name), function: f }))
+                    .map(|f| {
+                        (
+                            f.name.as_str(),
+                            FnInfo {
+                                id: function_id(&file.module, &f.name),
+                                function: f,
+                            },
+                        )
+                    })
                     .collect(),
                 variables: file
                     .variables
@@ -155,7 +163,15 @@ impl<'a> Index<'a> {
         let methods = class
             .functions
             .iter()
-            .map(|f| (f.name.as_str(), FnInfo { id: function_id(&qualified, &f.name), function: f }))
+            .map(|f| {
+                (
+                    f.name.as_str(),
+                    FnInfo {
+                        id: function_id(&qualified, &f.name),
+                        function: f,
+                    },
+                )
+            })
             .collect();
         self.classes.push(ClassInfo {
             class,

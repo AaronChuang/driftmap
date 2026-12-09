@@ -18,7 +18,10 @@ pub fn parts(inputs: &Value, language: &str) -> Vec<(String, Value)> {
             if root.is_string() {
                 part_inputs["root"] = root.clone();
             }
-            (format!("code-{}", n + 1), json!({"extractor": "source-code-model", "inputs": part_inputs}))
+            (
+                format!("code-{}", n + 1),
+                json!({"extractor": "source-code-model", "inputs": part_inputs}),
+            )
         })
         .collect()
 }
@@ -32,8 +35,14 @@ mod tests {
         let named = parts(&json!({"roots": ["orders", "billing"]}), "java");
         assert_eq!(
             named[1],
-            ("code-2".to_owned(), json!({"extractor": "source-code-model", "inputs": {"language": "java", "root": "billing"}}))
+            (
+                "code-2".to_owned(),
+                json!({"extractor": "source-code-model", "inputs": {"language": "java", "root": "billing"}})
+            )
         );
-        assert_eq!(parts(&json!({}), "python")[0].1, json!({"extractor": "source-code-model", "inputs": {"language": "python"}}));
+        assert_eq!(
+            parts(&json!({}), "python")[0].1,
+            json!({"extractor": "source-code-model", "inputs": {"language": "python"}})
+        );
     }
 }

@@ -45,7 +45,16 @@ pub struct Place<'l> {
 const DEPTH: usize = 12;
 
 /// Wrappers an annotation's first argument is the type of: `Optional[X]`, `Annotated[X, …]`.
-const WRAPPERS: &[&str] = &["Optional", "Annotated", "Union", "Required", "NotRequired", "ClassVar", "Final", "Mapped"];
+const WRAPPERS: &[&str] = &[
+    "Optional",
+    "Annotated",
+    "Union",
+    "Required",
+    "NotRequired",
+    "ClassVar",
+    "Final",
+    "Mapped",
+];
 
 /// Class methods of pydantic and SQLModel models that return an instance of the model.
 const FACTORIES: &[&str] = &["model_validate", "model_validate_json", "model_construct", "from_orm", "parse_obj"];
@@ -162,7 +171,9 @@ impl<'i, 'a> Types<'i, 'a> {
 
     /// A variable's or attribute's type: its annotation, else what it is assigned where it is declared.
     pub fn variable(&self, scope: Scope, name: &str, depth: usize) -> Typed {
-        let Some(info) = self.index.variable(scope, name) else { return Typed::Unknown };
+        let Some(info) = self.index.variable(scope, name) else {
+            return Typed::Unknown;
+        };
         let module = self.index.module_of(scope);
         if let Some(annotation) = info.annotation {
             let typed = self.annotation_at(module, annotation, depth + 1);
@@ -203,16 +214,18 @@ impl<'i, 'a> Types<'i, 'a> {
 
     pub fn is_property(&self, scope: Scope, name: &str) -> bool {
         self.index.function(scope, name).is_some_and(|f| {
-            f.function
-                .decorators
-                .iter()
-                .any(|d| d.dotted().is_some_and(|n| matches!(last(&n), "property" | "cached_property" | "computed_field")))
+            f.function.decorators.iter().any(|d| {
+                d.dotted()
+                    .is_some_and(|n| matches!(last(&n), "property" | "cached_property" | "computed_field"))
+            })
         })
     }
 
     /// What an own function declares it returns.
     pub fn returns(&self, scope: Scope, name: &str) -> Typed {
-        let Some(info) = self.index.function(scope, name) else { return Typed::Unknown };
+        let Some(info) = self.index.function(scope, name) else {
+            return Typed::Unknown;
+        };
         info.function
             .returns
             .as_ref()
@@ -263,9 +276,7 @@ impl<'i, 'a> Types<'i, 'a> {
                         },
                     },
                     Typed::Module(_) => of_typed(self.attribute(&receiver, name, depth + 1)),
-                    Typed::Foreign(dotted) if !last(dotted).starts_with(char::is_uppercase) => {
-                        Callee::Foreign(format!("{dotted}.{name}"))
-                    }
+                    Typed::Foreign(dotted) if !last(dotted).starts_with(char::is_uppercase) => Callee::Foreign(format!("{dotted}.{name}")),
                     Typed::Unknown => Callee::Unknown,
                     _ => Callee::Method(receiver, name.clone()),
                 }

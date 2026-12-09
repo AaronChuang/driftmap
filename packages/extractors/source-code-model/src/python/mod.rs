@@ -73,8 +73,14 @@ mod tests {
 
     #[test]
     fn a_module_is_named_from_its_project_directory() {
-        assert_eq!(module_name("backend/app/api/deps.py", "backend/pyproject.toml"), ("app.api.deps".to_owned(), false));
-        assert_eq!(module_name("backend/app/__init__.py", "backend/pyproject.toml"), ("app".to_owned(), true));
+        assert_eq!(
+            module_name("backend/app/api/deps.py", "backend/pyproject.toml"),
+            ("app.api.deps".to_owned(), false)
+        );
+        assert_eq!(
+            module_name("backend/app/__init__.py", "backend/pyproject.toml"),
+            ("app".to_owned(), true)
+        );
         assert_eq!(module_name("src/shop/main.py", "pyproject.toml"), ("shop.main".to_owned(), false));
         assert_eq!(module_name("tools/run.py", "."), ("tools.run".to_owned(), false));
     }

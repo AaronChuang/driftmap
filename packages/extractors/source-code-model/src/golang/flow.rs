@@ -46,7 +46,10 @@ fn function(types: &Types<'_, '_>, builder: &mut Builder, routes: &Routes, info:
     }
     let index = types.index;
     if let Some((name, receiver)) = &info.function.receiver
-        && let Some(ty) = index.packages.get(&index.files[info.file].package).and_then(|p| p.types.get(receiver.as_str()))
+        && let Some(ty) = index
+            .packages
+            .get(&index.files[info.file].package)
+            .and_then(|p| p.types.get(receiver.as_str()))
     {
         flow.locals.insert(name.clone(), Typed::Value(Ty::Own(*ty)));
     }
@@ -136,7 +139,8 @@ impl<'i, 'a> Flow<'i, 'a> {
         let order = self.order;
         self.order += 1;
         let member = self.member.clone();
-        self.builder.link("calls", &member, target, &order.to_string(), json!({"order": order}));
+        self.builder
+            .link("calls", &member, target, &order.to_string(), json!({"order": order}));
     }
 
     fn walk(&mut self, expr: &Expr, parent: Option<&Expr>) {
@@ -182,7 +186,11 @@ impl<'i, 'a> Flow<'i, 'a> {
                 self.walk(value, Some(expr));
                 let element = self.types.element(&self.typed(value));
                 for (at, name) in names.iter().enumerate() {
-                    let typed = if at + 1 == names.len() && names.len() == 2 { element.clone() } else { Typed::Unknown };
+                    let typed = if at + 1 == names.len() && names.len() == 2 {
+                        element.clone()
+                    } else {
+                        Typed::Unknown
+                    };
                     self.locals.insert(name.clone(), typed);
                 }
             }
@@ -267,7 +275,11 @@ impl<'i, 'a> Flow<'i, 'a> {
                 self.builder.link("assigns", &source, &id, &member, json!({"in": member}));
             }
         } else if let Expr::Constant(text) | Expr::Text(text) = value {
-            let written = if matches!(value, Expr::Text(_)) { format!("\"{text}\"") } else { text.clone() };
+            let written = if matches!(value, Expr::Text(_)) {
+                format!("\"{text}\"")
+            } else {
+                text.clone()
+            };
             self.builder.link("sets", &member, &id, &written, json!({"value": written}));
         }
     }
@@ -313,9 +325,11 @@ pub fn is_enum(index: &Index<'_>, ty: usize) -> bool {
     if info.decl.kind != Kind::Other {
         return false;
     }
-    let Some(package) = index.packages.get(&info.package) else { return false };
-    package.variables.values().any(|v| {
-        v.variable.constant
-            && matches!(&v.variable.ty, Some(super::ir::TypeRef::Named(None, name)) if *name == info.decl.name)
-    })
+    let Some(package) = index.packages.get(&info.package) else {
+        return false;
+    };
+    package
+        .variables
+        .values()
+        .any(|v| v.variable.constant && matches!(&v.variable.ty, Some(super::ir::TypeRef::Named(None, name)) if *name == info.decl.name))
 }
