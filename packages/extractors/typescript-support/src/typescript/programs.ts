@@ -5,20 +5,38 @@ import {defaults, scopeToEntries, type Configuration} from './scope.js'
 import type {Unresolved} from './unresolved.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
+import {ExtractorFailure, type Diagnostic} from '../report.js'
 
 /** Cannot find module, its declarations, or its types. */
 const UNRESOLVED_MODULE = new Set([2307, 2792, 7016])
 /** No inputs were found in config file. */
 const NO_INPUTS = 18003
 
+/** Where a diagnostic is, relative to `root`, when it names a file: its path and line (from 1). */
+function where(root: string, diagnostic: ts.Diagnostic): {path: string; line: number} | undefined {
+  if (!diagnostic.file || diagnostic.start === undefined) return undefined
+  return {
+    path: slash(path.relative(root, diagnostic.file.fileName)),
+    line: diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1,
+  }
+}
+
+/**
+ * A diagnostic as the extractor protocol reports one: located, with its code, and only its headline. TypeScript nests
+ * the reasons under it (`Type 'string | null' is not assignable …` under the property that doesn't fit), and the last of
+ * those, often all a reader sees, says nothing about which file or declaration failed.
+ */
+export function located(root: string, diagnostic: ts.Diagnostic): Diagnostic {
+  const [headline = ''] = ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n').split('\n')
+  return {message: headline.split(root).join('<repository>'), ...where(root, diagnostic), code: `TS${diagnostic.code}`}
+}
+
 function diagnosticText(root: string, diagnostics: readonly ts.Diagnostic[]): string {
   return diagnostics
     .slice(0, 20)
     .map(diagnostic => {
-      const location =
-        diagnostic.file && diagnostic.start !== undefined
-          ? `${slash(path.relative(root, diagnostic.file.fileName))}:${diagnostic.file.getLineAndCharacterOfPosition(diagnostic.start).line + 1}: `
-          : ''
+      const place = where(root, diagnostic)
+      const location = place ? `${place.path}:${place.line}: ` : ''
       return escape(
         `${location}TS${diagnostic.code}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n').split(root).join('<repository>')}`,
       )
@@ -161,8 +179,8 @@ export async function buildPrograms(
   return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error)}
 }
 
-/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
-function unresolvedText(root: string, items: readonly Unresolved[]): string {
+/** Unresolved types, each placed relative to the repository (a file outside it by its name), in order of where. */
+function placedUnresolved(root: string, items: readonly Unresolved[]): Unresolved[] {
   const place = (file: string): string => {
     const relative = slash(path.relative(root, file))
     return relative.startsWith('../') || path.isAbsolute(relative) ? path.basename(file) : relative
@@ -170,21 +188,27 @@ function unresolvedText(root: string, items: readonly Unresolved[]): string {
   return items
     .map(item => ({...item, file: item.file && place(item.file)}))
     .toSorted((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)))
+}
+
+/** Where an unresolved type is written: `Missing` (src/index.d.ts:3), relative to the repository. */
+function unresolvedText(root: string, items: readonly Unresolved[]): string {
+  return placedUnresolved(root, items)
     .slice(0, 20)
     .map(item => `${code(item.name)}${item.file ? ` (${escape(item.file)}:${item.line})` : ''}`)
     .join(', ')
 }
 
 /**
- * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; and the
+ * Why analysis failed: `errors`, with what to do about them; `scoped` when entry points limit the program; the
  * types the public API uses that didn't resolve, which TypeScript may not report (it doesn't check a declaration file
- * under `skipLibCheck`).
+ * under `skipLibCheck`); and, of `errors`, those that fail the API (`fatal`, all of them unless given).
  */
 export function analysisFailure(
   root: string,
   errors: readonly ts.Diagnostic[],
   scoped: boolean,
   unresolvedTypes: readonly Unresolved[] = [],
+  fatal: readonly ts.Diagnostic[] = errors,
 ): Error {
   const unresolved = errors.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code))
   // Without entry points the program is everything the tsconfig includes, so its tests and scripts fail it too.
@@ -202,9 +226,48 @@ export function analysisFailure(
           'If the errors are in files the public API doesn\'t import, such as tests or scripts, set `inputs.entrypoints` to its source entry points (for example `{".": "src/index.ts"}`), so the program holds only what they import.',
         ]),
   ].join(' ')
-  return new Error(
+  return new ExtractorFailure(
+    // The summary and first error are of what fails the API (`fatal`), not errors elsewhere listed beside them.
+    failureSummary(
+      fatal.length,
+      fatal.some(diagnostic => UNRESOLVED_MODULE.has(diagnostic.code)),
+      unresolvedTypes.length,
+    ),
+    firstError(root, fatal, unresolvedTypes),
     `TypeScript analysis failed. Fix the project or select \`inputs.tsconfig\` or \`inputs.entrypoints\`. ${guidance}\n${diagnosticText(root, errors)}`,
   )
+}
+
+/**
+ * The first error of a failed analysis: TypeScript's first, else, for types it reported nothing for (a declaration file
+ * it skips under `skipLibCheck`), the first that didn't resolve, where it is written.
+ */
+function firstError(root: string, errors: readonly ts.Diagnostic[], unresolvedTypes: readonly Unresolved[]): Diagnostic | undefined {
+  const [error] = errors
+  if (error) return located(root, error)
+  const [type] = placedUnresolved(root, unresolvedTypes)
+  if (!type) return undefined
+  return {message: `The type ${code(type.name)} didn't resolve`, ...(type.file ? {path: type.file, line: type.line} : {})}
+}
+
+/**
+ * The one line that says why analysis failed, before its first error: how many errors TypeScript reported in what the
+ * public API reads, whether modules didn't resolve (its dependencies aren't installed), and else that types it uses
+ * didn't.
+ */
+function failureSummary(errors: number, unresolvedModules: boolean, unresolvedTypes: number): string {
+  const install = unresolvedModules ? "; some modules didn't resolve, so install the repository's dependencies" : ''
+  if (errors) return `TypeScript reported ${errors} ${errors === 1 ? 'error' : 'errors'} in the sources the public API reads${install}`
+  return `${unresolvedTypes} ${unresolvedTypes === 1 ? 'type' : 'types'} the public API uses didn't resolve; install the dependencies that declare them`
+}
+
+/** Errors outside the public API's declarations, as a warning: how many, located at the first. */
+export function toleratedWarning(root: string, errors: readonly ts.Diagnostic[]): Diagnostic {
+  const [first] = errors
+  const count = `TypeScript reported ${errors.length} ${errors.length === 1 ? 'error' : 'errors'} outside the public API's declarations, which don't reach its types`
+  if (!first) return {message: count}
+  const {message, ...place} = located(root, first)
+  return {...place, message: `${count}. First: ${message}`}
 }
 
 /** Errors outside the public API's declarations, as a limitation of the extraction: how many, and the first few. */

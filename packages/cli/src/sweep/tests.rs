@@ -229,8 +229,9 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     let cells = vec![json!({"projection": "api", "before": "a0", "after": "a1", "status": "failed",
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
     let text = super::text(&[change], &rows, &cells, None);
-    // The reason ends the summary line, the lines before it under it.
-    assert!(text.contains("  api: failed 1/1: TypeError: x is undefined\n"), "{text}");
+    // The reason ends the summary line, the lines before it under it; its only extraction failed, so it is blocked.
+    assert!(text.contains("  api: blocked: TypeError: x is undefined\n"), "{text}");
+    assert!(text.contains("    its only extraction failed, so it can't run here"), "{text}");
     assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
     assert!(!text.contains("      two\n"), "only the last lines: {text}");
 }
@@ -474,8 +475,9 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         (partial.signal, partial.failed_text()),
         (Signal::Partial, "failed 13/20".to_owned())
     );
+    // Failed on all 20, every extraction it made: blocked, not a signal.
     let failed = super::signal::tally("schema", &cells, None);
-    assert_eq!((failed.signal, failed.failed_text()), (Signal::Failed, "failed 20/20".to_owned()));
+    assert_eq!((failed.signal, failed.failed_text()), (Signal::Blocked, "failed 20/20".to_owned()));
     assert_eq!(super::signal::tally("deps", &cells, None).signal, Signal::Partial);
     let rows = ["routes", "schema", "deps"].map(|id| json!({"projection": id, "status": "ready"}));
     let text = super::text(&changes, &rows, &cells, None);
@@ -484,16 +486,19 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         "{text}"
     );
     assert!(text.contains("    failed on 13 of 20 changes, so it isn't judged"), "{text}");
+    assert!(text.contains("  schema: blocked: Extractor exited with exit status: 1\n"), "{text}");
     assert!(
-        text.contains("  schema: failed 20/20: Extractor exited with exit status: 1\n"),
+        text.contains("    every one of its 20 extractions failed, so it can't run here as defined"),
         "{text}"
     );
-    assert!(text.contains("    failed on every one of these 20 changes"), "{text}");
     assert!(
         text.contains("Failed on some changes, so not judged: deps (failed 1/20), routes (failed 13/20).\n"),
         "{text}"
     );
-    assert!(text.contains("Failed on every change: schema (failed 20/20).\n"), "{text}");
+    assert!(
+        text.contains("Blocked (every extraction failed, so they can't run here as defined; adopt skips them): schema.\n"),
+        "{text}"
+    );
     for wrong in ["quiet", "unknown", "Never changed", "Worth a look", "None of these singles out"] {
         assert!(!text.contains(wrong), "{wrong}: {text}");
     }
@@ -2032,17 +2037,54 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
     );
-    // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
-    let failed = tally(
+    // Failing on the change outside them, its only extraction, it is blocked (aspire, trials#291): never ready and
+    // quiet, its row giving the first error instead of a signal.
+    let only = json!({"projection": "p", "status": "failed", "outsideHints": true,
+        "error": "Extractor typescript-public-api exited with exit status: 1",
+        "reason": "No `typescript` package is installed there. Run your package manager's install"});
+    let failed = tally("p", std::slice::from_ref(&only), Some(Touch { touching: 0, window: 30 }));
+    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Blocked));
+    let row = super::signalled(
+        &json!({"projection": "p", "status": "ready", "sampled": 0, "touching": 0, "outsideHints": 1}),
+        Some(failed),
+        &std::collections::HashMap::new(),
+        std::slice::from_ref(&only),
+    );
+    assert_eq!(row["status"], "blocked");
+    assert_eq!(
+        row["error"],
+        "No `typescript` package is installed there. Run your package manager's install"
+    );
+    assert!(row.get("signal").is_none(), "{row}");
+    assert_eq!((row["sampled"].clone(), row["failedOutsideHints"].clone()), (json!(0), json!(1)));
+    assert_eq!(
+        super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
+        1
+    );
+    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    assert!(
+        advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
+        "{advice}"
+    );
+    // One that ran on any change, outside its hints or not, isn't blocked.
+    let ran = tally(
         "p",
-        &[json!({"projection": "p", "status": "failed", "outsideHints": true})],
+        &[
+            only.clone(),
+            json!({"projection": "p", "status": "unchanged", "outsideHints": true}),
+        ],
         Some(Touch { touching: 0, window: 30 }),
     );
-    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Quiet));
-    assert_eq!(
-        super::signal::note(&failed).unwrap(),
-        "none of these 30 changes touched its relevance hints, and it failed on 1 sampled outside them, which checked nothing: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
-    );
+    assert_eq!(ran.signal, Signal::Quiet);
+    let partly = tally("p", &[only, json!({"projection": "p", "status": "unchanged"})], None);
+    assert_ne!(partly.signal, Signal::Blocked);
+    // Nor is one whose failures extracted a revision: comparing failed, or only the other revision's extraction did.
+    let compared = json!({"projection": "p", "status": "failed", "extracted": 2, "error": "Comparison failed"});
+    let parent = json!({"projection": "p", "status": "failed", "extracted": 1, "error": "Extractor x exited"});
+    for cell in [compared, parent] {
+        let failed = tally("p", std::slice::from_ref(&cell), None);
+        assert_eq!((failed.signal, failed.failed_but_extracted), (Signal::Failed, 1), "{cell}");
+    }
     // A span of only changes outside its hints says so.
     let missed = &sampling.samples["missed"];
     assert_eq!((missed.sampled(), missed.touching), (0, 0));
@@ -2301,4 +2343,48 @@ fn comparing_a_change_again_holds_only_its_comparison() {
         super::run::comparison_with(&runner, "api", change, &cache).unwrap();
         assert_eq!(cache.len(), 0);
     }
+}
+
+#[test]
+fn what_the_run_borrowed_is_said_once_after_the_reason() {
+    let borrowed = "This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.";
+    let failed = |stderr: &str| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "node",
+            "node exited with exit status: 1",
+            stderr,
+            false,
+        ))
+        .context(crate::runtime::Circumstance(borrowed.to_owned()))
+    };
+    // A line of stderr chosen as the reason: what the run borrowed follows it.
+    let located = super::run::failure(&failed("Loading\nsrc/a.ts:3: TS2304: Cannot find name 'x'.\n"));
+    assert_eq!(located["reason"], format!("src/a.ts:3: TS2304: Cannot find name 'x'. {borrowed}"));
+    // The runner's own reason, which says it already: once.
+    let plain = super::run::failure(&failed("cannot read the schema\n"));
+    assert_eq!(plain["reason"], plain["error"]);
+    assert_eq!(plain["reason"].as_str().unwrap().matches(borrowed).count(), 1, "{plain}");
+}
+
+#[test]
+fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
+    // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
+    let mut first = first;
+    first
+        .blocked
+        .insert("apps/other".to_owned(), [("nuxt".to_owned(), "Elsewhere".to_owned())].into());
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &first).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
+    // A later sweep that tried one replaces what it says of that one only, in its own project.
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
+    assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
 }

@@ -117,6 +117,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     let mut highlights = Vec::new();
     let mut skipped = Vec::new();
     let mut notes = Vec::new();
+    // The candidates found blocked, with their first errors: by the latest sweep, whatever adopt sweeps itself, then by
+    // adopt's own sweep of those it sweeps.
+    let mut blocked: Vec<(String, String)> = sweep::results::latest(&runner)
+        .map(|results| results.blocked_here())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|(id, _)| args.projections.contains(id))
+        .collect();
     if args.bookmarks > 0 {
         // Unset, the range is the latest sweep's: the very changes it swept, while HEAD hasn't moved.
         let (definitions, _) = runner.discover_all("working-tree")?;
@@ -204,9 +212,14 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
                 }
             }
             let drawing = onboard::drawing::Drawing::new(&root, args.trust, trial.cancel.clone());
-            for row in rows.into_inner().unwrap() {
+            let rows = rows.into_inner().unwrap();
+            // A candidate whose every extraction failed can't run here as proposed: writing it would only fail later.
+            let swept: Vec<&str> = cells.iter().filter_map(|cell| cell["projection"].as_str()).collect();
+            blocked.retain(|(id, _)| !swept.contains(&id.as_str()));
+            blocked.extend(sweep::blocked::among(&rows, &cells));
+            for row in rows {
                 let id = row["projection"].as_str().unwrap_or_default();
-                if untouched(id) {
+                if untouched(id) || blocked.iter().any(|(blocked, _)| blocked == id) {
                     continue;
                 }
                 if row["status"] != "ready" {
@@ -233,7 +246,17 @@ pub fn adopt(directory: &Path, args: Adopt) -> Result<()> {
     if crate::signals::received_code().is_some() {
         return Err(crate::signals::Interrupted::new("Interrupted, so nothing was adopted or bookmarked").into());
     }
-    let mut result = onboard::adopt(&root, &candidates, &args.projections, &highlights, None, args.dry_run)?;
+    notes.extend(blocked.iter().map(|(id, error)| sweep::blocked::not_adopted(id, error)));
+    let adopted: Vec<String> = args
+        .projections
+        .iter()
+        .filter(|id| !blocked.iter().any(|(blocked, _)| blocked == *id))
+        .cloned()
+        .collect();
+    if adopted.is_empty() {
+        anyhow::bail!("Nothing was adopted: {}", notes.join("; "));
+    }
+    let mut result = onboard::adopt(&root, &candidates, &adopted, &highlights, None, args.dry_run)?;
     notes.extend(onboard::bookmarks::warn_if_ignored(&runner, &root, &result, args.json));
     result["skipped"] = json!(skipped.iter().map(onboard::bookmarks::Skipped::json).collect::<Vec<_>>());
     if !skipped.is_empty() {
@@ -398,7 +421,7 @@ fn explore_sweep(root: &Path, args: Explore, candidates: Vec<Value>) -> Result<(
         // Rows best signal first, each ready one with its signal.
         let rows: Vec<Value> = sweep::signal::ranked(&rows, &cells.iter().collect::<Vec<_>>(), Some(sampling.window))
             .into_iter()
-            .map(|(row, tally)| sweep::signalled(row, tally, &capped.touched))
+            .map(|(row, tally)| sweep::signalled(row, tally, &capped.touched, &cells))
             .collect();
         let document = json!({"format": "projections.sweep", "version": 0,
             "changes": changes.iter().map(sweep::Change::json).collect::<Vec<_>>(), "window": sampling.window,

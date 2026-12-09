@@ -50,6 +50,7 @@ One projection on one change (`cli/sweep#/$defs/cell`).
 | `outsideHints` | `true` |  | The change touched none of the projection's relevance hints: sampled to check them, it isn't judged, and if it changed the projection its hints miss files it reads (the projection's `changedOutsideHints`). |
 | `presence` | `"added"` or `"removed"` or `"absent"` |  | What the change did to what the projection describes, when it isn't there throughout: `added` (absent before, present after, so every item shows as added), `removed`, or `absent` at both revisions. Read from each extraction's `presence`, or inferred for one that omits it. Omitted while it is present on both sides or a side's presence is unknown. Such a cell isn't judged: it counts toward the projection's `presence`, not `changed`, whether or not a bot made it, and is never `versionOnly`. |
 | `error` | string |  |  |
+| `extracted` | integer |  | For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`. At least 0. At most 2. |
 | `reason` | string |  | Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit. |
 | `stderr` | string |  | The end of a failed extractor's stderr. |
 | `skipped` | `true` |  | Failed because a revision it compares was skipped once its projection timed out 3 times in a row. |
@@ -66,7 +67,7 @@ A finished candidate and its tally (`cli/sweep#/$defs/projection`).
 | `projection` | string | Yes | The projection, as given: a failed row keeps an ID that names no definition. |
 | `status` | [`projectionStatus`](cli-sweep.md#projectionstatus) | Yes |  |
 | `requiresTrust` | boolean |  |  |
-| `error` | string |  | Why it was skipped or failed. |
+| `error` | string |  | Why it was skipped or failed; for a `blocked` projection, the first error of its extractions. |
 | `prepares` | array of string |  | For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps. |
 | `signal` | `"rare"` or `"steady"` or `"unknown"` or `"noisy"` or `"quiet"` or `"partial"` or `"failed"` |  | How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady` (more often than a rare one, less often than a noisy one), `noisy` (changed on nearly all of them), `quiet` (never changed apart from versions or bot changes, or no change touched it), `unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few, as long as at least one could be judged: one whose only changes added what it describes is `unknown`), `partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`. |
 | `changed` | integer |  | Changes it showed a change on, besides version-only ones. At least 0. At most 9007199254740991. |

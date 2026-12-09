@@ -52,7 +52,7 @@
         }
       }
     },
-    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut"]},
+    "projectionStatus": {"enum": ["ready", "trust", "failed", "timedOut", "blocked"]},
     "projection": {
       "description": "One projection of the sweep, and its tally over the changes it sampled.",
       "type": "object",
@@ -65,7 +65,10 @@
         },
         "status": {"$ref": "#/$defs/projectionStatus"},
         "requiresTrust": {"type": "boolean"},
-        "error": {"description": "Why it was skipped or failed.", "type": "string"},
+        "error": {
+          "description": "Why it was skipped or failed; for a `blocked` projection, the first error of its extractions.",
+          "type": "string"
+        },
         "prepares": {
           "description": "For a projection an untrusted sweep skipped (`status` `trust`) because it runs the environment's prepare steps, which run repository code: those steps.",
           "type": "array",
@@ -237,6 +240,12 @@
           "enum": ["added", "removed", "absent"]
         },
         "error": {"type": "string"},
+        "extracted": {
+          "description": "For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
         "reason": {
           "description": "Why a failed extractor failed, when it wrote to stderr: its own error, chosen from all of its stderr rather than the end `stderr` keeps, or the runner's reason for a timeout, cancellation or output limit.",
           "type": "string"

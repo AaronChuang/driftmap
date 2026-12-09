@@ -4,7 +4,15 @@ import path from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {test, type TestContext} from 'node:test'
-import {collectTypeScript, installToolchain, type HelperContext, canonicalize, compareExtractions, modifiedLabels} from './support.ts'
+import {
+  type HelperFailure,
+  collectTypeScript,
+  installToolchain,
+  type HelperContext,
+  canonicalize,
+  compareExtractions,
+  modifiedLabels,
+} from './support.ts'
 import type {WorkerExtractorId} from '../src/ids.js'
 import type {Entity, Extraction, Json} from '../src/types.js'
 type Repository = HelperContext['input']['repository']
@@ -1761,6 +1769,47 @@ test("errors outside the public API's declarations are recorded; ones in it, or 
     /src\/index\.ts:1: TS2322/u,
   )
 })
+test('an analysis failure reports its first error located, by its headline rather than its nested reasons', async t => {
+  const files = {
+    'package.json': JSON.stringify({name: 'library', types: './src/index.ts'}),
+    'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, types: []}, include: ['src']}),
+    'src/index.ts': 'export {plugin} from "./plugin.js"',
+    // Nested: the property's type, then why each member of its union doesn't fit, `null` last.
+    'src/plugin.ts': [
+      'interface Options { paths: {sources: string[]} }',
+      'const sources: (string | null)[] = []',
+      'export const plugin: Options = {paths: {sources}}',
+    ].join('\n'),
+  }
+  await assert.rejects(collectTypeScript(await fixture(t, files, 'typescript-public-api')), (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, 'TypeScript reported 1 error in the sources the public API reads')
+    assert.ok(first, 'its first error')
+    assert.deepEqual([first.path, first.line, first.code], ['src/plugin.ts', 3, 'TS2322'])
+    assert.match(first.message, /^Type '\(string \| null\)\[\]' is not assignable to type 'string\[\]'\.$/u)
+    // The whole explanation stays on stderr.
+    assert.match(error.message, /TypeScript analysis failed[\s\S]*Type 'null' is not assignable to type 'string'/u)
+    return true
+  })
+  // Errors outside the API's declarations are a warning beside the extraction, located at the first.
+  const tolerated = await collectTypeScript(
+    await fixture(
+      t,
+      {...files, 'src/plugin.ts': 'export const plugin = 1', 'src/plugin.test.ts': 'const count: number = "one"'},
+      'typescript-public-api',
+    ),
+  )
+  assert.deepEqual(tolerated.warnings, [
+    {
+      message:
+        "TypeScript reported 1 error outside the public API's declarations, which don't reach its types. First: Type 'string' is not assignable to type 'number'.",
+      path: 'src/plugin.test.ts',
+      line: 1,
+      code: 'TS2322',
+    },
+  ])
+})
 test('an unresolved type TypeScript reports no error for is named, with where it is written', async t => {
   // `skipLibCheck` skips declaration files, so the compiler reports nothing for these names.
   const failure = collectTypeScript(
@@ -1770,7 +1819,7 @@ test('an unresolved type TypeScript reports no error for is named, with where it
         'package.json': JSON.stringify({name: 'library', types: './index.d.ts'}),
         'tsconfig.json': JSON.stringify({
           compilerOptions: {strict: true, types: [], skipLibCheck: true, module: 'ESNext', moduleResolution: 'Bundler'},
-          include: ['index.d.ts', 'shape.d.ts'],
+          include: ['index.d.ts', 'shape.d.ts', 'check.ts'],
         }),
         'index.d.ts': [
           'import type {Thing} from "not-installed";',
@@ -1778,11 +1827,18 @@ test('an unresolved type TypeScript reports no error for is named, with where it
           'export declare function make(options: Missing): {thing: Thing};',
         ].join('\n'),
         'shape.d.ts': 'export declare const shape: {inner: Gone};',
+        // An error the API doesn't reach: listed with the rest, but never the report's summary or first error.
+        'check.ts': 'export const count: number = "one"',
       },
       'typescript-public-api',
     ),
   )
-  await assert.rejects(failure, (error: Error) => {
+  await assert.rejects(failure, (error: HelperFailure) => {
+    assert.ok(error.report, 'a failure report')
+    const {summary, first} = error.report.failure
+    assert.equal(summary, "3 types the public API uses didn't resolve; install the dependencies that declare them")
+    // TypeScript reported none of them, so the report's first error is the first that didn't resolve, where it is.
+    assert.deepEqual(first, {message: "The type `Missing` didn't resolve", path: 'index.d.ts', line: 3})
     assert.match(error.message, /TypeScript analysis failed/u)
     assert.match(error.message, /Types the public API uses didn't resolve: .*\x60Missing\x60 \(index\.d\.ts:3\)/u)
     assert.match(error.message, /\x60Thing\x60 \(index\.d\.ts:3\)/u)
