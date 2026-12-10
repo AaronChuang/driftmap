@@ -70,7 +70,6 @@ export default defineConfig(
       // as the language packs rework them (as in .considered.yaml).
       'packages/extractors/typescript-support/src/codemodel/**',
       'packages/renderers/archify/{src,test}/**',
-      'packages/renderers/feature-slice/{src,test}/**',
       // Local work files, never committed.
       'ai-work/**',
     ],

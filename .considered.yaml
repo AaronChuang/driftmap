@@ -69,7 +69,6 @@ exclude:
     - 'packages/extractors/feature-model/src/**'
     - 'packages/extractors/typescript-support/src/codemodel/**'
     - 'packages/renderers/archify/src/**'
-    - 'packages/renderers/feature-slice/src/**'
 standards:
   filesystem.bytes:
     max: 50000
