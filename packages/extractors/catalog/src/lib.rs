@@ -297,7 +297,10 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
     // Joins its parts, one per language, so it may read the packages of any of them.
-    ("feature-model", Packages::Of(&[Ecosystem::DotNet, Ecosystem::JavaScript, Ecosystem::Python, Ecosystem::Go])),
+    (
+        "feature-model",
+        Packages::Of(&[Ecosystem::DotNet, Ecosystem::JavaScript, Ecosystem::Python, Ecosystem::Go]),
+    ),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),

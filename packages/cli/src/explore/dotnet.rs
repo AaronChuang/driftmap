@@ -82,7 +82,7 @@ pub(super) fn candidates(
             .filter(|(_, project)| seen.insert(*project))
             .collect(),
         "efcore-schema" => return Some(contexts::candidates(root, descriptor, matched, files, authored)),
-        "dotnet-feature-model" => return Some(feature::candidates(descriptor, files, authored)),
+        "dotnet-feature-model" => return Some(feature::candidates(root, descriptor, files, authored)),
         _ => return None,
     };
     let mut found = super::per_file(descriptor, "project", &projects, authored);

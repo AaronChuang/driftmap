@@ -2,23 +2,32 @@
 
 use super::{harness, project_above, project_beside};
 use serde_json::{Value, json};
+use std::path::Path;
 
-/// One `dotnet-feature-model` candidate joining the whole repository: every C# project but tests, harnesses and
-/// benchmarks, every `DbContext` file with its project, and every application (a `Program.cs` or `Startup.cs` beside
+/// One `dotnet-feature-model` candidate joining the whole repository: every C# project but tests, harnesses,
+/// benchmarks and those under a dot directory (`.claude`, `.github`: tooling, not the application), every `DbContext`
+/// file with the project `dotnet ef` would extract it from, and every application (a `Program.cs` or `Startup.cs` beside
 /// exactly one `.csproj`).
-pub(super) fn candidates(descriptor: &Value, files: &[String], authored: &[&Value]) -> Vec<Value> {
+pub(super) fn candidates(root: &Path, descriptor: &Value, files: &[String], authored: &[&Value]) -> Vec<Value> {
+    let files: Vec<String> = files.iter().filter(|file| !tooling(file)).cloned().collect();
+    let files = files.as_slice();
     let projects: Vec<&String> = files.iter().filter(|file| file.ends_with(".csproj") && !harness(file)).collect();
     if projects.is_empty() {
         return Vec::new();
     }
-    let contexts: Vec<Value> = files
+    let declared: Vec<(&str, &str)> = files
         .iter()
         .filter(|file| file.ends_with("DbContext.cs"))
         .filter_map(|file| {
-            let project = project_above(file, files).filter(|project| !harness(project))?;
+            let library = project_above(file, files).filter(|project| !harness(project))?;
             let name = file.rsplit('/').next().unwrap_or(file);
-            Some(json!({"project": project, "context": name.strip_suffix(".cs").unwrap_or(name)}))
+            Some((library.as_str(), name.strip_suffix(".cs").unwrap_or(name)))
         })
+        .collect();
+    let contexts: Vec<Value> = super::contexts::projects_for(root, files, &declared)
+        .into_iter()
+        .zip(&declared)
+        .map(|(project, (_, name))| json!({"project": project, "context": name}))
         .collect();
     let mut applications: Vec<&String> = files
         .iter()
@@ -38,31 +47,42 @@ pub(super) fn candidates(descriptor: &Value, files: &[String], authored: &[&Valu
     vec![super::super::candidate(descriptor, id, basis, adopted, definition)]
 }
 
+/// Whether `file` is under a directory whose name starts with a dot, where tools keep their own code.
+fn tooling(file: &str) -> bool {
+    file.split('/').rev().skip(1).any(|part| part.starts_with('.'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::descriptor;
     use super::*;
 
     #[test]
-    fn the_feature_model_joins_every_project_but_tests_each_context_and_each_application() {
-        let files: Vec<String> = [
-            "src/Web/Web.csproj",
-            "src/Web/Program.cs",
-            "src/Web/Data/WebDbContext.cs",
-            "src/Lib/Lib.csproj",
-            "test/Web.Tests/Web.Tests.csproj",
-            "test/Web.Tests/Program.cs",
-        ]
-        .map(str::to_owned)
-        .to_vec();
-        let feature = candidates(&descriptor("dotnet-feature-model"), &files, &[]);
+    fn the_feature_model_joins_every_project_but_tests_and_tools_each_context_and_each_application() {
+        let web = r#"<Project Sdk="Microsoft.NET.Sdk.Web"><ItemGroup><ProjectReference Include="../Db/Db.csproj" /></ItemGroup></Project>"#;
+        let library = r#"<Project Sdk="Microsoft.NET.Sdk"></Project>"#;
+        let tool = r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType></PropertyGroup></Project>"#;
+        let (root, files) = super::super::tests::repository(&[
+            ("src/Web/Web.csproj", web),
+            ("src/Web/Program.cs", ""),
+            ("src/Db/Db.csproj", library),
+            ("src/Db/ShopDbContext.cs", ""),
+            ("test/Web.Tests/Web.Tests.csproj", tool),
+            ("test/Web.Tests/Program.cs", ""),
+            (".claude/skills/redo/Redo/Redo.csproj", tool),
+            (".claude/skills/redo/Redo/Program.cs", ""),
+        ]);
+        let feature = candidates(root.path(), &descriptor("dotnet-feature-model"), &files, &[]);
         assert_eq!(
             feature[0]["definition"]["inputs"],
             serde_json::json!({
-                "projects": ["src/Web/Web.csproj", "src/Lib/Lib.csproj"],
-                "contexts": [{"project": "src/Web/Web.csproj", "context": "WebDbContext"}],
+                "projects": ["src/Web/Web.csproj", "src/Db/Db.csproj"],
+                // Built through the application that registers it, as `dotnet ef` would.
+                "contexts": [{"project": "src/Web/Web.csproj", "context": "ShopDbContext"}],
                 "applications": ["src/Web/Web.csproj"],
             })
         );
+        assert!(tooling(".claude/skills/redo/Redo/Redo.csproj"));
+        assert!(!tooling("src/.Web.csproj"));
     }
 }

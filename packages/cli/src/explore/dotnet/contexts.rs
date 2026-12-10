@@ -107,6 +107,17 @@ pub(super) fn candidates(
     found
 }
 
+/// The project to extract each of `contexts` (its class library and name) from, chosen as [`candidates`] chooses it.
+pub(super) fn projects_for(root: &Path, files: &[String], contexts: &[(&str, &str)]) -> Vec<String> {
+    let project_root = crate::project::directory(root);
+    let projects = Projects::read(&project_root, files);
+    let factories = factories(&project_root, files);
+    contexts
+        .iter()
+        .map(|(library, name)| efcore_project(library, name, &factories, &projects, files).0.to_owned())
+        .collect()
+}
+
 /// What the factory in `file`, in `project`, needs to create the context `name`, as a configuration need, when it needs
 /// something extraction doesn't provide: how to set the connection string it reads depends on where it reads it from.
 fn need(file: &str, project: &str, name: &str, connection: &Connection) -> Option<String> {
