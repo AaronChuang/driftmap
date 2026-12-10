@@ -3,6 +3,7 @@ import type {InspectorDefinitionList, InspectorJob} from '../types.js'
 import {errorText} from './errors.js'
 import {extractedKey, jobOutcome, rememberExtracted} from './extraction-state.js'
 import type {RowState} from './revisions.js'
+import {lastExtraction, withLast, withoutLast} from './last-shown.js'
 import {sleep} from '../sleep.js'
 
 /** Jobs whose raw output stays available. */
@@ -227,6 +228,7 @@ export class ExtractionCoordinator {
     const {api, abort} = connection
     // Whether the run is still this generation's: a replaced generation's run publishes nothing more.
     const current = () => this.#run === run
+    void this.#showLast(run)
     try {
       // Not aborted with the generation: a cancellation asked for while the job starts needs its ID, even once the
       // generation has ended.
@@ -262,7 +264,7 @@ export class ExtractionCoordinator {
       this.#finish(run, job)
     } catch (failure) {
       if (!current() || !this.#owns(run)) return
-      this.#writeRow(run, row => ({...row, status: 'failed', error: errorText(failure)}))
+      this.#writeRow(run, row => ({...withoutLast(row), status: 'failed', error: errorText(failure)}))
       this.#events.report(errorText(failure), true)
     } finally {
       if (current()) {
@@ -273,12 +275,22 @@ export class ExtractionCoordinator {
     }
   }
 
+  /**
+   * Shows the last extraction the runner kept of the run's revision while the run extracts it, when the row has none to
+   * show meanwhile. Another projection's extraction (`runAs`) is left to its own run.
+   */
+  async #showLast(run: Run) {
+    const document = await lastExtraction(run.connection, run.item, run.row)
+    if (document && this.#run === run) this.#writeRow(run, row => withLast(row, document))
+  }
+
   #finish(run: Run, job: InspectorJob) {
     const {item} = run
     if (!this.#owns(run)) return
     const state = jobOutcome(job, item, this.#events.definition(item.projection))
+    // The last extraction shown meanwhile goes with the run: replaced by its extraction, or by its failure.
     this.#writeRow(run, row => ({
-      ...row,
+      ...withoutLast(row),
       status: 'failed',
       ms: Date.now() - (row.started ?? Date.now()),
       definition: item.definition,

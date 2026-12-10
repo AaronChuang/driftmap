@@ -260,6 +260,10 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         let kind = if input.after.is_some() { "comparison" } else { "extraction" };
         let collected = tokio::task::spawn_blocking(move || {
             let (document, notices, rules) = collect(&runner, &root, &input)?;
+            // An extraction a viewer asked for is what it shows first when opened again (`last`).
+            if input.after.is_none() {
+                super::last::remember(&runner, &input.id, &input.before, &document);
+            }
             let verification = match rules {
                 Some(rules) if !runner.cancel.load(Ordering::SeqCst) => verified(&input, rules, &document),
                 _ => Verification::None,

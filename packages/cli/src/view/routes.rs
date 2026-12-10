@@ -40,6 +40,7 @@ const READS: &[&str] = &[
     "/api/definitions",
     "/api/revisions",
     "/api/source",
+    "/api/last",
     "/api/pairs",
     "/api/scenarios",
     "/api/comparator",

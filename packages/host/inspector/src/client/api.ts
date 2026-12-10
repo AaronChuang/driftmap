@@ -34,6 +34,11 @@ export interface InspectorApi {
    * that shows a declaration's text. Absent from runners that read no files.
    */
   source?: (revision: string, path: string, from: number, to: number, signal?: AbortSignal) => Promise<string>
+  /**
+   * The last extraction a viewer job made of `projectionId` at `ref`, whatever build or definition made it, to show
+   * while it is extracted again; `null` when there is none. Absent from runners that keep none.
+   */
+  last?: (projectionId: string, ref: string, signal?: AbortSignal) => Promise<ExtractionDocument | null>
   /** Renderer bundles the server provides, or `null` when the server does not list them. */
   renderers: (signal?: AbortSignal) => Promise<InspectorRendererList | null>
   run: (request: InspectorRunRequest, signal?: AbortSignal) => Promise<InspectorJob>

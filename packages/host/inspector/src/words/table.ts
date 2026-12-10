@@ -56,6 +56,7 @@ export const phrases: Readonly<Record<string, string>> = {
   'Extracting…': '抽取中…',
   Extracting: '抽取中',
   'Updating…': '更新中…',
+  'Updating: showing the last result meanwhile…': '更新中，先顯示上一次的結果…',
   'Loading…': '載入中…',
   Failed: '失敗',
   Cancel: '取消',

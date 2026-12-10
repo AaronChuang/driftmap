@@ -5,7 +5,7 @@ import {InspectorRequestError, type InspectorChangeChannel, type InspectorTransp
 import type {InspectorApi} from './api.js'
 import {parseComparatorResponse} from './comparator.js'
 import {assertDefinitionList} from './definitions.js'
-import {assertRevisionList, assertScenarioList, parseJob} from './documents.js'
+import {assertRevisionList, assertScenarioList, isExtractionDocument, parseJob} from './documents.js'
 import {parseFixtureCatalog} from './fixtures.js'
 import {parseRendererList} from './renderers.js'
 import {
@@ -73,6 +73,17 @@ export function createInspectorClient({transport}: {transport: InspectorTranspor
       const text: unknown = typeof value === 'object' && value !== null && 'text' in value ? value.text : undefined
       if (typeof text !== 'string') throw new TypeError('The local runner returned no source text')
       return text
+    },
+    async last(projectionId, ref, signal) {
+      const query = new URLSearchParams({projection: projectionId, ref})
+      try {
+        const value = await request(`/api/last?${query}`, signal)
+        const document: unknown = typeof value === 'object' && value !== null && 'extraction' in value ? value.extraction : undefined
+        return isExtractionDocument(document) ? document : null
+      } catch (error) {
+        if (notFound(error)) return null
+        throw error
+      }
     },
     async comparator(projectionId, ref, signal) {
       const query = new URLSearchParams({projection: projectionId, ...(ref ? {ref} : {})})

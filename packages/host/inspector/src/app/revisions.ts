@@ -110,6 +110,11 @@ export interface RowState {
   notices?: readonly string[] | undefined
   /** The definition revision it applied. */
   definition?: string
+  /**
+   * `document` is the last extraction the runner kept of this revision (`InspectorApi.last`), shown while the running
+   * job extracts it again; the job's outcome replaces it.
+   */
+  stale?: boolean
 }
 
 /** How a ref reads in the Explorer and status line. */

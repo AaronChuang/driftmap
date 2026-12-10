@@ -88,12 +88,15 @@ export function usePresentedPair({
   }
   const switching = showing === 'live' && (pending(marked.a) || pending(marked.b))
   const holding = switching && held?.projection === projection && has(held.after) && (!held.before || has(held.before)) ? held : undefined
+  // With no pair to hold, the last extractions kept of the chosen sides are shown while they extract (`RowState.stale`).
+  const lastShown = (ref: string | undefined) => !ref || !pending(ref) || Boolean(projectionRows[ref]?.stale)
+  const stale = switching && !holding && lastShown(marked.a) && lastShown(marked.b) && has(marked.b ?? marked.a)
   const {before, after} = presentedSides({
     live: showing === 'live',
     marked,
     pairMarks,
     holding,
-    pending: switching,
+    pending: switching && !stale,
     has,
     lastChoice: choices.at(-1)?.key,
   })

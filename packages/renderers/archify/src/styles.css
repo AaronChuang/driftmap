@@ -252,6 +252,8 @@
 }
 .ad-heading {
   display: grid;
+  /* One column as wide as the list: a select sized by its longest option would widen it past the panel. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--projections-space-2);
   margin-block-end: var(--projections-space-2);
   color: var(--muted);
@@ -929,12 +931,14 @@
 .ad-writes {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: var(--projections-space-1) var(--projections-space-2);
   color: var(--muted);
 }
 .ad-writes select {
   flex: 1;
+  width: 0;
   min-width: 0;
   font: inherit;
   color: var(--text);

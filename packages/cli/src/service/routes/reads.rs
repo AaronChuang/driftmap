@@ -37,6 +37,7 @@ pub(super) async fn route(state: &Arc<ServiceState>, path: &str, query: Option<&
         }
         "/api/revisions" => revisions(state, query).await?,
         "/api/source" => source(state, query).await?,
+        "/api/last" => crate::service::last::read(state, query).await?,
         "/api/explore" => explore(state).await?,
         "/api/sweep" => {
             let sweep = state.sweep.lock().unwrap_or_else(|error| error.into_inner());

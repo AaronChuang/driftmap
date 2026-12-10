@@ -1,8 +1,9 @@
-import type {ComponentProps, ComponentType, Dispatch, SetStateAction} from 'react'
+import type {ComponentProps, ComponentType, Dispatch, ReactNode, SetStateAction} from 'react'
 import type {ComparisonPair, LoadingStatusProps} from '@githubnext/projections-host'
 import type {InspectorInvalidDefinition, InspectorJob} from '../types.js'
 import {FailureCard, InvalidDefinitions, ViewerFailureDetails, failureDiagnostics} from './cards.js'
 import {ComparisonFailure, EmptyState, ErrorBanner, PlainMessage, presenceBanner, PresentedView} from './page.js'
+import {ExtractionProgress} from './extraction-progress.js'
 import {shownPresence} from './projection-status.js'
 import {refName, type RowState} from './revisions.js'
 
@@ -96,9 +97,35 @@ function Problems({error, onDismissError, viewer, bare, invalid, failures, pair}
   )
 }
 
+/**
+ * The view as it is, or, while it shows the last extractions kept (`stale`), under a veil that says it is updating and
+ * how far the extraction has got, which takes the pointer and the keyboard until the chosen extractions replace them.
+ */
+function LastShown({stale, progress, children}: {stale: boolean; progress: InspectorJob['progress']; children: ReactNode}) {
+  // The same elements either way, so the view isn't mounted again when the veil lifts.
+  return (
+    <div className="pi-last-shown pj:relative pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">
+      <div inert={stale} className="pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">
+        {children}
+      </div>
+      {stale && (
+        <div
+          role="status"
+          className="pj:absolute pj:inset-0 pj:z-30 pj:flex pj:flex-col pj:items-center pj:justify-center pj:gap-2 pj:bg-background/60 pj:text-sm pj:text-foreground"
+        >
+          <span className="pj:font-medium">Updating: showing the last result meanwhile…</span>
+          <ExtractionProgress progress={progress} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The Inspector's stage: what went wrong, then the presented pair, the comparison computing, or the empty state. */
 export function InspectorBody(props: InspectorBodyProps) {
   const {viewer, bare, failures, pair, chosen, Loading, presented, empty} = props
+  // The view shows the last extractions kept of its sides while they extract again (`RowState.stale`).
+  const stale = failures.sides.some(({ref}) => failures.projectionRows[ref]?.stale === true)
   const document = pair.document
   const status = pair.outcome.status
   const viewShown = Boolean(status !== 'failed' && pair.subject && document)
@@ -122,7 +149,18 @@ export function InspectorBody(props: InspectorBodyProps) {
         <Loading className="ph-computing" label="Computing the comparison in this browser…" />
       )}
       {status !== 'failed' && pair.subject && document ? (
-        <PresentedView {...presented} subject={pair.subject} pair={pair} document={document} bare={bare} banner={banner} />
+        <LastShown stale={stale} progress={failures.jobs.find(job => job.id === empty.active?.id)?.progress}>
+          <PresentedView
+            {...presented}
+            // The veil says it is updating; the view's own "Updating…" chip would say it twice.
+            {...(stale && presented.running !== undefined ? {running: null} : {})}
+            subject={pair.subject}
+            pair={pair}
+            document={document}
+            bare={bare}
+            banner={banner}
+          />
+        </LastShown>
       ) : (
         (!chosen || (status !== 'computing' && status !== 'failed')) && (
           <EmptyState {...empty} progress={failures.jobs.find(job => job.id === empty.active?.id)?.progress} />

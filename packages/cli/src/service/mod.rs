@@ -6,6 +6,7 @@ mod assets;
 mod builds;
 mod http;
 mod jobs;
+mod last;
 mod prepare;
 mod repository;
 mod routes;

@@ -1,4 +1,5 @@
 import {decodeRunnerResponse} from '@githubnext/projections-schemas/runner'
+import type {ExtractionDocument} from '@githubnext/projections-schemas'
 import type {InspectorJob, InspectorRevisionList, InspectorScenarioList} from '../types.js'
 import {record} from './guards.js'
 
@@ -8,6 +9,10 @@ export function parseJob(value: unknown): InspectorJob {
 }
 function extractionDocument(value: unknown): boolean {
   return record(value) && value.format === 'projections.extraction' && record(value.projection) && record(value.extraction)
+}
+/** Whether `value` has an extraction document's envelope, as a job's documents are checked. */
+export function isExtractionDocument(value: unknown): value is ExtractionDocument {
+  return extractionDocument(value)
 }
 export function assertScenarioList(value: unknown): asserts value is InspectorScenarioList {
   if (
