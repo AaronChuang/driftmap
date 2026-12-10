@@ -1,0 +1,116 @@
+/* The change summary: a card per layer, then the affected entries by kind. */
+.ad-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding-inline-end: var(--projections-space-2);
+}
+.ad-summary-heading {
+  margin: 0;
+  font-size: var(--projections-font-size-sm);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--projections-space-2);
+}
+.ad-summary-card {
+  display: grid;
+  gap: var(--projections-space-1);
+  padding: var(--projections-space-2) var(--projections-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ad-summary-card:hover {
+  background: var(--hover);
+}
+.ad-summary-label {
+  color: var(--muted);
+}
+.ad-summary-count {
+  color: var(--pk-change-strong);
+  font-size: 1.75em;
+  font-weight: var(--projections-font-weight-semibold);
+  line-height: 1.1;
+}
+.ad-summary-card[data-none] .ad-summary-count {
+  color: var(--muted);
+}
+.ad-summary-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--projections-space-2);
+}
+.ad-summary-split > span {
+  color: var(--pk-change-strong);
+}
+.ad-summary-total {
+  color: var(--muted);
+}
+.ad-summary-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--projections-space-3);
+  align-items: start;
+}
+.ad-summary-group ul {
+  margin: var(--projections-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-summary-more {
+  margin-block-start: var(--projections-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+/* The method the sequence diagram starts from, above the entries. */
+.ad-started {
+  display: grid;
+  justify-items: start;
+  gap: var(--projections-space-1);
+  padding-block-end: var(--projections-space-2);
+  margin-block-end: var(--projections-space-2);
+  border-block-end: 1px solid var(--border);
+}
+.ad-started .ad-inline {
+  margin-inline-start: 0;
+}
+.ad-source > .ad-inline {
+  justify-self: start;
+  margin: 0 0 var(--projections-space-1);
+}
+/* Narrowing an entry list to the entries that write a table. */
+.ad-writes {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-2);
+  color: var(--muted);
+}
+.ad-writes select {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 2px var(--projections-space-1);
+}
+.ad-writes-count {
+  flex-basis: 100%;
+}

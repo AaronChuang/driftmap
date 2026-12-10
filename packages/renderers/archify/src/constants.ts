@@ -209,3 +209,13 @@ export const actionsFlipAbove = 48
 
 /** How long "Could not save" shows, in milliseconds. */
 export const saveFailedShownMs = 2500
+
+// view-state.ts
+
+/** How many places back the view remembers. */
+export const historyLimit = 50
+
+// archify/render.ts
+
+/** How many times a class diagram's overlapping labels are moved or left out before Archify's complaint is shown. */
+export const clearLabelAttempts = 8

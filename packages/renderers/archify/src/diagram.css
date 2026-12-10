@@ -1,0 +1,266 @@
+/* The diagram pane: its toolbar, legend, zoom, scroller, floating names, card actions, minimap and routes. */
+.ad-diagram {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding-block: var(--projections-space-2);
+}
+.ad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-2);
+  margin-block-end: var(--projections-space-2);
+}
+.ad-toolbar button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-toolbar button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ad-toolbar button:disabled {
+  color: var(--subtle);
+  cursor: default;
+}
+.ad-toolbar button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ad-hint {
+  color: var(--muted);
+}
+.ad-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+.ad-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+}
+.ad-legend svg {
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+.ad-legend svg[data-accent] {
+  stroke: var(--accent);
+}
+.ad-legend-hollow {
+  fill: var(--surface);
+}
+.ad-legend-change {
+  width: 14px;
+  height: 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 3px;
+}
+.ad-legend-dimmed {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+  opacity: 0.4;
+}
+
+.ad-legend-change[data-change] {
+  border-color: var(--pk-change-strong);
+  background: var(--pk-region-fill);
+}
+.ad-legend-change[data-change='removed'] {
+  border-style: dashed;
+}
+.ad-zoom {
+  display: flex;
+  gap: var(--projections-space-1);
+  margin-inline-start: auto;
+}
+.ad-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  cursor: grab;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-2);
+}
+.ad-scroll[data-panning] {
+  cursor: grabbing;
+  user-select: none;
+}
+.ad-scroll [data-node-id] {
+  cursor: pointer;
+}
+.ad-problems {
+  color: var(--muted);
+}
+.ad-canvas,
+.ad-minimap-canvas {
+  /* Archify's names for its palette, from the host's. */
+  --text-muted: var(--muted);
+  --text-dim: var(--subtle);
+  --mask: var(--raised);
+  --grid: var(--border);
+  --lane-fill: var(--canvas);
+  --lane-stroke: var(--border-strong);
+  --arrow: var(--edge);
+  --arrow-emphasis: var(--accent-strong);
+  --arrow-dashed: var(--muted);
+  --edge-label: var(--muted);
+  --frontend-stroke: var(--accent);
+  --frontend-fill: var(--accent-soft);
+  --external-stroke: var(--muted);
+  --external-fill: var(--canvas);
+  --panel-border: var(--border);
+  cursor: default;
+}
+.ad-stage {
+  /* A diagram smaller than the view sits in its middle; a larger one scrolls from its top left. */
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+}
+.ad-canvas {
+  flex: none;
+  margin: auto;
+  user-select: none;
+}
+.ad-floating {
+  position: fixed;
+  z-index: 10;
+  display: grid;
+  gap: 2px;
+  max-width: 32rem;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+  pointer-events: none;
+}
+.ad-floating-name {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-floating-detail {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ad-actions {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+  transform: translate(-50%, calc(-100% - var(--projections-space-2)));
+  padding: var(--projections-space-1);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius);
+  white-space: nowrap;
+}
+.ad-actions[data-below] {
+  transform: translate(-50%, var(--projections-space-2));
+}
+.ad-actions button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-actions button:hover {
+  background: var(--hover);
+}
+.ad-actions-note {
+  color: var(--muted);
+  padding-inline: var(--projections-space-2);
+}
+.ad-canvas svg,
+.ad-minimap-canvas svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ad-scroll-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ad-minimap {
+  position: absolute;
+  opacity: 0.9;
+  inset-block-end: var(--projections-space-3);
+  inset-inline-end: var(--projections-space-3);
+  z-index: 4;
+  overflow: hidden;
+  background: var(--canvas);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+  touch-action: none;
+}
+.ad-minimap-canvas {
+  position: absolute;
+  pointer-events: none;
+}
+.ad-minimap-view {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.ad-route {
+  position: absolute;
+  inset-block-start: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-3);
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-2);
+  max-width: calc(100% - 2 * var(--projections-space-3));
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: var(--projections-radius-sm);
+}
+.ad-route-cards {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-route button {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-canvas [data-node-id],
+.ad-canvas [data-edge-from] {
+  transition: opacity 120ms ease;
+}
+.ad-canvas [data-node-id] {
+  cursor: pointer;
+}

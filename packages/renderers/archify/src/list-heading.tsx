@@ -1,0 +1,83 @@
+import type {ReactNode} from 'react'
+import type {Table} from './database.js'
+import {t} from './words.js'
+
+/** A list's scope, search box and items: the changed ones or all of them in a comparison. */
+export function ListHeading({
+  comparing,
+  changed,
+  total,
+  noun,
+  scope,
+  setScope,
+  query,
+  setQuery,
+  children,
+}: {
+  comparing: boolean
+  changed: number
+  total: number
+  noun: string
+  scope: 'changed' | 'all'
+  setScope: (scope: 'changed' | 'all') => void
+  query: string
+  setQuery: (query: string) => void
+  /** More filters, under the search. */
+  children?: ReactNode
+}) {
+  return (
+    <div className="ad-heading">
+      {comparing && changed ? (
+        <div className="ad-scope" role="group" aria-label={t(`列出哪些${noun}`, `Which ${noun} to list`)}>
+          <button type="button" aria-pressed={scope === 'changed'} onClick={() => setScope('changed')}>
+            {t(`有變更（${changed}）`, `Changed (${changed})`)}
+          </button>
+          <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+            {t(`全部（${total}）`, `All (${total})`)}
+          </button>
+        </div>
+      ) : (
+        <p>
+          {noun}（{total}）
+        </p>
+      )}
+      <input
+        className="ad-search"
+        type="search"
+        placeholder={t(`搜尋${noun}`, `Search ${noun}`)}
+        value={query}
+        onChange={event => setQuery(event.target.value)}
+      />
+      {children}
+    </div>
+  )
+}
+
+/** Narrows the entries to the ones whose flow writes a table, chosen from every table. */
+export function WritesFilter({
+  tables,
+  table,
+  setTable,
+  count,
+}: {
+  tables: readonly Table[]
+  table: string | null
+  setTable: (table: string | null) => void
+  /** How many entries write the chosen table. */
+  count: number | undefined
+}) {
+  return (
+    <label className="ad-writes">
+      <span>{t('寫入資料表', 'Writes to')}</span>
+      <select value={table ?? ''} onChange={event => setTable(event.target.value || null)}>
+        <option value="">{t('不限', 'Any table')}</option>
+        {tables.map(each => (
+          <option key={each.id} value={each.id}>
+            {each.context ? `${each.label} · ${each.context}` : each.label}
+          </option>
+        ))}
+      </select>
+      {table && count !== undefined ? <span className="ad-writes-count">{t(`${count} 個入口`, `${count} entries`)}</span> : null}
+    </label>
+  )
+}

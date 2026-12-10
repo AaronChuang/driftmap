@@ -14,7 +14,7 @@ export const normalize = path => (isAbsolute(path) ? '/' : '') + normalizeParts(
 export const join = (...paths) => normalize(paths.filter(Boolean).join('/'))
 export const resolve = (...paths) => {
   let resolved = ''
-  for (const path of paths.reverse()) {
+  for (const path of paths.toReversed()) {
     resolved = resolved ? `${path}/${resolved}` : String(path)
     if (isAbsolute(path)) break
   }

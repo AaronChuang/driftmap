@@ -23,7 +23,7 @@ test('a route against the lines is read from its end back, and two users of one 
 })
 
 test("a card's neighbourhood is the cards a line joins it to", () => {
-  assert.deepEqual([...neighbourhood('service', lines)].sort(), ['client', 'controller', 'service', 'store'])
+  assert.deepEqual([...neighbourhood('service', lines)].toSorted(), ['client', 'controller', 'service', 'store'])
 })
 
 test('a route keeps its cards and the lines between them, either way, and dims the rest', () => {

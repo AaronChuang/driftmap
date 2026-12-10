@@ -56,7 +56,7 @@ const lines = drawn => {
 
 test('projects: each pair by how many calls it carries, a request across languages as HTTP, with its changes', () => {
   const drawn = architectureDiagram(model, {level: 'projects'}, {comparing: true})
-  assert.deepEqual(lines(drawn).sort(), [
+  assert.deepEqual(lines(drawn).toSorted(), [
     ['Web', 'Lib', '2', null, null],
     ['Web', 'Sdk', '1', 'dashed', null],
     ['Web', '資料庫', '1', null, null],
@@ -71,7 +71,7 @@ test('projects: each pair by how many calls it carries, a request across languag
 
 test('a project: its namespaces inside a region, what calls in above them, what they call below', () => {
   const drawn = architectureDiagram(model, {level: 'project', project: web}, {comparing: true})
-  assert.deepEqual(lines(drawn).sort(), [
+  assert.deepEqual(lines(drawn).toSorted(), [
     ['Web.Controllers', 'Web.Services', '2（+1）', null, 'modified'],
     ['Web.Services', 'Lib', '2', null, null],
     ['Web.Services', 'Sdk', '1', 'dashed', null],

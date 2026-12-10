@@ -59,7 +59,7 @@ const relationships = [
 
 test('types carry their members, and a type changes with any of its members', () => {
   const model = buildModel(entities, relationships)
-  assert.deepEqual([...model.types.keys()].sort(), ['B', 'C', 'O', 'P', 'V'], 'a stub is not a type of its own')
+  assert.deepEqual([...model.types.keys()].toSorted(), ['B', 'C', 'O', 'P', 'V'], 'a stub is not a type of its own')
   assert.equal(model.types.get('C').changed, true)
   assert.equal(model.types.get('O').changed, false)
   assert.deepEqual(
@@ -162,13 +162,13 @@ test('private and internal members nothing reaches are possibly unused, and the 
     ],
   )
   assert.deepEqual(
-    [...model.unused].sort(),
+    [...model.unused].toSorted(),
     ['e.audit', 't.internal', 't.lonely', 't.override'],
     'a neutral annotation keeps the mark; a framework one, an entity field and Main do not',
   )
   const service = focusDiagram(model, 'T', {allMembers: true}).diagram.types.find(type => type.label === 'Service')
   const dimmed = [...(service.attributes ?? []), ...service.methods].filter(each => each.dimmed).map(each => each.name)
-  assert.deepEqual(dimmed.sort(), ['helper', 'lonely', 'quiet'])
+  assert.deepEqual(dimmed.toSorted(), ['helper', 'lonely', 'quiet'])
   assert.equal(focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).unused, 3, 'counted whether dimmed or not')
   const plain = focusDiagram(model, 'T', {allMembers: true, dimUnused: false}).diagram.types.find(type => type.label === 'Service')
   assert.equal(
@@ -277,7 +277,7 @@ test('a type nothing outside it refers to is possibly unreferenced, unless a fra
     ],
   )
   assert.deepEqual(
-    [...model.unusedTypes].sort(),
+    [...model.unusedTypes].toSorted(),
     ['Child', 'Gone', 'Lonely', 'Shaper'],
     'its own calls do not count; the others are reached or used by the runtime',
   )

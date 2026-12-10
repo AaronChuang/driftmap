@@ -1,4 +1,6 @@
 import './process.js'
+import {clearLabelAttempts} from '../constants.js'
+import {diagnosticsOf} from '../fields.js'
 import {compileClass} from '../../vendor/archify/renderers/class/render-class.mjs'
 import {renderSequence} from '../../vendor/archify/renderers/sequence/render-sequence.mjs'
 import {compileArchitecture} from '../../vendor/archify/renderers/architecture/architecture-compiler.mjs'
@@ -27,7 +29,7 @@ export function renderClassDiagram(diagram: ClassDiagram): Rendered {
       return sized(compiled.renderSvg())
     } catch (error) {
       const rendered = problemsOf(error)
-      const cleared = attempt < 8 && 'problems' in rendered ? clearLabels(drawn, rendered.problems) : undefined
+      const cleared = attempt < clearLabelAttempts && 'problems' in rendered ? clearLabels(drawn, rendered.problems) : undefined
       if (!cleared) return rendered
       drawn = cleared
     }
@@ -113,7 +115,7 @@ function sized(drawn: string): Rendered {
 }
 
 function problemsOf(error: unknown): Rendered {
-  const diagnostics = (error as {archifyDiagnostics?: {code?: string; message?: string}[]}).archifyDiagnostics
-  if (diagnostics?.length) return {problems: diagnostics.map(each => [each.code, each.message].filter(Boolean).join(': '))}
+  const diagnostics = diagnosticsOf(error)
+  if (diagnostics.length) return {problems: diagnostics.map(each => [each.code, each.message].filter(Boolean).join(': '))}
   return {problems: [error instanceof Error ? error.message : String(error)]}
 }

@@ -1,0 +1,186 @@
+// The architecture diagram's tab: where it is drilled into, what that holds, and its diagram.
+import {useMemo} from 'react'
+import {renderArchitectureDiagram} from './archify/render.js'
+import {architectureDiagram, childrenOf, trailOf, type ArchitectureModel, type Drill, type Scope} from './architecture.js'
+import {architectureLines, Legend} from './legend.js'
+import {ListHeading} from './list-heading.js'
+import {Name} from './name.js'
+import {DiagramPane} from './pane.js'
+import {Notes, type Cards, type PaneCommon} from './view-shared.js'
+import {filtered, filtering, following, type Change, type ViewState} from './view-state.js'
+import {t} from './words.js'
+
+export function useArchitectureTab(structure: ArchitectureModel, comparing: boolean, state: ViewState) {
+  const {tab, scope} = state
+  const children = useMemo(
+    () => (tab === 'architecture' ? childrenOf(structure, scope, comparing) : []),
+    [tab, structure, scope, comparing],
+  )
+  const changed = comparing ? children.filter(child => child.changed).length : 0
+  const listed = useMemo(
+    () =>
+      filtered(children, state.children, {
+        changed: child => child.changed,
+        text: child => `${child.label} ${child.detail}`,
+        anyChanged: changed > 0,
+      }),
+    [children, state.children, changed],
+  )
+  const drawn = useMemo(() => {
+    if (tab !== 'architecture') return undefined
+    const first = architectureDiagram(structure, scope, {comparing})
+    let last = first
+    const made = renderArchitectureDiagram(spacing => {
+      last = spacing === 1 ? first : architectureDiagram(structure, scope, {comparing, spacing})
+      return last.diagram
+    })
+    return {...last, ...made}
+  }, [tab, structure, scope, comparing])
+  // The type cards, by card.
+  const types = useMemo(
+    () => new Map(drawn ? [...drawn.drill].flatMap(([card, drill]) => ('type' in drill ? [[card, drill.type] as const] : [])) : []),
+    [drawn],
+  )
+  return {children, changed, listed, drawn, types}
+}
+
+export type ArchitectureTab = ReturnType<typeof useArchitectureTab>
+
+/** What a scope's components are, in words. */
+export function levelWords(scope: Scope): string {
+  if (scope.level === 'projects') return t('專案', 'projects')
+  if (scope.level === 'project') return t('命名空間', 'namespaces')
+  return t('型別', 'types')
+}
+
+/** The breadcrumb down to the scope, and the projects, namespaces or types it holds. */
+export function ArchitectureList({
+  tab,
+  comparing,
+  state,
+  go,
+}: {
+  tab: ArchitectureTab
+  comparing: boolean
+  state: ViewState
+  go: (change: Change) => void
+}) {
+  const level = levelWords(state.scope)
+  return (
+    <nav className="ad-types" aria-label={level}>
+      <ol className="ad-trail" aria-label={t('位置', 'Location')}>
+        {trailOf(state.scope).map((step, index, all) => (
+          <li key={step.label}>
+            {index < all.length - 1 ? (
+              <button type="button" onClick={() => go(following({scope: step.scope}))}>
+                {step.label}
+              </button>
+            ) : (
+              <span aria-current="location">{step.label}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <ListHeading
+        comparing={comparing}
+        changed={tab.changed}
+        total={tab.children.length}
+        noun={level}
+        scope={state.children.scope}
+        setScope={scope => go(filtering('children', {scope}))}
+        query={state.children.query}
+        setQuery={query => go(filtering('children', {query}))}
+      />
+      <ul>
+        {tab.listed.map(child => (
+          <li key={child.key}>
+            <button
+              type="button"
+              className="ad-type"
+              data-change={comparing && child.changed ? 'modified' : undefined}
+              onClick={() => go(following(child.drill))}
+            >
+              <span className="ad-type-name" title={child.label}>
+                <Name text={child.label} />
+              </span>
+              <span className="ad-type-place" title={child.detail}>
+                {[
+                  state.scope.level === 'namespace' ? child.detail : t(`${child.types} 個型別`, `${child.types} types`),
+                  'type' in child.drill ? t('在類別圖查看', 'View in the class diagram') : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+/** A component's whole name and where it is: a type's, a namespace's or a project's. */
+function drillName(drill: Drill | undefined, cards: Cards): {name: string; detail?: string | undefined} | undefined {
+  if (!drill) return undefined
+  if ('type' in drill) return cards.nameOf(drill.type)
+  if (drill.scope.level === 'namespace') return {name: drill.scope.namespace, detail: drill.scope.project}
+  return drill.scope.level === 'project' ? {name: drill.scope.project} : undefined
+}
+
+/** The architecture diagram of the scope, with the way up and what it left out. */
+export function ArchitecturePane({
+  tab,
+  state,
+  go,
+  back,
+  comparing,
+  cards,
+}: {tab: ArchitectureTab; state: ViewState; go: (change: Change) => void} & PaneCommon) {
+  const drawn = tab.drawn
+  if (!drawn) return null
+  const level = levelWords(state.scope)
+  const up = trailOf(state.scope).slice(0, -1).at(-1)
+  return (
+    <DiagramPane
+      back={back}
+      rendered={drawn.rendered}
+      edges={drawn.diagram.connections}
+      select={cards.select(tab.types)}
+      onPick={cards.pick(tab.types)}
+      nameOf={card => drillName(drawn.drill.get(card), cards)}
+      controls={
+        <>
+          {up ? (
+            <button type="button" onClick={() => go(following({scope: up.scope}))} title={t('回到上一層', 'Up a level')}>
+              ← {up.label}
+            </button>
+          ) : null}
+          <Notes
+            texts={[
+              drawn.rest ? t(`${drawn.rest} 個${level}併成「其他」`, `${drawn.rest} ${level} merged into "Other"`) : '',
+              drawn.thinned ? t(`省略 ${drawn.thinned} 條呼叫較少的線`, `${drawn.thinned} lines with fewer calls left out`) : '',
+              drawn.omitted ? t(`${drawn.omitted} 條線放不下`, `${drawn.omitted} lines don't fit`) : '',
+            ]}
+          />
+        </>
+      }
+      hint={t('點元件可以往下一層，或到類別圖查看', 'Click a component to go a level down, or view it in the class diagram')}
+      legend={
+        <Legend
+          lines={architectureLines}
+          kinds={new Set(drawn.diagram.connections.map(each => each.variant ?? 'default'))}
+          comparing={comparing}
+        />
+      }
+      actions={card => {
+        const drill = drawn.drill.get(card)
+        if (!drill) return null
+        return (
+          <button type="button" onClick={() => go(following(drill))}>
+            {'type' in drill ? t('在類別圖查看', 'View in the class diagram') : t('進入', 'Open')}
+          </button>
+        )
+      }}
+    />
+  )
+}

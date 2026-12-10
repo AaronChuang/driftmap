@@ -142,8 +142,9 @@ test('a data flow that doesn’t fit tries shorter labels, then leaves out what 
   const seen = []
   const fitted = fitDataflow(diagram, each => {
     seen.push(each.flows.map(flow => flow.label).join(', '))
-    if (each.flows.length === 2)
+    if (each.flows.length === 2) {
       throw Object.assign(new Error('x'), {archifyDiagnostics: [{message: 'dataflow flows[0] id "f0" "n0" -> "n1" crosses node "n2"'}]})
+    }
     return '<svg/>'
   })
   assert.deepEqual(seen, ['AccountId 等 4 個, NotifyEmail', '4 項, NotifyEmail', '4 項, 1 項', '1 項'])

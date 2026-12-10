@@ -1,0 +1,239 @@
+/* The picked type's detail, a third column beside the diagram. */
+.ad-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--projections-space-2) var(--projections-space-2) var(--projections-space-2) var(--projections-space-3);
+  border-inline-start: 1px solid var(--border);
+}
+.ad-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--projections-space-2);
+}
+.ad-detail-head > div {
+  min-width: 0;
+}
+.ad-detail-kind,
+.ad-detail-place,
+.ad-detail-sub {
+  margin: 0;
+  color: var(--muted);
+}
+.ad-detail-name {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-family: var(--font-mono);
+  font-size: inherit;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-detail-close {
+  flex-shrink: 0;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-detail-close:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ad-detail-heading {
+  margin: 0 0 var(--projections-space-1);
+  color: var(--muted);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-detail-links {
+  display: grid;
+  gap: var(--projections-space-1);
+  margin-block-end: var(--projections-space-2);
+}
+.ad-detail-links button,
+.ad-detail-list button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--projections-space-2);
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-detail-list button {
+  border-color: transparent;
+}
+.ad-detail-links button:hover,
+.ad-detail-list button:hover {
+  background: var(--hover);
+}
+.ad-detail-list {
+  display: grid;
+  gap: 1px;
+  margin: var(--projections-space-1) 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-detail-members {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.ad-detail-list button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ad-detail-list button[data-change] .ad-detail-where {
+  color: var(--pk-change-strong);
+}
+.ad-detail-item {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: break-word;
+}
+.ad-detail-where {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.ad-source {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ad-source-path {
+  margin: 0 0 var(--projections-space-1);
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
+.ad-code {
+  margin: 0;
+  overflow: auto;
+  padding: var(--projections-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--raised);
+  font-family: var(--font-mono);
+  white-space: pre;
+}
+.ad-code-line {
+  display: block;
+}
+.ad-code-line[data-change-hue] {
+  background: var(--pk-region-fill);
+}
+.ad-code-line[data-change-hue='removed'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ad-key {
+  margin-inline-end: var(--projections-space-1);
+  padding: 0 var(--projections-space-1);
+  border: 1px solid;
+  border-radius: var(--projections-radius-sm);
+  font-size: var(--projections-font-size-xs);
+}
+.ad-toolbar .ad-back {
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The parts the feature model couldn't extract, above the diagram list. */
+.ad-failed {
+  margin-block-end: var(--projections-space-3);
+  padding: var(--projections-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  font-size: 12px;
+}
+.ad-failed summary {
+  cursor: pointer;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-failed ul {
+  margin: var(--projections-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-failed pre {
+  margin: var(--projections-space-1) 0 var(--projections-space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.ad-failed li {
+  margin-block-end: var(--projections-space-2);
+}
+.ad-failed p {
+  margin: var(--projections-space-1) 0;
+}
+.ad-failed li summary {
+  font-weight: normal;
+  color: var(--muted);
+}
+.ad-failed pre {
+  max-height: 240px;
+  overflow: auto;
+}
+/* The whole file a type is in, over the view. */
+.ad-file-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: var(--projections-space-4);
+  background: color-mix(in srgb, var(--surface) 70%, transparent);
+}
+.ad-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-2);
+  box-sizing: border-box;
+  width: min(72rem, 100%);
+  height: min(100%, 56rem);
+  padding: var(--projections-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+  font-size: var(--projections-font-size-xs);
+}
+.ad-file-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--projections-space-2);
+  min-width: 0;
+}
+.ad-file-head > div {
+  min-width: 0;
+}
+.ad-file-code {
+  flex: 1;
+  min-height: 0;
+}
+.ad-line-number {
+  display: inline-block;
+  min-width: 4ch;
+  margin-inline-end: var(--projections-space-2);
+  color: var(--muted);
+  text-align: end;
+  user-select: none;
+}
+.ad-code-line[data-declared] {
+  outline: 1px solid var(--accent);
+  background: var(--accent-soft);
+}

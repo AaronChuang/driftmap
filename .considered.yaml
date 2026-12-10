@@ -63,14 +63,10 @@ exclude:
     # render mid-sentence (docs/maintainers/releasing.md#release-notes).
     - CHANGELOG.md
     - 'changelog.d/[0-9a-z]*.md'
-    # Driftmap's code-model extractors and diagram renderers: not yet split to these limits. They are split as the
-    # language packs rework them; until then they are measured by hand, not here.
+    # Driftmap's code-model extractors: not yet split to these limits.
     - 'packages/extractors/dotnet-support/helper/CodeModel.cs'
     - 'packages/extractors/feature-model/src/**'
     - 'packages/extractors/typescript-support/src/codemodel/**'
-    - 'packages/renderers/archify/src/archify/**'
-    - 'packages/renderers/archify/src/styles.css'
-    - 'packages/renderers/archify/src/view.tsx'
 standards:
   filesystem.bytes:
     max: 50000

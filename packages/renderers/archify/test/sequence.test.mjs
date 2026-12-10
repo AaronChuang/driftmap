@@ -149,7 +149,7 @@ test('by default a data object created and a utility class called are noted unde
   // The entry's own call to LogText comes after its second Count(), before its statement: on the last message it sent.
   assert.deepEqual(notes, {'Count() ×2': '建立 AttachmentInfo ×2 · LogText.Clean() ×5'})
   const ys = folded.diagram.messages.map(each => each.y)
-  assert.ok(ys[ys.length - 1] - ys[ys.length - 2] > 34, 'a note makes room under its message')
+  assert.ok(ys.at(-1) - ys.at(-2) > 34, 'a note makes room under its message')
   const unfolded = sequenceDiagram(model, 'ctl.login', {shows: () => true})
   assert.ok(unfolded.diagram.participants.some(each => each.label === 'LogText'))
 })
@@ -178,7 +178,7 @@ test("a hidden participant's own calls are drawn from the participant that calle
 test('an entry passes through every type its flow reaches, through requests and implementations', () => {
   const model = buildSequenceModel(entities, relationships, true)
   const through = entriesThrough(model)
-  const names = type => (through.get(type) ?? []).map(entry => entry.label).sort()
+  const names = type => (through.get(type) ?? []).map(entry => entry.label).toSorted()
   assert.deepEqual(names('Store'), ['Login', 'ngOnInit'])
   assert.deepEqual(names('IStore'), ['Login', 'ngOnInit'])
   assert.deepEqual(names('Page'), ['ngOnInit'])
