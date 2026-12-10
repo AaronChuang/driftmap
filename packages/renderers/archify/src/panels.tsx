@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, type PointerEvent} from 'react'
+import {panelLimits, panelWidths, resizeStep, resizeStepLarge} from './constants.js'
 import {t} from './words.js'
 
 /** A side panel's width in pixels and whether the reader hid it. */
@@ -13,10 +14,10 @@ export interface Panels {
   detail: Panel
 }
 
-const defaults: Panels = {side: {width: 256, hidden: false}, detail: {width: 352, hidden: false}}
+const defaults: Panels = {side: {width: panelWidths.side, hidden: false}, detail: {width: panelWidths.detail, hidden: false}}
 
 /** How narrow and how wide each panel can be dragged. */
-export const limits = {side: {min: 160, max: 480}, detail: {min: 240, max: 720}} as const
+export const limits = panelLimits
 
 const storageKey = 'driftmap.archify.panels'
 
@@ -106,7 +107,7 @@ export function ResizeHandle({
       onPointerCancel={onPointerUp}
       onDoubleClick={() => onResize(edge === 'end' ? defaults.side.width : defaults.detail.width)}
       onKeyDown={event => {
-        const step = event.shiftKey ? 48 : 16
+        const step = event.shiftKey ? resizeStepLarge : resizeStep
         const grow = edge === 'end' ? 'ArrowRight' : 'ArrowLeft'
         const shrink = edge === 'end' ? 'ArrowLeft' : 'ArrowRight'
         if (event.key === grow) onResize(clamp(width + step))

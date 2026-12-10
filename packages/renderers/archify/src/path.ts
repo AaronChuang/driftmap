@@ -17,8 +17,7 @@ export interface Route {
 function shortest(from: string, to: string, next: ReadonlyMap<string, readonly string[]>): string[] | undefined {
   const previous = new Map<string, string | null>([[from, null]])
   const queue = [from]
-  for (let at = 0; at < queue.length; at++) {
-    const card = queue[at]!
+  for (const card of queue) {
     if (card === to) {
       const cards = [card]
       for (let step = previous.get(card); step; step = previous.get(step)) cards.unshift(step)
@@ -95,7 +94,8 @@ const quoted = (id: string) => JSON.stringify(id)
 export function routeStyle(cards: readonly string[]): string {
   const keep = cards.map(id => `:not([data-node-id=${quoted(id)}])`).join('')
   const steps = cards.slice(1).flatMap((to, index) => {
-    const from = cards[index]!
+    const from = cards[index]
+    if (from === undefined) return []
     return [`[data-edge-from=${quoted(from)}][data-edge-to=${quoted(to)}]`, `[data-edge-from=${quoted(to)}][data-edge-to=${quoted(from)}]`]
   })
   const others = steps.map(step => `:not(${step})`).join('')

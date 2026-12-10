@@ -1,10 +1,9 @@
 import {useLayoutEffect, useRef, useState, type PointerEvent, type RefObject} from 'react'
+import {minimapSize, minimapUselessShare} from './constants.js'
 import {t} from './words.js'
 
-/** The minimap's largest size, in pixels. */
-const most = {width: 200, height: 150}
-/** The share of the diagram in view above which the minimap adds nothing: nearly all of it is on screen already. */
-const mostlyShown = 0.6
+const most = minimapSize
+const mostlyShown = minimapUselessShare
 
 /** Where the scroller is: its scrollable size, the part in view, and where the diagram sits in it. */
 interface View {

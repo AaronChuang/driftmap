@@ -1,14 +1,12 @@
 import {useEffect, useMemo, useRef, useState} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
+import {mostFileLines as mostLines} from './constants.js'
 import type {Type} from './model.js'
 import {lineDiff, locatedOf} from './source.js'
 import {t} from './words.js'
 
 type RequestSource = RendererProps<typeof accepts>['requestSource']
-
-/** The most lines a file is read to: the host's limit for one read. */
-const mostLines = 2000
 
 interface Read {
   before: string | null
@@ -91,6 +89,7 @@ export function FileView({
   }, [onClose])
   const truncated = [read?.before, read?.after].some(text => text && text.split('\n').length >= mostLines)
   const differs = comparing && read && !read.error && read.before !== read.after
+  const notice = fileNotice(where, read)
   return (
     <div className="ad-file-backdrop">
       <section className="ad-file" role="dialog" aria-label={t(`${type.label} 所在的檔案`, `The file ${type.label} is in`)}>
@@ -106,13 +105,7 @@ export function FileView({
             ✕
           </button>
         </div>
-        {!where ? (
-          <p className="ad-none">{t('這個型別沒有記錄它所在的檔案。', 'This type has no file recorded.')}</p>
-        ) : !read ? (
-          <p className="ad-none">{t('讀取檔案中…', 'Reading the file…')}</p>
-        ) : read.error ? (
-          <p className="ad-none">{t(`讀不到檔案：${read.error}`, `The file couldn't be read: ${read.error}`)}</p>
-        ) : (
+        {notice === undefined ? (
           <>
             {comparing && !differs ? (
               <p className="ad-none">{t('這個檔案前後沒有差異。', 'The file reads the same in both versions.')}</p>
@@ -134,7 +127,7 @@ export function FileView({
                     <span className="ad-line-number" aria-hidden="true">
                       {line.number}
                     </span>
-                    {differs ? (line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  ') : ''}
+                    {differs ? linePrefixes[line.kind] : ''}
                     {line.text}
                     {'\n'}
                   </span>
@@ -142,8 +135,21 @@ export function FileView({
               })}
             </pre>
           </>
+        ) : (
+          <p className="ad-none">{notice}</p>
         )}
       </section>
     </div>
   )
 }
+
+/** What the panel says instead of the file: none recorded, still reading, or why it couldn't be read. */
+function fileNotice(where: {path: string} | null, read: Read | null): string | undefined {
+  if (!where) return t('這個型別沒有記錄它所在的檔案。', 'This type has no file recorded.')
+  if (!read) return t('讀取檔案中…', 'Reading the file…')
+  if (read.error) return t(`讀不到檔案：${read.error}`, `The file couldn't be read: ${read.error}`)
+  return undefined
+}
+
+/** How a line of the file's diff starts, by how it changed. */
+const linePrefixes: Record<Shown['kind'], string> = {added: '+ ', removed: '- ', same: '  '}

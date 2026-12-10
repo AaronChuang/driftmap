@@ -1,4 +1,5 @@
 import {createContext} from 'react'
+import {fileNameLength, lightTextSum} from './constants.js'
 
 /** Saves a file through the host (`RendererProps.saveFile`), with the name a diagram's image takes. */
 export interface DiagramSaving {
@@ -81,7 +82,7 @@ export function backgroundOf(element: Element): string {
     if (color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent') return color
   }
   const [red = 0, green = 0, blue = 0] = (getComputedStyle(element).color.match(/\d+(?:\.\d+)?/gu) ?? []).map(Number)
-  return red + green + blue > 382 ? '#0d1117' : '#ffffff'
+  return red + green + blue > lightTextSum ? '#0d1117' : '#ffffff'
 }
 
 /** A file name from `parts`, without the characters file systems refuse. */
@@ -91,6 +92,6 @@ export function fileName(parts: readonly string[], extension: string): string {
     .filter(Boolean)
     .join(' - ')
     .replaceAll(/[\\/:*?"<>|\0]/gu, '-')
-    .slice(0, 180)
+    .slice(0, fileNameLength)
   return `${stem || 'diagram'}.${extension}`
 }

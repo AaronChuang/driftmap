@@ -1,4 +1,5 @@
 import {useState, type ReactNode} from 'react'
+import {summaryFirstShown} from './constants.js'
 import type {Entry} from './sequence.js'
 import type {ChangeSummary, Tally, Touched} from './summary.js'
 import {anyChange} from './summary.js'
@@ -13,8 +14,7 @@ export interface SummaryLinks {
   entry: (id: string) => void
 }
 
-/** The most affected entries of one kind listed before "show all". */
-const firstShown = 12
+const firstShown = summaryFirstShown
 
 const kinds = (): {kind: Entry['kind']; label: string}[] => [
   {kind: 'http', label: t('Web API', 'Web APIs')},

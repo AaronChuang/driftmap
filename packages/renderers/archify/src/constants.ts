@@ -133,3 +133,41 @@ export const dataflowOmitLimit = 10
 /** At most this many tables in a row of the focus diagram, and in the overview. */
 export const erdRowLimit = 5
 export const erdOverviewColumns = 6
+
+// source.ts
+
+/** Above this many line pairs, a declaration's diff shows the whole Before removed and the whole After added. */
+export const diffPairLimit = 4_000_000
+
+// export.ts
+
+/** Above this sum of red, green and blue (half of 765), text reads as light, so a diagram is saved on a dark background. */
+export const lightTextSum = 382
+/** The longest a saved diagram's file name stem is. */
+export const fileNameLength = 180
+
+// file.tsx
+
+/** The most lines a file is read to: the host's limit for one read. */
+export const mostFileLines = 2000
+
+// minimap.tsx
+
+/** The minimap's largest size, in px. */
+export const minimapSize = {width: 200, height: 150}
+/** The share of the diagram in view above which the minimap adds nothing: nearly all of it is on screen already. */
+export const minimapUselessShare = 0.6
+
+// panels.tsx
+
+/** Each panel's width before the reader drags it, and how narrow and how wide it can be dragged, in px. */
+export const panelWidths = {side: 256, detail: 352}
+export const panelLimits = {side: {min: 160, max: 480}, detail: {min: 240, max: 720}} as const
+/** How far an arrow key moves a panel's edge, and with Shift, in px. */
+export const resizeStep = 16
+export const resizeStepLarge = 48
+
+// summary-view.tsx
+
+/** The most affected entries of one kind listed before "show all". */
+export const summaryFirstShown = 12
