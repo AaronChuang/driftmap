@@ -87,7 +87,7 @@ export function effects(graph: Graph, slice: Slice): Effects {
       }
     }
   }
-  const sorted = [...tables.values()].sort((a, b) => a.label.localeCompare(b.label))
+  const sorted = [...tables.values()].toSorted((a, b) => a.label.localeCompare(b.label))
   for (const table of sorted) table.columns.sort((a, b) => rank(a.status) - rank(b.status) || a.label.localeCompare(b.label))
   externals.sort((a, b) => rank(a.status) - rank(b.status) || a.category.localeCompare(b.category) || a.label.localeCompare(b.label))
   return {tables: sorted, statements, externals}

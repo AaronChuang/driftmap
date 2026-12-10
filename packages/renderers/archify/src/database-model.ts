@@ -87,7 +87,7 @@ export function buildDatabaseModel(entities: readonly Row[], relationships: read
 
 /** The tables, by context, in a comparison the changed ones first. */
 export function tablesOf(model: DatabaseModel, comparing: boolean): Table[] {
-  return [...model.tables.values()].sort(
+  return [...model.tables.values()].toSorted(
     (a, b) =>
       (comparing ? Number(b.changed) - Number(a.changed) : 0) ||
       a.context.localeCompare(b.context) ||

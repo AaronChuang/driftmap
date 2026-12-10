@@ -1,5 +1,6 @@
-import {useLayoutEffect, useRef, useState, type PointerEvent, type RefObject} from 'react'
+import {useLayoutEffect, useState, type PointerEvent, type RefObject} from 'react'
 import {minimapSize, minimapUselessShare} from './constants.js'
+import {scrollPane} from './pane-zoom.js'
 import {t} from './words.js'
 
 const most = minimapSize
@@ -62,7 +63,7 @@ export function Minimap({
       observer.disconnect()
     }
   }, [scroller, svg, scale])
-  const pressed = useRef(false)
+  const [pressed, setPressed] = useState(false)
   const shown = view ? (Math.min(view.shownWidth, view.width) * Math.min(view.shownHeight, view.height)) / (view.width * view.height) : 1
   if (!view || shown > mostlyShown) return null
   const ratio = Math.min(most.width / view.width, most.height / view.height)
@@ -70,8 +71,11 @@ export function Minimap({
     const element = scroller.current
     if (!element) return
     const bounds = event.currentTarget.getBoundingClientRect()
-    element.scrollLeft = (event.clientX - bounds.left) / ratio - element.clientWidth / 2
-    element.scrollTop = (event.clientY - bounds.top) / ratio - element.clientHeight / 2
+    scrollPane(
+      element,
+      (event.clientX - bounds.left) / ratio - element.clientWidth / 2,
+      (event.clientY - bounds.top) / ratio - element.clientHeight / 2,
+    )
   }
   return (
     <div
@@ -83,18 +87,18 @@ export function Minimap({
       )}
       style={{width: view.width * ratio, height: view.height * ratio}}
       onPointerDown={event => {
-        pressed.current = true
+        setPressed(true)
         event.currentTarget.setPointerCapture(event.pointerId)
         go(event)
       }}
       onPointerMove={event => {
-        if (pressed.current) go(event)
+        if (pressed) go(event)
       }}
       onPointerUp={() => {
-        pressed.current = false
+        setPressed(false)
       }}
       onPointerCancel={() => {
-        pressed.current = false
+        setPressed(false)
       }}
     >
       {/* The same SVG as the diagram's (escaped names, no script), drawn small. */}

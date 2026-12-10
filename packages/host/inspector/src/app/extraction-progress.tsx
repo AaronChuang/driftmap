@@ -6,7 +6,7 @@ import type {InspectorJobProgress} from '../types.js'
 function subjectName(subject: string): string {
   const parts = subject.split('/').filter(Boolean)
   const file = parts.at(-1) ?? subject
-  if (/^tsconfig.*\.json$/u.test(file)) return parts[parts.length - 2] ?? file
+  if (/^tsconfig.*\.json$/u.test(file)) return parts.slice(0, -1).at(-1) ?? file
   return file.replace(/\.(?:csproj|fsproj|vbproj)$/u, '')
 }
 

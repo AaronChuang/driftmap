@@ -80,7 +80,7 @@ export function isFrontend(data: Row['data']): boolean {
 
 /** The types to list: changed ones first in a comparison, then by name. */
 export function typesOf(model: Model, comparing: boolean): Type[] {
-  return [...model.types.values()].sort(
+  return [...model.types.values()].toSorted(
     (a, b) => (comparing ? Number(b.changed) - Number(a.changed) : 0) || a.label.localeCompare(b.label) || a.id.localeCompare(b.id),
   )
 }

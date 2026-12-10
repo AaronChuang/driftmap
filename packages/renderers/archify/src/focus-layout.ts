@@ -29,7 +29,7 @@ export function relatedTypes(model: Model, focusId: string, count: number, compa
     else note(other, score, out ? 'below' : 'above')
   }
   return [...around]
-    .sort((a, b) => b[1].score - a[1].score)
+    .toSorted((a, b) => b[1].score - a[1].score)
     .slice(0, count)
     .map(([id, info]) => ({id, place: info.place}))
 }
@@ -56,8 +56,12 @@ export function placeAround(focusId: string, related: readonly {id: string; plac
     if (id) placement.set(id, {row: middle, col})
   })
   const column = (index: number) => outwardColumns[index] ?? focusColumn
-  above.forEach((row, index) => row.forEach((id, at) => placement.set(id, {row: middle - 1 - index, col: column(at)})))
-  below.forEach((row, index) => row.forEach((id, at) => placement.set(id, {row: middle + 1 + index, col: column(at)})))
+  for (const [index, row] of above.entries()) {
+    for (const [place, id] of row.entries()) placement.set(id, {row: middle - 1 - index, col: column(place)})
+  }
+  for (const [index, row] of below.entries()) {
+    for (const [place, id] of row.entries()) placement.set(id, {row: middle + 1 + index, col: column(place)})
+  }
   return placement
 }
 

@@ -59,7 +59,7 @@ export function dataflowDiagram(
     (comparing ? Number(changed.has(b)) - Number(changed.has(a)) : 0) ||
     (weight.get(b) ?? 0) - (weight.get(a) ?? 0) ||
     labels(a).localeCompare(labels(b))
-  const kept = stages().map((_, stage) => [...weight.keys()].filter(subject => stageOf(subject) === stage).sort(order))
+  const kept = stages().map((_, stage) => [...weight.keys()].filter(subject => stageOf(subject) === stage).toSorted(order))
   // Empty stages are dropped: Archify draws two to five.
   const present = kept.flatMap((list, stage) => (list.length ? [stage] : []))
   if (present.length < 2) return undefined

@@ -90,6 +90,13 @@ export const unchanged = (status: string) => status === 'unchanged'
  */
 export const edgeChange = (edge: Edge) => (FLOW.has(edge.kind) && edge.status === 'modified' ? 'unchanged' : edge.status)
 
+export const DATA_KINDS = new Set(['field', 'property', 'event'])
+
+/** A member's kind (`method`, `field`, …), or none. */
+export function memberKindOf(node: Node | undefined): string {
+  return typeof node?.data.memberKind === 'string' ? node.data.memberKind : ''
+}
+
 export function buildGraph(entities: readonly Row[], relationships: readonly Row[]): Graph {
   const nodes = new Map<string, Node>()
   const bySymbol = new Map<string, string>()
@@ -133,7 +140,7 @@ export function buildGraph(entities: readonly Row[], relationships: readonly Row
     else if (owner.kind === 'table' && part.kind === 'column') part.name = `${owner.label}.${part.label}`
   }
   const active = new Set<string>()
-  const dataNodes = [...nodes.values()].filter(node => DATA_KINDS.has(String(node.data.memberKind ?? '')))
+  const dataNodes = [...nodes.values()].filter(node => DATA_KINDS.has(memberKindOf(node)))
   for (const node of dataNodes) if ((out.get(node.id) ?? []).some(edge => FLOW.has(edge.kind))) active.add(node.id)
   for (let grew = true; grew;) {
     grew = false
@@ -151,8 +158,6 @@ export function buildGraph(entities: readonly Row[], relationships: readonly Row
   return {nodes, edges, out, incoming, bySymbol, active, readers}
 }
 
-export const DATA_KINDS = new Set(['field', 'property', 'event'])
-
 /**
  * The member an assignment happens in (`data.in`): its node ID (short IDs), or the full symbol ID of one
  * (`data.symbol`, from older extractions).
@@ -164,7 +169,9 @@ export function memberIn(graph: Graph, edge: Edge): string | undefined {
 }
 
 /** The members a node reads (`data.reads`). */
-const readsOf = (node: Node) => (Array.isArray(node.data.reads) ? node.data.reads.filter((id): id is string => typeof id === 'string') : [])
+function readsOf(node: Node): string[] {
+  return Array.isArray(node.data.reads) ? node.data.reads.filter((id): id is string => typeof id === 'string') : []
+}
 
 /** The active data members `id` reads: where a flow goes on through a read. */
 export function activeReads(graph: Graph, id: string): string[] {
@@ -172,7 +179,9 @@ export function activeReads(graph: Graph, id: string): string[] {
   return node ? readsOf(node).filter(read => graph.active.has(read)) : []
 }
 
-const sourceOf = (data: Record<string, unknown>) => (typeof data.source === 'string' ? data.source : null)
+function sourceOf(data: Record<string, unknown>): string | null {
+  return typeof data.source === 'string' ? data.source : null
+}
 
 function memberName(type: string, member: string) {
   if (member === '.ctor') return `new ${type}`
@@ -189,4 +198,4 @@ function push(map: Map<string, Edge[]>, key: string, edge: Edge) {
 export const isMember = (graph: Graph, id: string) => graph.nodes.get(id)?.kind === 'member'
 
 /** A field, property or event: data a method uses, rather than a step of a flow. */
-export const isData = (graph: Graph, id: string) => DATA_KINDS.has(String(graph.nodes.get(id)?.data.memberKind ?? ''))
+export const isData = (graph: Graph, id: string) => DATA_KINDS.has(memberKindOf(graph.nodes.get(id)))

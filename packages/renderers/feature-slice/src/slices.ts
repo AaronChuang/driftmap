@@ -45,7 +45,10 @@ export function slices(graph: Graph, changed: Set<string>): Slice[] {
   const reachedBy = new Map<string, number>()
   // Shared is judged within each kind of entry: a server action many pages call through HTTP is still one action's
   // change among the actions, and keeps its own slice.
-  const kindOf = (id: string) => String(graph.nodes.get(id)?.data.entry ?? '')
+  const kindOf = (id: string) => {
+    const entry = graph.nodes.get(id)?.data.entry
+    return typeof entry === 'string' ? entry : ''
+  }
   const reachedByKind = new Map<string, Map<string, number>>()
   for (const entry of entries) {
     if (!upstream.has(entry.id)) continue
@@ -79,12 +82,12 @@ export function slices(graph: Graph, changed: Set<string>): Slice[] {
   }
   result.sort((a, b) => b.changed.size - a.changed.size || name(graph, a.entry).localeCompare(name(graph, b.entry)))
   if (shared.size) {
-    const entries = Math.max(...[...shared].map(id => reachedBy.get(id) ?? 0))
+    const reachedMost = Math.max(...[...shared].map(id => reachedBy.get(id) ?? 0))
     const reachers = [...hits]
       .filter(([entry, {hit}]) => [...hit].some(id => sharedByKind.get(kindOf(entry))?.has(id)))
       .map(([entry]) => entry)
-      .sort((a, b) => name(graph, a).localeCompare(name(graph, b)))
-    result.unshift({kind: 'shared', entry: null, entries, ...rooted(graph, shared), data: [], reachers})
+      .toSorted((a, b) => name(graph, a).localeCompare(name(graph, b)))
+    result.unshift({kind: 'shared', entry: null, entries: reachedMost, ...rooted(graph, shared), data: [], reachers})
   }
   // A changed data member a shown member uses is seen in that member's code; the rest are listed by their types.
   const shown = new Set(result.flatMap(slice => [...slice.members]))
@@ -96,13 +99,15 @@ export function slices(graph: Graph, changed: Set<string>): Slice[] {
   return result
 }
 
-const name = (graph: Graph, id: string | null) => (id ? (graph.nodes.get(id)?.name ?? id) : '')
+function name(graph: Graph, id: string | null): string {
+  return id ? (graph.nodes.get(id)?.name ?? id) : ''
+}
 
 /** The entry points, by name. */
 export function entriesOf(graph: Graph): Node[] {
   return [...graph.nodes.values()]
     .filter(node => node.kind === 'member' && typeof node.data.entry === 'string')
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
 /** One entry's whole flow, `wholeDepth` calls deep, whether a change reaches it or not; the changes on it are marked. */

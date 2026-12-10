@@ -23,7 +23,7 @@ export function FlowColumn({
   return (
     <section className="fs-column" aria-label={t('流程', 'Flow')}>
       <p className="fs-heading">{t('流程', 'Flow')}</p>
-      {slice.reachers?.length ? (
+      {slice.reachers && slice.reachers.length > 0 ? (
         <details className="fs-reachers">
           <summary>{t(`${slice.reachers.length} 個入口會走到這些變更`, `${slice.reachers.length} entries reach these changes`)}</summary>
           <ul>

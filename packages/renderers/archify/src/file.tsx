@@ -21,6 +21,9 @@ interface Shown {
   number: number
 }
 
+/** How a line of the file's diff starts, by how it changed. */
+const linePrefixes: Record<Shown['kind'], string> = {added: '+ ', removed: '- ', same: '  '}
+
 /**
  * The whole file a type is declared in, over the diagram, scrolled to the type's declaration; in a comparison, the
  * file's line diff. Escape or the close button closes it.
@@ -84,10 +87,10 @@ export function FileView({
     const close = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose()
     }
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
+    globalThis.addEventListener('keydown', close)
+    return () => globalThis.removeEventListener('keydown', close)
   }, [onClose])
-  const truncated = [read?.before, read?.after].some(text => text && text.split('\n').length >= mostLines)
+  const truncated = [read?.before, read?.after].some(text => (text ?? '').split('\n').length >= mostLines)
   const differs = comparing && read && !read.error && read.before !== read.after
   const notice = fileNotice(where, read)
   return (
@@ -150,6 +153,3 @@ function fileNotice(where: {path: string} | null, read: Read | null): string | u
   if (read.error) return t(`讀不到檔案：${read.error}`, `The file couldn't be read: ${read.error}`)
   return undefined
 }
-
-/** How a line of the file's diff starts, by how it changed. */
-const linePrefixes: Record<Shown['kind'], string> = {added: '+ ', removed: '- ', same: '  '}

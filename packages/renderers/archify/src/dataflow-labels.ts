@@ -4,7 +4,7 @@ import {t} from './words.js'
 
 /** A name's width in Archify's node label type, roughly: wide characters count double. */
 export const textWidth = (text: string) =>
-  [...text].reduce((sum, char) => sum + (char.charCodeAt(0) > cjkStart ? wideCharWidth : narrowCharWidth), 0)
+  Array.from(text).reduce((sum, char) => sum + (char.charCodeAt(0) > cjkStart ? wideCharWidth : narrowCharWidth), 0)
 
 /** A node's label and a width that holds it, the label shortened with an ellipsis where even the widest won't. */
 export function fitted(label: string): {label: string; width: number} {
@@ -17,7 +17,7 @@ export function fitted(label: string): {label: string; width: number} {
 
 /** What moves along a flow, in a few words: one name, or the first and how many in all. */
 export function named(names: string[]): string {
-  const [first = '', ...more] = names.sort((a, b) => a.localeCompare(b))
+  const [first = '', ...more] = names.toSorted((a, b) => a.localeCompare(b))
   if (!more.length) return first
   return t(`${first} 等 ${names.length} 個`, `${first} and ${more.length} more`)
 }

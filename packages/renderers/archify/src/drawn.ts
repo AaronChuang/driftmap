@@ -18,6 +18,6 @@ interface Line {
  * joined by a changed line, which is read at the boxes it joins. Lines themselves aren't counted.
  */
 export function drawnSize(boxes: readonly Box[], lines: readonly Line[] = []): DrawnSize {
-  const joined = new Set(lines.filter(line => line.change).flatMap(line => [line.from, line.to]))
-  return {items: boxes.length, changes: boxes.filter(box => box.change || joined.has(box.id)).length}
+  const joined = new Set(lines.flatMap(line => (line.change ? [line.from, line.to] : [])))
+  return {items: boxes.length, changes: boxes.filter(box => (box.change ?? '') !== '' || joined.has(box.id)).length}
 }

@@ -3,6 +3,22 @@ import {activeReads, edgeChange, FLOW, memberIn, unchanged, type Edge, type Grap
 import type {Slice} from './slices.js'
 import {t} from './words.js'
 
+/** A call's place in its method, the calls without one last. */
+function order(edge: Edge): number {
+  return typeof edge.data.order === 'number' ? edge.data.order : Number.MAX_SAFE_INTEGER
+}
+
+/** Changes first, then the rest. */
+export function rank(status: string): number {
+  return unchanged(status) ? 1 : 0
+}
+
+/** How a step is reached, by the relationship that reaches it. */
+function viaOf(kind: string): Step['via'] {
+  if (kind === 'dispatches' || kind === 'requests') return kind
+  return 'calls'
+}
+
 /** One line of the flow tree: a member at its depth, reached by a call or a dispatch. */
 export interface Step {
   key: string
@@ -33,7 +49,7 @@ export function flowTree(graph: Graph, slice: Slice, limit = flowStepLimit): Ste
     const groups = new Map<string, Edge[]>()
     const next = (graph.out.get(id) ?? [])
       .filter(edge => FLOW.has(edge.kind) && slice.members.has(edge.to))
-      .sort((a, b) => order(a) - order(b))
+      .toSorted((a, b) => order(a) - order(b))
     for (const edge of next) {
       const group = groups.get(edge.to)
       if (group) group.push(edge)
@@ -44,7 +60,7 @@ export function flowTree(graph: Graph, slice: Slice, limit = flowStepLimit): Ste
       if (!first) continue
       const statuses = [...new Set(group.map(edgeChange))]
       const status = statuses.length === 1 ? (statuses[0] ?? 'unchanged') : 'unchanged'
-      visit(to, depth + 1, first.kind as Step['via'], status, group.length, `${key}/${first.id}`)
+      visit(to, depth + 1, viaOf(first.kind), status, group.length, `${key}/${first.id}`)
     }
     // Reading a member that runs code, after the calls.
     for (const read of activeReads(graph, id)) {
@@ -54,8 +70,6 @@ export function flowTree(graph: Graph, slice: Slice, limit = flowStepLimit): Ste
   for (const root of slice.roots) visit(root, 0, 'root', 'unchanged', 1, root)
   return steps
 }
-
-const order = (edge: Edge) => (typeof edge.data.order === 'number' ? edge.data.order : Number.MAX_SAFE_INTEGER)
 
 /** A value moving between members: `source → target` (`assigns`) or `target = value` (`sets`), in a slice member. */
 export interface Flow {
@@ -82,11 +96,8 @@ export function dataFlows(graph: Graph, slice: Slice): Flow[] {
       flows.push({id: edge.id, kind: 'sets', in: edge.from, source: null, target: edge.to, value, status: edge.status})
     }
   }
-  return flows.sort((a, b) => rank(a.status) - rank(b.status))
+  return flows.toSorted((a, b) => rank(a.status) - rank(b.status))
 }
-
-/** Changes first, then the rest. */
-export const rank = (status: string) => (unchanged(status) ? 1 : 0)
 
 /** The values a slice puts into one type's members: what each member gets, and the tables the type's members map to. */
 export interface DataGroup {
@@ -118,5 +129,5 @@ export function dataGroups(graph: Graph, slice: Slice): DataGroup[] {
     if (!unchanged(flow.status)) group.changed = true
     group.lines.push({flow, member: graph.nodes.get(flow.target)?.label ?? flow.target})
   }
-  return [...groups.values()].sort((a, b) => Number(b.changed) - Number(a.changed) || a.label.localeCompare(b.label))
+  return [...groups.values()].toSorted((a, b) => Number(b.changed) - Number(a.changed) || a.label.localeCompare(b.label))
 }

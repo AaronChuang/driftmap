@@ -41,14 +41,9 @@ export function listItems({graph, affected, all, entries, affectedCount, query}:
   return [...listed, ...hidden].filter(item => `${item.label} ${item.detail ?? ''}`.toLowerCase().includes(words))
 }
 
-const entryItem = (entry: Node, count: number | undefined): ListItem => ({
-  key: entry.id,
-  kind: entryKind(entry),
-  label: entry.name,
-  detail: entryDetail(entry),
-  count,
-  entry: entry.id,
-})
+function entryItem(entry: Node, count: number | undefined): ListItem {
+  return {key: entry.id, kind: entryKind(entry), label: entry.name, detail: entryDetail(entry), count, entry: entry.id}
+}
 
 function sliceItem(graph: Graph, item: Slice): ListItem {
   const entry = item.entry ? graph.nodes.get(item.entry) : undefined
@@ -85,7 +80,7 @@ function sharedOnly(graph: Graph, all: readonly Slice[], listed: readonly ListIt
     })
 }
 
-const listedEntry = (each: ListItem): string[] => {
+function listedEntry(each: ListItem): string[] {
   const id = each.entry ?? each.slice?.entry
   return id ? [id] : []
 }

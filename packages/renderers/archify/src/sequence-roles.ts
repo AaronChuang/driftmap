@@ -26,7 +26,7 @@ const dataMembers = new Set(['field', 'property', 'constructor', 'event'])
  */
 export function roleOf(model: SequenceModel, type: string): Role {
   const row = model.byId.get(type)
-  const kind = String(row?.data.typeKind ?? '')
+  const kind = typeof row?.data.typeKind === 'string' ? row.data.typeKind : ''
   if (row?.data.static === true && kind !== 'module') return 'utility'
   if (kind.startsWith('record') || kind === 'enum' || kind === 'struct') return 'data'
   if (kind !== 'class') return 'actor'

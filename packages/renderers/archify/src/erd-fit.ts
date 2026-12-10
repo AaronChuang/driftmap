@@ -1,5 +1,6 @@
 // Fitting an ERD for Archify: showing every column of a compact card too short for the relationships on its side.
 import type {DrawnErd, ErdDiagram} from './database.js'
+import {diagnosticsOf} from './fields.js'
 
 /**
  * Draws the ERD `make` builds with `render`, made to fit: a compact table whose side holds more relationship ends than
@@ -15,9 +16,9 @@ export function fitErd(
     try {
       return {svg: render(structuredClone(drawn.diagram)), drawn}
     } catch (error) {
-      const crowded = ((error as {archifyDiagnostics?: {code?: string; evidence?: {entity?: string}}[]}).archifyDiagnostics ?? [])
+      const crowded = diagnosticsOf(error)
         .filter(each => each.code === 'layout/marker-capacity')
-        .map(each => drawn.tableOf.get(each.evidence?.entity ?? ''))
+        .map(each => drawn.tableOf.get(each.entity ?? ''))
         .filter((table): table is string => table !== undefined && !expanded.has(table))
       if (!crowded.length) throw error
       for (const table of crowded) expanded.add(table)

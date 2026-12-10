@@ -20,7 +20,7 @@ export function sendMessage(
 ): number {
   const last = messages.at(-1)
   const text = clip(label, messageLabelLength)
-  if (last && last.from === from && last.to === to && last.variant === variant && last.change === change && last.label === text) {
+  if (last?.from === from && last.to === to && last.variant === variant && last.change === change && last.label === text) {
     last.repeats += 1
     return messages.length - 1
   }

@@ -27,12 +27,12 @@ export function tableCard(table: Table, id: string, row: number, col: number, co
     return {keys, reference}
   }
   const columns = [...table.columns]
-    .sort((a, b) => keyRank(keyed(a).keys) - keyRank(keyed(b).keys))
+    .toSorted((a, b) => keyRank(keyed(a).keys) - keyRank(keyed(b).keys))
     .filter(
       column =>
         !compact ||
         expanded.has(table.id) ||
-        keyed(column).keys.length ||
+        keyed(column).keys.length > 0 ||
         referenced.has(`${table.id}|${column.label}`) ||
         (comparing && column.status !== 'unchanged'),
     )

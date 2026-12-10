@@ -9,7 +9,7 @@ export function typeChange(type: Type): string | undefined {
 }
 
 export function typeKind(type: Type): string {
-  const kind = String(type.data.typeKind ?? 'class')
+  const kind = typeof type.data.typeKind === 'string' ? type.data.typeKind : 'class'
   if (kind === 'interface') return 'interface'
   if (kind === 'enum') return 'enum'
   if (kind.includes('record')) return 'record'

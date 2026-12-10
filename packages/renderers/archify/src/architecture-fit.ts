@@ -2,12 +2,7 @@
 // lines it cannot route, and leaving those lines out at the widest.
 import type {ArchitectureDiagram} from './architecture.js'
 import {fitAttempts, fitSpacings} from './constants.js'
-
-interface Diagnostic {
-  code?: string
-  message?: string
-  subject?: {collection?: string; index?: number}
-}
+import {diagnosticsOf} from './fields.js'
 
 export interface FittedArchitecture {
   svg: string
@@ -71,16 +66,16 @@ function fitAt(
 
 /** The lines whose labels overlap and the lines blocked by boxes, by index in the drawn ones; anything else is thrown. */
 function problems(error: unknown): {overlaps: number[]; blocked: number[]} {
-  const diagnostics = (error as {archifyDiagnostics?: Diagnostic[]}).archifyDiagnostics ?? []
+  const diagnostics = diagnosticsOf(error)
   const overlaps = diagnostics.filter(
-    ({code, subject}) => code === 'architecture/connection-label-overlap' && subject?.collection === 'connections',
+    ({code, collection}) => code === 'architecture/connection-label-overlap' && collection === 'connections',
   )
   const blocked = diagnostics.filter(
     ({code, message}) => code === 'layout/constraint' && message?.includes('[clean-flow/edge-through-node]'),
   )
   if (!diagnostics.length || overlaps.length + blocked.length < diagnostics.length) throw error
   return {
-    overlaps: overlaps.flatMap(({subject}) => (subject?.index === undefined ? [] : [subject.index])),
+    overlaps: overlaps.flatMap(({index}) => (index === undefined ? [] : [index])),
     blocked: blocked.flatMap(({message}) => {
       const index = Number(/connections\[(\d+)\]/u.exec(message ?? '')?.[1])
       return Number.isInteger(index) ? [index] : []

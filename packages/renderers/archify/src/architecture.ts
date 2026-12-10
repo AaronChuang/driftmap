@@ -73,13 +73,13 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
   const inner = [...components.values()]
   const kept = new Set(
     inner
-      .sort((a, b) => busiest(a.key, b.key) || a.label.localeCompare(b.label))
+      .toSorted((a, b) => busiest(a.key, b.key) || a.label.localeCompare(b.label))
       .slice(0, inner.length > innerLimit ? innerLimit - 1 : innerLimit)
       .map(each => each.key),
   )
   const rest = inner.filter(each => !kept.has(each.key))
   const outerKeys = [...activity.keys()].filter(key => !isInner(scope, key))
-  const outer = new Set([...outerKeys].sort(busiest).slice(0, outerLimit))
+  const outer = new Set([...outerKeys].toSorted(busiest).slice(0, outerLimit))
   const elsewhere = new Set(outerKeys.filter(key => !outer.has(key)))
   if (elsewhere.size) components.set(elsewhereKey, elsewhereComponent(elsewhere.size))
   if (rest.length) components.set(restKey, restComponent(scope, rest))
@@ -101,7 +101,7 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
   const id = (key: string) => ids.get(key) ?? key
   const every = [...merged.values()].filter(each => ids.has(each.from) && ids.has(each.to))
   const connections = every
-    .sort(
+    .toSorted(
       (a, b) =>
         Number(comparing && changedPair(b)) - Number(comparing && changedPair(a)) || Number(b.http) - Number(a.http) || total(b) - total(a),
     )

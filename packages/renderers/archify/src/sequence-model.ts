@@ -42,7 +42,10 @@ export interface SequenceModel {
 }
 
 const entryKinds: readonly EntryKind[] = ['http', 'background', 'ui']
-const stepKinds = new Set<string>(['calls', 'requests', 'contacts', 'runs', 'persists'])
+const stepKinds: readonly Step['kind'][] = ['calls', 'requests', 'contacts', 'runs', 'persists']
+
+/** The step a relationship of this kind is, if any. */
+const stepKindOf = (kind: string) => stepKinds.find(each => each === kind)
 
 export function buildSequenceModel(entities: readonly Row[], relationships: readonly Row[], comparing: boolean): SequenceModel {
   const byId = new Map(entities.map(row => [row.id, row]))
@@ -68,11 +71,12 @@ function stepsOf(relationships: readonly Row[]): Map<string, Step[]> {
   const steps = new Map<string, Step[]>()
   relationships.forEach((row, index) => {
     const {from, to} = row
-    if (!from || !to || !stepKinds.has(row.kind)) return
+    const kind = stepKindOf(row.kind)
+    if (!from || !to || !kind) return
     const list = steps.get(from) ?? []
     list.push({
       to,
-      kind: row.kind as Step['kind'],
+      kind,
       order: typeof row.data.order === 'number' ? row.data.order : lateStepOrder + index,
       status: row.status,
       candidate: row.data.candidate === true,
@@ -101,7 +105,7 @@ function entriesOf(model: SequenceModel, entities: readonly Row[], comparing: bo
       changed: comparing && flowChanged(model, row.id),
     })
   }
-  return entries.sort(
+  return entries.toSorted(
     (a, b) =>
       Number(b.changed) - Number(a.changed) ||
       entryKinds.indexOf(a.kind) - entryKinds.indexOf(b.kind) ||

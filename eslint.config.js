@@ -71,8 +71,6 @@ export default defineConfig(
       'packages/extractors/typescript-support/src/codemodel/**',
       'packages/renderers/archify/test/**',
       'packages/renderers/archify/src/archify/**',
-      'packages/renderers/archify/src/detail.tsx',
-      'packages/renderers/archify/src/pane.tsx',
       'packages/renderers/archify/src/view.tsx',
       // Local work files, never committed.
       'ai-work/**',

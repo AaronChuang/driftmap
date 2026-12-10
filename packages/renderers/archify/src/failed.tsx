@@ -47,7 +47,7 @@ export function reasonOf(error: string): string {
 
 /** The install command of the package manager a failure names in its advice (`bun add --dev …`): `npm ci` otherwise. */
 function installCommand(error: string): string {
-  const manager = /`(bun|pnpm|yarn) add\b/u.exec(error)?.[1]
+  const manager = /\x60(bun|pnpm|yarn) add\b/u.exec(error)?.[1]
   return manager ? `${manager} install` : 'npm ci'
 }
 
@@ -56,7 +56,7 @@ function installCommand(error: string): string {
  * installed yet, as in a fresh clone, has no compiler to read it with.
  */
 export function adviceOf(error: string): string | undefined {
-  if (!/No `[\w@/.-]+` package is installed there/u.test(error)) return undefined
+  if (!/No \x60[\w@/.-]+\x60 package is installed there/u.test(error)) return undefined
   const directory = /resolved from (\S+) in the repository checkout/u.exec(error)?.[1] ?? '.'
   const command = installCommand(error)
   if (directory === '.') {

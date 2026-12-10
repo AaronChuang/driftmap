@@ -85,14 +85,16 @@ function depths(boxes: readonly {id: string}[], next: Neighbours, callers: Neigh
   const visit = (id: string) => {
     state.set(id, visiting)
     for (const to of next(id)) {
-      if (!state.get(to)) {
+      if (state.get(to) === undefined) {
         kept.add(`${id}>${to}`)
         visit(to)
       } else if (state.get(to) === visited) kept.add(`${id}>${to}`)
     }
     state.set(id, visited)
   }
-  for (const box of [...boxes].sort((a, b) => callers(a.id).length - callers(b.id).length)) if (!state.get(box.id)) visit(box.id)
+  for (const box of boxes.toSorted((a, b) => callers(a.id).length - callers(b.id).length)) {
+    if (state.get(box.id) === undefined) visit(box.id)
+  }
   const depth = new Map<string, number>()
   const depthOf = (id: string): number => {
     const known = depth.get(id)

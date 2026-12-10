@@ -2,6 +2,7 @@
 import {dataflowOmitLimit} from './constants.js'
 import {counted, shortened} from './dataflow-labels.js'
 import type {DataflowDiagram} from './dataflow.js'
+import {diagnosticsOf} from './fields.js'
 
 /**
  * Draws a data-flow diagram with `render`, made to fit: its flow labels as written, then each a single name or a
@@ -34,7 +35,7 @@ export function fitDataflow(diagram: DataflowDiagram, render: (diagram: Dataflow
 
 /** The flow Archify's complaint names: one crossing a node, else the last with a label that overlaps; -1 for none. */
 function flowToDrop(error: unknown, flows: DataflowDiagram['flows']): number {
-  const messages = ((error as {archifyDiagnostics?: {message?: string}[]}).archifyDiagnostics ?? []).map(each => each.message ?? '')
+  const messages = diagnosticsOf(error).map(each => each.message ?? '')
   const crossing = messages.map(message => /id "([^"]+)" "[^"]+" -> "[^"]+" crosses node/u.exec(message)?.[1]).find(Boolean)
   if (crossing) return flows.findIndex(flow => flow.id === crossing)
   const label = messages.map(message => /^Labels? "[^"]+"(?: and "([^"]+)" overlap| overlaps node)/u.exec(message)).find(Boolean)

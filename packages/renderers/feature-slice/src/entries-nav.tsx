@@ -71,7 +71,7 @@ export function EntriesNav({
                   {each.label}
                   {each.detail === onlyShared() ? <span className="fs-entry-note">{onlyShared()}</span> : null}
                 </span>
-                {comparing && each.count ? <span className="fs-entry-count">{each.count}</span> : null}
+                {comparing && each.count !== undefined && each.count > 0 ? <span className="fs-entry-count">{each.count}</span> : null}
               </button>
             </li>
           ))}

@@ -2,7 +2,7 @@
 
 /** A type without its namespaces: `System.Collections.Generic.List<Shop.Order>` reads `List<Order>`. */
 export function shortType(text: unknown): string | undefined {
-  return typeof text === 'string' && text ? text.replace(/(?:[A-Za-z_][\w]*\.)+([A-Za-z_][\w]*)/gu, '$1') : undefined
+  return typeof text === 'string' && text ? text.replaceAll(/(?:[A-Za-z_]\w*\.)+([A-Za-z_]\w*)/gu, '$1') : undefined
 }
 
 /**

@@ -1,4 +1,5 @@
 import {diffPairLimit} from './constants.js'
+import {locatedEntries} from './fields.js'
 
 /** Where a declaration is in one version: its file, its first and last lines, and the column it starts at. */
 export interface Declared {
@@ -10,27 +11,18 @@ export interface Declared {
 
 /** The declaration range in an item's evidence: its `declaration` and `declaration-end` entries. */
 export function declaredOf(evidence: unknown): Declared | null {
-  if (!Array.isArray(evidence)) return null
-  const find = (kind: string) =>
-    evidence.find((item): item is {source: string; location: {line: number; column?: number}} => {
-      const entry = item as {kind?: unknown; source?: unknown; location?: {line?: unknown}} | null
-      return entry?.kind === kind && typeof entry.source === 'string' && typeof entry.location?.line === 'number'
-    })
-  const start = find('declaration')
-  const end = find('declaration-end')
-  if (!start || !end || start.source !== end.source || end.location.line < start.location.line) return null
-  return {path: start.source, from: start.location.line, to: end.location.line, column: start.location.column ?? 1}
+  const entries = locatedEntries(evidence)
+  const start = entries.find(entry => entry.kind === 'declaration')
+  const end = entries.find(entry => entry.kind === 'declaration-end')
+  if (start?.source !== end?.source || !start || !end || end.line < start.line) return null
+  return {path: start.source, from: start.line, to: end.line, column: start.column ?? 1}
 }
 
 /** Where an item is: the file and line of its `declaration` evidence, else of any evidence that names a file. */
 export function locatedOf(evidence: unknown): {path: string; line: number} | null {
-  if (!Array.isArray(evidence)) return null
-  const located = evidence.filter((item): item is {kind?: string; source: string; location: {line: number}} => {
-    const entry = item as {source?: unknown; location?: {line?: unknown}} | null
-    return typeof entry?.source === 'string' && typeof entry.location?.line === 'number'
-  })
+  const located = locatedEntries(evidence)
   const found = located.find(item => item.kind === 'declaration') ?? located[0]
-  return found ? {path: found.source, line: found.location.line} : null
+  return found ? {path: found.source, line: found.line} : null
 }
 
 /** Lines read from a file as a declaration's text: each without the indentation its first line starts at. */

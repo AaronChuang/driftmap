@@ -8,12 +8,8 @@ const breaks = /(?<=[\p{Ll}\p{Nd}])(?=\p{Lu})|(?<=[._/:-])/u
  * rather than being cut off, and only mid-word when a part alone is wider than the space.
  */
 export function Name({text}: {text: string}) {
-  let offset = 0
-  const parts = text.split(breaks).map(part => {
-    const at = offset
-    offset += part.length
-    return {part, at}
-  })
+  const pieces = text.split(breaks)
+  const parts = pieces.map((part, index) => ({part, at: pieces.slice(0, index).join('').length}))
   return (
     <>
       {parts.map(({part, at}) => (

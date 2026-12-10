@@ -53,7 +53,7 @@ const graph = buildGraph(
 
 test('a change reaches the entries that call it, and only those', () => {
   const changed = changedMembers(graph)
-  assert.deepEqual([...changed].sort(), ['log', 'put'])
+  assert.deepEqual([...changed].toSorted(), ['log', 'put'])
   const all = slices(graph, changed)
   assert.equal(all.length, 1)
   assert.equal(all[0].entry, 'save')
@@ -88,7 +88,7 @@ test('a slice shows its calls in order, its data and the columns it writes', () 
 
 test('without changes every entry is a slice of what it calls', () => {
   const all = slices(graph, new Set())
-  assert.deepEqual(all.map(slice => slice.entry).sort(), ['other', 'save'])
+  assert.deepEqual(all.map(slice => slice.entry).toSorted(), ['other', 'save'])
 })
 
 test('repeated calls to one callee are one step, and a call that only moved is not a change', () => {
@@ -109,7 +109,7 @@ test('repeated calls to one callee are one step, and a call that only moved is n
   )
   assert.equal(moved.nodes.get('ctor').name, 'new Field')
   const changed = changedMembers(moved)
-  assert.deepEqual([...changed].sort(), ['build', 'next'])
+  assert.deepEqual([...changed].toSorted(), ['build', 'next'])
   const [slice] = slices(moved, changed)
   const steps = flowTree(moved, slice)
   assert.deepEqual(
@@ -134,7 +134,7 @@ test('a change most entries reach is one shared slice, and entries are listed by
   )
   const all = slices(shared, changedMembers(shared))
   assert.deepEqual(
-    all.map(slice => [slice.kind, slice.entry, [...slice.changed].sort()]),
+    all.map(slice => [slice.kind, slice.entry, [...slice.changed].toSorted()]),
     [
       ['shared', null, ['helper']],
       ['entry', 'a', ['a', 'own']],
@@ -206,7 +206,7 @@ test('a changed data member a shown member uses is left out of the unreached sli
   )
   const all = slices(data, changedMembers(data))
   assert.deepEqual(
-    all.map(slice => [slice.kind, slice.entry, [...slice.changed].sort(), slice.data]),
+    all.map(slice => [slice.kind, slice.entry, [...slice.changed].toSorted(), slice.data]),
     [
       ['entry', 'verify', ['verify'], []],
       ['unreached', null, ['setup'], ['bound']],
@@ -225,7 +225,7 @@ test('a flow goes on through reading a member that runs code', () => {
     ],
     [edge('k1', 'calls', 'loaded', 'load', {order: 0}, 'added')],
   )
-  assert.deepEqual([...lazy.active].sort(), ['loaded', 'seq'])
+  assert.deepEqual([...lazy.active].toSorted(), ['loaded', 'seq'])
   const [slice] = slices(lazy, changedMembers(lazy))
   assert.equal(slice.entry, 'apply')
   assert.deepEqual(
@@ -315,7 +315,7 @@ test('a page reaches a server change through the HTTP request its button sends',
     ],
   )
   const all = slices(linked, changedMembers(linked))
-  assert.deepEqual(all.map(slice => slice.entry).sort(), ['action', 'click'], 'the page is affected as well as the action')
+  assert.deepEqual(all.map(slice => slice.entry).toSorted(), ['action', 'click'], 'the page is affected as well as the action')
   const page = all.find(slice => slice.entry === 'click')
   assert.deepEqual(
     flowTree(linked, page).map(step => [step.id, step.via]),

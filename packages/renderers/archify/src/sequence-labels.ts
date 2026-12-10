@@ -19,7 +19,7 @@ export function noteHeight(note: string | undefined): number {
 }
 
 export function clip(text: string, length: number): string {
-  const line = text.replace(/\s+/gu, ' ').trim()
+  const line = text.replaceAll(/\s+/gu, ' ').trim()
   return line.length > length ? `${line.slice(0, length - 1)}…` : line
 }
 

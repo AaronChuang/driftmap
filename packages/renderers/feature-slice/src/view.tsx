@@ -6,7 +6,7 @@ import {EffectsColumn} from './effects-column.js'
 import {EntriesNav} from './entries-nav.js'
 import {emptyText, linksOf, listItems, sliceOf} from './entry-list.js'
 import {FlowColumn} from './flow-column.js'
-import {rowsOf, type Presented} from './rows.js'
+import {rowsOf} from './rows.js'
 import {SourcePanel} from './source-panel.js'
 import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, type Graph} from './slice.js'
 import {speak} from './words.js'
@@ -27,11 +27,7 @@ export function FeatureSliceView(props: Props) {
   const {model, comparing, selectedId, viewport} = props
   const height = viewHeight(useFrameSizing(), viewport)
   const graph: Graph = useMemo(
-    () =>
-      buildGraph(
-        rowsOf(model.entities as unknown as Presented[], model.entityRow),
-        rowsOf(model.relationships as unknown as Presented[], model.entityRow),
-      ),
+    () => buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow)),
     [model],
   )
   const changed = useMemo(() => (comparing ? changedMembers(graph) : new Set<string>()), [graph, comparing])

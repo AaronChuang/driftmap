@@ -171,3 +171,41 @@ export const resizeStepLarge = 48
 
 /** The most affected entries of one kind listed before "show all". */
 export const summaryFirstShown = 12
+
+// detail.tsx, table-detail.tsx
+
+/** How many entries a detail panel lists before "show all". */
+export const detailListFirst = 5
+
+// pane-zoom.ts, pane-toolbar.tsx
+
+/** How far a diagram can be zoomed out and in. */
+export const minimumScale = 0.1
+export const maximumScale = 3
+/** How much each zoom step scales the diagram. */
+export const zoomStep = 1.25
+/** How much one unit of wheel movement zooms, exponentially. */
+export const wheelZoomRate = 0.002
+/** Room around the diagram inside the scroller: its padding and a little air, in px. */
+export const paneMargin = 32
+/** The least room above a card a new diagram is scrolled to, in px. */
+export const centreMinTop = 16
+/** Scale as a percentage. */
+export const percent = 100
+
+// pane-drag.ts, pane.tsx
+
+/** How far the pointer moves, in px, before a press on the diagram is a drag rather than a click. */
+export const dragThreshold = 4
+/** Where a card's floated name sits from the pointer, in px. */
+export const floatingOffset = {x: 14, y: 18}
+
+// pane-actions.tsx
+
+/** A selected card nearer the top than this, in px, floats its actions below it rather than above. */
+export const actionsFlipAbove = 48
+
+// pane-save.ts
+
+/** How long "Could not save" shows, in milliseconds. */
+export const saveFailedShownMs = 2500

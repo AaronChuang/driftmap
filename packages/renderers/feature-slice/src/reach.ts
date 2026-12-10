@@ -53,21 +53,21 @@ export function reach(graph: Graph, starts: Iterable<string>, direction: 'forwar
 /** The members that use each data member: read it (`data.reads`), write it, assign to or from it, or set it. */
 export function users(graph: Graph): Map<string, Set<string>> {
   const map = new Map<string, Set<string>>()
-  const use = (data: string, member: string | undefined) => {
+  const addUse = (data: string, member: string | undefined) => {
     if (!member) return
     const set = map.get(data) ?? new Set<string>()
     set.add(member)
     map.set(data, set)
   }
   for (const node of graph.nodes.values()) {
-    if (Array.isArray(node.data.reads)) for (const read of node.data.reads) if (typeof read === 'string') use(read, node.id)
+    if (Array.isArray(node.data.reads)) for (const read of node.data.reads) if (typeof read === 'string') addUse(read, node.id)
   }
   for (const edge of graph.edges) {
-    if (edge.kind === 'writes' || edge.kind === 'sets') use(edge.to, edge.from)
+    if (edge.kind === 'writes' || edge.kind === 'sets') addUse(edge.to, edge.from)
     else if (edge.kind === 'assigns') {
       const where = memberIn(graph, edge)
-      use(edge.from, where)
-      use(edge.to, where)
+      addUse(edge.from, where)
+      addUse(edge.to, where)
     }
   }
   return map

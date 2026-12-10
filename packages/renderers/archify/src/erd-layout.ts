@@ -23,7 +23,7 @@ export function aroundFocus(model: DatabaseModel, focus: Table, comparing: boole
   const order = (ids: string[]) =>
     ids
       .flatMap(id => model.tables.get(id) ?? [])
-      .sort((a, b) => (comparing ? Number(b.changed) - Number(a.changed) : 0) || a.label.localeCompare(b.label))
+      .toSorted((a, b) => (comparing ? Number(b.changed) - Number(a.changed) : 0) || a.label.localeCompare(b.label))
   let rest = 0
   const kept = (list: Table[]) => {
     rest += Math.max(0, list.length - erdRowLimit)
@@ -34,7 +34,7 @@ export function aroundFocus(model: DatabaseModel, focus: Table, comparing: boole
   const placed: PlacedTable[] = []
   const band = (list: Table[], row: number) => {
     const start = centre - Math.floor((list.length - 1) / 2)
-    list.forEach((each, index) => placed.push({table: each, row, col: Math.max(0, start + index)}))
+    for (const [index, each] of list.entries()) placed.push({table: each, row, col: Math.max(0, start + index)})
   }
   const top = kept(order(above))
   band(top, 0)

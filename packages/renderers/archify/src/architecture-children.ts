@@ -36,7 +36,9 @@ export function childrenOf(model: ArchitectureModel, scope: Scope, comparing: bo
       drill: described.drill ?? {type},
     })
   }
-  return [...children.values()].sort((a, b) => (comparing ? Number(b.changed) - Number(a.changed) : 0) || a.label.localeCompare(b.label))
+  return [...children.values()].toSorted(
+    (a, b) => (comparing ? Number(b.changed) - Number(a.changed) : 0) || a.label.localeCompare(b.label),
+  )
 }
 
 function childKey(scope: Scope, info: TypeInfo, type: string): string {

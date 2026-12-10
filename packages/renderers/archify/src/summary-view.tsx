@@ -1,8 +1,7 @@
 import {useState, type ReactNode} from 'react'
 import {summaryFirstShown} from './constants.js'
 import type {Entry} from './sequence.js'
-import type {ChangeSummary, Tally, Touched} from './summary.js'
-import {anyChange} from './summary.js'
+import {anyChange, type ChangeSummary, type Tally, type Touched} from './summary.js'
 import {Name} from './name.js'
 import {t} from './words.js'
 
@@ -90,7 +89,7 @@ export function SummaryView({summary, back, links}: {summary: ChangeSummary; bac
   const affected = Object.values(summary.entries).reduce((sum, list) => sum + list.length, 0)
   return (
     <div className="ad-summary">
-      {back ? <div className="ad-summary-back">{back}</div> : null}
+      {back === undefined || back === null ? null : <div className="ad-summary-back">{back}</div>}
       <h2 className="ad-summary-heading">{t('變更摘要', 'Change summary')}</h2>
       {!anyChange(summary) ? (
         <p className="ad-none">{t('兩個版本的程式模型沒有差異。', 'The code model reads the same in both versions.')}</p>

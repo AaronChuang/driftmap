@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState, type PointerEvent} from 'react'
+import {fieldAt, numberOf} from './fields.js'
 import {panelLimits, panelWidths, resizeStep, resizeStepLarge} from './constants.js'
 import {t} from './words.js'
 
@@ -24,14 +25,13 @@ const storageKey = 'driftmap.archify.panels'
 /** The panels as last saved in this browser; the defaults when nothing is saved or the page can't read storage. */
 function saved(): Panels {
   try {
-    const value: unknown = JSON.parse(globalThis.localStorage?.getItem(storageKey) ?? 'null')
-    if (!value || typeof value !== 'object') return defaults
+    const value: unknown = JSON.parse(globalThis.localStorage.getItem(storageKey) ?? 'null')
+    if (typeof value !== 'object' || value === null) return defaults
     const read = (name: 'side' | 'detail'): Panel => {
-      const panel = (value as Record<string, Partial<Panel> | undefined>)[name]
-      const width = typeof panel?.width === 'number' ? panel.width : defaults[name].width
+      const width = numberOf(fieldAt(value, name, 'width')) ?? defaults[name].width
       return {
         width: Math.min(limits[name].max, Math.max(limits[name].min, width)),
-        hidden: panel?.hidden === true,
+        hidden: fieldAt(value, name, 'hidden') === true,
       }
     }
     return {side: read('side'), detail: read('detail')}
@@ -45,7 +45,7 @@ export function usePanels(): [Panels, (change: (panels: Panels) => Panels) => vo
   const [panels, setPanels] = useState(saved)
   useEffect(() => {
     try {
-      globalThis.localStorage?.setItem(storageKey, JSON.stringify(panels))
+      globalThis.localStorage.setItem(storageKey, JSON.stringify(panels))
     } catch {
       // A sandboxed page may have no storage: the layout then lasts for this visit only.
     }
@@ -90,6 +90,7 @@ export function ResizeHandle({
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
   }
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- a focusable separator is a widget, the window splitter: its arrow keys move it.
     <div
       className="ad-resize"
       data-edge={edge}

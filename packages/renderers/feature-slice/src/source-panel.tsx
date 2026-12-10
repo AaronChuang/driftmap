@@ -7,6 +7,28 @@ import {t} from './words.js'
 
 type RequestSource = RendererProps<typeof accepts>['requestSource']
 
+/** How a line of the diff starts, by how it changed. */
+const linePrefixes: Record<DiffLine['kind'], string> = {added: '+ ', removed: '- ', same: '  '}
+
+/** Lines with their place in the diff, which keys them. */
+const numbered = (lines: readonly DiffLine[]) => lines.map((line, number) => ({...line, number}))
+
+/** A statement's SQL, or why it isn't known. */
+function sqlText(node: Node): string {
+  if (typeof node.data.text === 'string') return node.data.text
+  return t(
+    '這段 SQL 的文字在編譯期無法得知（例如由執行期的值組成）。',
+    "This SQL's text isn't known before it runs (values at run time make it up, for example).",
+  )
+}
+
+/** An outside call's target and its package. */
+function callText(node: Node): string {
+  return [node.label, typeof node.data.assembly === 'string' ? t(`套件：${node.data.assembly}`, `Package: ${node.data.assembly}`) : '']
+    .filter(Boolean)
+    .join('\n')
+}
+
 /** The selected member's declaration, as a line diff when the versions differ; a statement's SQL; a call's target. */
 export function SourcePanel({node, requestSource}: {node: Node; requestSource: RequestSource}) {
   const text = useDeclarationText(node, requestSource)
@@ -35,8 +57,8 @@ export function SourcePanel({node, requestSource}: {node: Node; requestSource: R
         </p>
       ) : null}
       <pre className="fs-code">
-        {lineDiff(before, after).map((line, index) => (
-          <span key={index} className="fs-code-line" data-line={line.kind}>
+        {numbered(lineDiff(before, after)).map(line => (
+          <span key={line.number} className="fs-code-line" data-line={line.kind}>
             {linePrefixes[line.kind]}
             {line.text}
             {'\n'}
@@ -73,19 +95,6 @@ function OutsideSource({node}: {node: Node}) {
   )
 }
 
-const sqlText = (node: Node) =>
-  typeof node.data.text === 'string'
-    ? node.data.text
-    : t(
-        '這段 SQL 的文字在編譯期無法得知（例如由執行期的值組成）。',
-        "This SQL's text isn't known before it runs (values at run time make it up, for example).",
-      )
-
-const callText = (node: Node) =>
-  [node.label, typeof node.data.assembly === 'string' ? t(`套件：${node.data.assembly}`, `Package: ${node.data.assembly}`) : '']
-    .filter(Boolean)
-    .join('\n')
-
 /** What the heading adds about the versions: added, removed or both. */
 function versionsNote(before: string | null, after: string | null): string {
   if (before === after) return ''
@@ -93,8 +102,6 @@ function versionsNote(before: string | null, after: string | null): string {
   if (after === null) return t('（移除）', ' (removed)')
   return t('（前後差異）', ' (before and after)')
 }
-
-const linePrefixes: Record<DiffLine['kind'], string> = {added: '+ ', removed: '- ', same: '  '}
 
 interface DeclarationText {
   id: string
@@ -124,8 +131,8 @@ function useDeclarationText(node: Node, requestSource: RequestSource): Declarati
     const same = node.hash.before !== null && node.hash.before === node.hash.after
     const before = same ? after : read('before')
     Promise.all([before, after]).then(
-      ([before, after]) => {
-        if (live) setState({id: node.id, before, after})
+      ([beforeText, afterText]) => {
+        if (live) setState({id: node.id, before: beforeText, after: afterText})
       },
       (error: unknown) => {
         if (live) setState({id: node.id, before: null, after: null, error: error instanceof Error ? error.message : String(error)})

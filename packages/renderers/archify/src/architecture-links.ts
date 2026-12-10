@@ -27,7 +27,8 @@ export function linksOf(byId: ReadonlyMap<string, Row>, relationships: readonly 
 }
 
 /** An outside service by its package, or as outside HTTP. */
-const externalName = (external: Row | undefined) =>
-  external?.data.category === 'package' && typeof external.data.assembly === 'string'
+function externalName(external: Row | undefined): string {
+  return external?.data.category === 'package' && typeof external.data.assembly === 'string'
     ? external.data.assembly
     : t('外部 HTTP', 'Outside HTTP')
+}
