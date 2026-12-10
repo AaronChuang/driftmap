@@ -342,6 +342,7 @@ export function TableDetail({
   writers,
   properties,
   openFlow,
+  writersOfTable,
   onClose,
 }: {
   table: Table
@@ -357,6 +358,8 @@ export function TableDetail({
   /** A property's name with its type's. */
   properties: (id: string) => string
   openFlow: (entry: string) => void
+  /** Lists the entries whose flow writes it, in the sequence diagram. */
+  writersOfTable: () => void
   onClose: () => void
 }) {
   const columns = useMemo(
@@ -405,6 +408,10 @@ export function TableDetail({
               <span className="ad-detail-where">{t('類別圖', 'Class')}</span>
             </button>
           ))}
+          <button type="button" onClick={writersOfTable}>
+            <span>{t('寫入它的入口', 'The entries that write it')}</span>
+            <span className="ad-detail-where">{t('循序圖', 'Sequence')}</span>
+          </button>
         </div>
       </section>
 

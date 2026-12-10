@@ -118,7 +118,9 @@ A line Archify cannot place clear of the boxes is left out and counted.
 
 From the other side, a table's detail lists the entries whose flow writes each
 column: they reach a member that writes a property mapped to it, or an ORM write
-of an entity type mapped to its table.
+of an entity type mapped to its table. The sequence and data-flow lists can be
+narrowed to the entries that write one table ("寫入資料表"), which the table's
+detail also opens.
 
 ## Moving between diagrams
 

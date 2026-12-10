@@ -925,3 +925,24 @@
   justify-self: start;
   margin: 0 0 var(--projections-space-1);
 }
+/* Narrowing an entry list to the entries that write a table. */
+.ad-writes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--projections-space-1) var(--projections-space-2);
+  color: var(--muted);
+}
+.ad-writes select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 2px var(--projections-space-1);
+}
+.ad-writes-count {
+  flex-basis: 100%;
+}

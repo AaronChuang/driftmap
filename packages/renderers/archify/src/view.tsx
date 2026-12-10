@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
 import {useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {buildModel, focusDiagram, placeOf as placeIn, typesOf, type Model, type Row, type Type} from './model.js'
@@ -19,7 +19,7 @@ import {FailedParts, failedParts} from './failed.js'
 import {SavingContext} from './export.js'
 import {TableDetail, TypeDetail} from './detail.js'
 import {buildDatabaseModel, erdDiagram, tablesOf, type Table} from './database.js'
-import {dataflowDiagram, entriesWriting, movementsOf, type DrawnDataflow} from './dataflow.js'
+import {dataflowDiagram, entriesWriting, entriesWritingTable, movementsOf, type DrawnDataflow} from './dataflow.js'
 import {summarize} from './summary.js'
 import {SummaryView} from './summary-view.js'
 
@@ -265,6 +265,7 @@ function ListHeading({
   setScope,
   query,
   setQuery,
+  children,
 }: {
   comparing: boolean
   changed: number
@@ -274,6 +275,8 @@ function ListHeading({
   setScope: (scope: 'changed' | 'all') => void
   query: string
   setQuery: (query: string) => void
+  /** More filters, under the search. */
+  children?: ReactNode
 }) {
   return (
     <div className="ad-heading">
@@ -298,7 +301,37 @@ function ListHeading({
         value={query}
         onChange={event => setQuery(event.target.value)}
       />
+      {children}
     </div>
+  )
+}
+
+/** Narrows the entries to the ones whose flow writes a table, chosen from every table. */
+function WritesFilter({
+  tables,
+  table,
+  setTable,
+  count,
+}: {
+  tables: readonly Table[]
+  table: string | null
+  setTable: (table: string | null) => void
+  /** How many entries write the chosen table. */
+  count: number | undefined
+}) {
+  return (
+    <label className="ad-writes">
+      <span>{t('寫入資料表', 'Writes to')}</span>
+      <select value={table ?? ''} onChange={event => setTable(event.target.value || null)}>
+        <option value="">{t('不限', 'Any table')}</option>
+        {tables.map(each => (
+          <option key={each.id} value={each.id}>
+            {each.context ? `${each.label} · ${each.context}` : each.label}
+          </option>
+        ))}
+      </select>
+      {table && count !== undefined ? <span className="ad-writes-count">{t(`${count} 個入口`, `${count} entries`)}</span> : null}
+    </label>
   )
 }
 
@@ -592,14 +625,28 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const [entryChosen, setEntryChosen] = useState<string | null>(null)
   // The reader's choice of participants to draw, by participant, over the default (`showsActors`).
   const [overrides, setOverrides] = useState<Map<string, boolean>>(() => new Map())
+  // The table the entry lists are narrowed to, by the entries whose flow writes it.
+  const [writesTo, setWritesTo] = useState<string | null>(null)
+  const tableWriters = useMemo(
+    () => (writesTo && database.tables.has(writesTo) ? new Set(entriesWritingTable(flows, database, movements, writesTo)) : undefined),
+    [writesTo, flows, database, movements],
+  )
+  const tablesByName = useMemo(
+    () => [...database.tables.values()].sort((a, b) => a.label.localeCompare(b.label) || a.context.localeCompare(b.context)),
+    [database],
+  )
+  const writesFilter = database.tables.size ? (
+    <WritesFilter tables={tablesByName} table={tableWriters ? writesTo : null} setTable={setWritesTo} count={tableWriters?.size} />
+  ) : null
   const listedEntries = useMemo(() => {
     const words = entryQuery.trim().toLowerCase()
     return flows.entries.filter(
       entry =>
+        (!tableWriters || tableWriters.has(entry.id)) &&
         (!changedEntries || entryScope === 'all' || entry.changed) &&
         (!words || `${entry.ownerLabel}.${entry.label} ${entry.detail ?? ''}`.toLowerCase().includes(words)),
     )
-  }, [flows, changedEntries, entryScope, entryQuery])
+  }, [flows, changedEntries, entryScope, entryQuery, tableWriters])
   const entry = (entryChosen && flows.byId.has(entryChosen) ? entryChosen : listedEntries[0]?.id) ?? null
   // A method the reader started the sequence diagram from rather than an entry, named by its type.
   const startedFrom =
@@ -853,6 +900,13 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
         setTab('dataflow')
         setEntryChosen(id)
       }}
+      writersOfTable={() => {
+        setTab('sequence')
+        setEntryScope('all')
+        setEntryQuery('')
+        setWritesTo(pickedTable.id)
+        setEntryChosen(null)
+      }}
       onClose={() => pick(null)}
     />
   ) : null
@@ -1077,7 +1131,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 setScope={setEntryScope}
                 query={entryQuery}
                 setQuery={setEntryQuery}
-              />
+              >
+                {writesFilter}
+              </ListHeading>
               {startedFrom ? (
                 <div className="ad-started">
                   <p className="ad-detail-sub">{t('從這個方法開始', 'Started from this method')}</p>
@@ -1120,7 +1176,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               ) : (
                 <p className="ad-none">
                   {flows.entries.length
-                    ? t('沒有符合的入口。', 'No entries match.')
+                    ? tableWriters?.size === 0
+                      ? t('沒有入口的流程寫入這張表。', "No entry's flow writes this table.")
+                      : t('沒有符合的入口。', 'No entries match.')
                     : t(
                         '這份抽取結果沒有入口：入口來自合併的 feature model。',
                         'This extraction has no entries: they come from a merged feature model.',
@@ -1187,7 +1245,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 setScope={setEntryScope}
                 query={entryQuery}
                 setQuery={setEntryQuery}
-              />
+              >
+                {writesFilter}
+              </ListHeading>
               {flowEntries.length ? (
                 <ul>
                   {flowEntries.map(each => (
@@ -1212,7 +1272,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               ) : (
                 <p className="ad-none">
                   {dataflows?.size
-                    ? t('沒有符合的入口。', 'No entries match.')
+                    ? tableWriters?.size === 0
+                      ? t('沒有入口的流程寫入這張表。', "No entry's flow writes this table.")
+                      : t('沒有符合的入口。', 'No entries match.')
                     : t('沒有入口的流程把資料寫進資料表。', "No entry's flow writes data to a table.")}
                 </p>
               )}

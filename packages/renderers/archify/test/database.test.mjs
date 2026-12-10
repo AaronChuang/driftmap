@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {buildSequenceModel} from '../node_modules/.cache/test/sequence.js'
 import {buildDatabaseModel, erdDiagram, fitErd} from '../node_modules/.cache/test/database.js'
-import {dataflowDiagram, entriesWriting, fitDataflow, movementsOf} from '../node_modules/.cache/test/dataflow.js'
+import {dataflowDiagram, entriesWriting, entriesWritingTable, fitDataflow, movementsOf} from '../node_modules/.cache/test/dataflow.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -127,6 +127,9 @@ test('an entry’s data flow runs from its sources through entities into the col
   )
   assert.deepEqual(entriesWriting(flows, database, movements, 'checkins.name'), ['ctl.create'])
   assert.deepEqual(entriesWriting(flows, database, movements, 'invites.id'), [])
+  // A table is written by the entries that write any of its columns or persist an entity mapped to it.
+  assert.deepEqual(entriesWritingTable(flows, database, movements, 'Checkins'), ['ctl.create'])
+  assert.deepEqual(entriesWritingTable(flows, database, movements, 'Invites'), [])
 })
 
 test('a data flow that doesn’t fit tries shorter labels, then leaves out what Archify reports', () => {

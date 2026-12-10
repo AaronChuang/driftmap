@@ -300,7 +300,27 @@ export function entriesWriting(
 ): string[] {
   const table = database.tableOfColumn.get(column)
   const properties = new Set(database.tables.get(table ?? '')?.columns.find(each => each.id === column)?.properties ?? [])
-  const types = database.typesOfTable.get(table ?? '') ?? new Set<string>()
+  return entriesReaching(flows, movements, properties, database.typesOfTable.get(table ?? '') ?? new Set<string>())
+}
+
+/** The entries whose flow writes any column of `table`, the same way as `entriesWriting`. */
+export function entriesWritingTable(
+  flows: SequenceModel,
+  database: DatabaseModel,
+  movements: Map<string, Movement[]>,
+  table: string,
+): string[] {
+  const properties = new Set(database.tables.get(table)?.columns.flatMap(each => each.properties) ?? [])
+  return entriesReaching(flows, movements, properties, database.typesOfTable.get(table) ?? new Set<string>())
+}
+
+/** The entries that reach a member writing one of `properties` or persisting one of `types`. */
+function entriesReaching(
+  flows: SequenceModel,
+  movements: Map<string, Movement[]>,
+  properties: ReadonlySet<string>,
+  types: ReadonlySet<string>,
+): string[] {
   const writers = new Set<string>()
   for (const [member, list] of movements) {
     if (
