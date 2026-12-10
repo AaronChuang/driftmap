@@ -3312,7 +3312,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 4
+      "count": 2
     },
     "no-nested-ternary": {
       "count": 5
@@ -3456,7 +3456,7 @@
       "count": 4
     },
     "constants/no-bare-numbers": {
-      "count": 12
+      "count": 9
     }
   },
   "packages/renderers/file-packing/src/controls.ts": {
@@ -3469,7 +3469,7 @@
       "count": 3
     },
     "constants/no-bare-numbers": {
-      "count": 8
+      "count": 5
     }
   },
   "packages/renderers/file-packing/src/files.ts": {
@@ -3577,7 +3577,7 @@
   },
   "packages/renderers/github-actions/src/arrows.tsx": {
     "constants/no-bare-numbers": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/github-actions/src/axes.ts": {
@@ -3601,9 +3601,6 @@
     }
   },
   "packages/renderers/github-actions/src/job.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -3634,11 +3631,6 @@
     },
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "packages/renderers/github-actions/src/trigger.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/renderers/github-actions/src/values.tsx": {
@@ -4884,7 +4876,7 @@
       "count": 1
     },
     "constants/no-bare-numbers": {
-      "count": 5
+      "count": 1
     },
     "no-nested-ternary": {
       "count": 2
