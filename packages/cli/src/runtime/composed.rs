@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::time::Instant;
 
 use serde_json::{Map, Value, json};
 
@@ -25,21 +26,71 @@ pub(super) fn grant(part: &mut Value, definition: &Value) {
     }
 }
 
-/// Says which part is being extracted: `step` (from 1) of `steps`, its extractor and what it reads (a project, a
-/// program's tsconfig or a database context), for a client to show while the extraction runs.
-pub(super) fn report(progress: &Mutex<Option<Value>>, index: usize, steps: usize, entry: &Value) {
+/// What a part reads: a project, a program's tsconfig or a database context.
+fn subject(entry: &Value) -> &str {
     let inputs = &entry["inputs"];
-    let subject = ["context", "project", "tsconfig"]
+    ["context", "project", "tsconfig"]
         .iter()
         .find_map(|key| inputs[*key].as_str())
-        .unwrap_or_default();
-    *progress.lock().unwrap_or_else(|error| error.into_inner()) =
-        Some(json!({"step": index + 1, "steps": steps, "extractor": entry["extractor"], "subject": subject}));
+        .unwrap_or_default()
 }
 
-/// Says that no part is being extracted any more: the parts are being joined.
-pub(super) fn report_done(progress: &Mutex<Option<Value>>) {
-    *progress.lock().unwrap_or_else(|error| error.into_inner()) = None;
+/// A composing built-in's parts as they are extracted, reported for a client to show while the extraction runs: which
+/// part runs, `step` (from 1) of `steps`, with its extractor and what it reads, and every part with how long each
+/// finished one took and whether it failed.
+pub(super) struct Parts<'a> {
+    progress: &'a Mutex<Option<Value>>,
+    entries: &'a Map<String, Value>,
+    finished: Vec<(u64, bool)>,
+    started: Instant,
+}
+
+impl<'a> Parts<'a> {
+    pub(super) fn new(progress: &'a Mutex<Option<Value>>, entries: &'a Map<String, Value>) -> Self {
+        Self {
+            progress,
+            entries,
+            finished: Vec::new(),
+            started: Instant::now(),
+        }
+    }
+
+    /// Part `index` (from 0) starts.
+    pub(super) fn start(&mut self, index: usize) {
+        self.started = Instant::now();
+        let entry = self.entries.values().nth(index).unwrap_or(&Value::Null);
+        self.publish(json!({"step": index + 1, "extractor": entry["extractor"], "subject": subject(entry)}));
+    }
+
+    /// The part started last has finished, or failed.
+    pub(super) fn finish(&mut self, failed: bool) {
+        let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.finished.push((ms, failed));
+    }
+
+    /// Every part has finished: they are being joined.
+    pub(super) fn joining(&self) {
+        let steps = self.entries.len();
+        self.publish(json!({"step": steps, "extractor": "", "subject": "", "joining": true}));
+    }
+
+    fn publish(&self, mut report: Value) {
+        report["steps"] = json!(self.entries.len());
+        report["parts"] = self
+            .entries
+            .values()
+            .enumerate()
+            .map(|(index, entry)| {
+                let mut part = json!({"extractor": entry["extractor"], "subject": subject(entry)});
+                if let Some((ms, failed)) = self.finished.get(index) {
+                    part["ms"] = json!(ms);
+                    part["failed"] = json!(failed);
+                }
+                part
+            })
+            .collect();
+        *self.progress.lock().unwrap_or_else(|error| error.into_inner()) = Some(report);
+    }
 }
 
 /// What a composing built-in receives for a part that failed, in the part's place: the failure, so it can join the
@@ -67,6 +118,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn parts_report_how_long_each_finished_one_took() {
+        let progress = Mutex::new(None);
+        let entries: Map<String, Value> = serde_json::from_value(json!({
+            "a": {"extractor": "dotnet-code-model", "inputs": {"project": "src/Web/Web.csproj"}},
+            "b": {"extractor": "efcore-schema", "inputs": {"context": "ShopDb"}}
+        }))
+        .unwrap();
+        let mut parts = Parts::new(&progress, &entries);
+        parts.start(0);
+        parts.finish(false);
+        parts.start(1);
+        let running = progress.lock().unwrap().clone().unwrap();
+        assert_eq!((running["step"].clone(), running["steps"].clone()), (json!(2), json!(2)));
+        assert_eq!(running["subject"], "ShopDb");
+        assert_eq!(running["parts"][0]["failed"], false);
+        assert!(running["parts"][0]["ms"].is_u64());
+        assert!(running["parts"][1].get("ms").is_none(), "the running part has no time yet");
+        parts.finish(true);
+        parts.joining();
+        let joining = progress.lock().unwrap().clone().unwrap();
+        assert_eq!(joining["joining"], true);
+        assert_eq!(joining["parts"][1]["failed"], true);
+    }
+
+    #[test]
     fn a_command_names_its_own_upstream_and_gets_no_variables() {
         let definition = json!({"id": "t", "extractor": {"command": ["x"], "upstream": {"npm": {"extractor": "workspace-dependencies"}}}});
         let (named, granted) = entries(&definition).unwrap();
@@ -90,19 +166,6 @@ mod tests {
         let mut bare = json!({"id": "features.code-2"});
         grant(&mut bare, &definition);
         assert_eq!(bare["execution"], json!({"environment": ["HOME", "NUGET_PACKAGES"]}));
-    }
-
-    #[test]
-    fn progress_names_the_part_and_its_place() {
-        let progress = Mutex::new(None);
-        let entry = json!({"extractor": "dotnet-code-model", "inputs": {"project": "src/Web/Web.csproj"}});
-        report(&progress, 2, 7, &entry);
-        assert_eq!(
-            *progress.lock().unwrap(),
-            Some(json!({"step": 3, "steps": 7, "extractor": "dotnet-code-model", "subject": "src/Web/Web.csproj"}))
-        );
-        report_done(&progress);
-        assert_eq!(*progress.lock().unwrap(), None);
     }
 
     #[test]

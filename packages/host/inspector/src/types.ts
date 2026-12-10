@@ -171,6 +171,10 @@ export interface InspectorJobProgress {
   extractor: string
   /** What the part reads: a project, a tsconfig or a database context. */
   subject: string
+  /** Every part in order, each finished one with how long it took and whether it failed. */
+  parts?: {extractor: string; subject: string; ms?: number; failed?: boolean}[]
+  /** Every part has finished, and they are being joined. */
+  joining?: boolean
 }
 /** The comparator a projection definition declares, as the local runner supplies it. */
 export type InspectorComparator = {kind: 'default'} | {kind: 'rules'; bytes: Uint8Array; digest: string}

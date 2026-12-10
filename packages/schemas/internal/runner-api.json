@@ -720,7 +720,22 @@
             "step": {"type": "integer", "minimum": 1},
             "steps": {"type": "integer", "minimum": 1},
             "extractor": {"type": "string"},
-            "subject": {"type": "string"}
+            "subject": {"type": "string"},
+            "parts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["extractor", "subject"],
+                "properties": {
+                  "extractor": {"type": "string"},
+                  "subject": {"type": "string"},
+                  "ms": {"type": "integer", "minimum": 0},
+                  "failed": {"type": "boolean"}
+                }
+              },
+              "description": "Every part in order, each finished one with how long it took (`ms`) and whether it failed."
+            },
+            "joining": {"type": "boolean", "description": "Every part has finished, and they are being joined."}
           },
           "description": "While a composed extraction (a feature model) runs: which of its parts it extracts, `step` of `steps`, with that part's extractor and what it reads (a project, a tsconfig or a database context)."
         }

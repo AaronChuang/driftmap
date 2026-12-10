@@ -359,6 +359,18 @@ export const JobResponseSchema = Type.Object({
         steps: Type.Integer({minimum: 1}),
         extractor: Type.String(),
         subject: Type.String(),
+        parts: Type.Optional(
+          Type.Array(
+            Type.Object({
+              extractor: Type.String(),
+              subject: Type.String(),
+              ms: Type.Optional(Type.Integer({minimum: 0})),
+              failed: Type.Optional(Type.Boolean()),
+            }),
+            {description: 'Every part in order, each finished one with how long it took (`ms`) and whether it failed.'},
+          ),
+        ),
+        joining: Type.Optional(Type.Boolean({description: 'Every part has finished, and they are being joined.'})),
       },
       {
         description:
