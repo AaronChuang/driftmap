@@ -35,3 +35,26 @@ export const boxPadding = 48
 export const fitSpacings = [1, 1.8, 2.6]
 /** How many times one spacing is tried, dropping labels or lines that don't fit. */
 export const fitAttempts = 12
+
+// type-edges.ts, focus-layout.ts
+
+/** How strongly each relationship ties two types: the strongest one per direction is drawn, and scores the types around a focus. */
+export const relationshipStrength = {inheritance: 4, realization: 3, association: 2, dependency: 1} as const
+
+// class-diagram.ts
+
+/** How many types a class diagram draws at most, its focus among them. */
+export const classDiagramLimit = 10
+/** How many public members a type around the focus lists when it touches none of the focus's. */
+export const publicMembersShown = 5
+/** How wide a type box may grow before its members wrap: most signatures fit on one line. */
+export const typeMaxWidth = 520
+
+// focus-layout.ts
+
+/** The class diagram's grid: five columns, the focus in the middle, held types either side of it. */
+export const focusRowLength = 5
+export const focusColumn = 2
+export const besideColumns = [1, 3]
+/** Columns from the middle outward, the order a row's types take them in. */
+export const outwardColumns = [2, 1, 3, 0, 4]

@@ -78,7 +78,6 @@ export default defineConfig(
       'packages/renderers/archify/src/failed.tsx',
       'packages/renderers/archify/src/file.tsx',
       'packages/renderers/archify/src/minimap.tsx',
-      'packages/renderers/archify/src/model.ts',
       'packages/renderers/archify/src/pane.tsx',
       'packages/renderers/archify/src/panels.tsx',
       'packages/renderers/archify/src/path.ts',
