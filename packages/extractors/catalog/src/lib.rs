@@ -291,9 +291,13 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("cargo-dependencies", Packages::Of(&[Ecosystem::Rust])),
     ("command-output", Packages::Any),
     ("django-schema", Packages::Of(&[Ecosystem::Python])),
+    ("dotnet-code-model", Packages::Of(&[Ecosystem::DotNet])),
     ("dotnet-di", Packages::Of(&[Ecosystem::DotNet])),
+    ("dotnet-feature-model", Packages::Of(&[Ecosystem::DotNet])),
     ("dotnet-public-api", Packages::Of(&[Ecosystem::DotNet])),
     ("efcore-schema", Packages::Of(&[Ecosystem::DotNet])),
+    // Joins its parts, one per language, so it may read the packages of any of them.
+    ("feature-model", Packages::Of(&[Ecosystem::DotNet, Ecosystem::JavaScript, Ecosystem::Python, Ecosystem::Go])),
     ("go-public-api", Packages::Of(&[Ecosystem::Go])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
@@ -305,6 +309,7 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("swift-public-api", Packages::Of(&[])),
     ("terraform-infrastructure", Packages::Of(&[])),
     ("tetragon-policies", Packages::Of(&[])),
+    ("typescript-code-model", Packages::Of(&[Ecosystem::JavaScript])),
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
