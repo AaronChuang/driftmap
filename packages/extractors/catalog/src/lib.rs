@@ -10,8 +10,12 @@ pub use projections_extractor_sdk::{Program, Trust};
 /// that propose definitions without running it (`projections explore`). They are the extractor's own rules, exposed by
 /// its crate, so a caller calls them rather than restating them and can't drift from the extractor.
 pub mod candidacy {
+    /// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
+    pub use projections_extractor_python_public_api::interpreter as python_interpreter;
     /// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
     pub use projections_extractor_python_public_api::layout as python_public_api;
+    /// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
+    pub use projections_extractor_python_public_api::requires as python_requires;
     /// How `typescript-public-api` reads a package's public API from `package.json`.
     pub use projections_extractor_typescript_public_api::manifest as typescript_public_api;
 }
