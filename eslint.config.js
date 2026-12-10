@@ -71,8 +71,6 @@ export default defineConfig(
       'packages/extractors/typescript-support/src/codemodel/**',
       'packages/renderers/archify/test/**',
       'packages/renderers/archify/src/archify/**',
-      'packages/renderers/archify/src/database.ts',
-      'packages/renderers/archify/src/dataflow.ts',
       'packages/renderers/archify/src/detail.tsx',
       'packages/renderers/archify/src/export.ts',
       'packages/renderers/archify/src/failed.tsx',

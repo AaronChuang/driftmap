@@ -102,3 +102,34 @@ export const sqlLabelLength = 40
 export const fitParticipantAttempts = 40
 /** How many characters each shortening takes off a participant's name. */
 export const labelTrim = 2
+
+// dataflow.ts, dataflow-nodes.ts
+
+/** The data-flow stages by index, from where data comes in to the tables it lands in. */
+export const dataflowStages = {source: 0, processing: 1, entities: 2, tables: 3} as const
+/** Archify places at most five rows in a stage. */
+export const dataflowRows = 5
+
+// dataflow-labels.ts
+
+/** Archify's stage band is 168 wide: the widest a node is drawn, its default width, and the room around its label, in px. */
+export const nodeWidest = 150
+export const nodeDefaultWidth = 112
+export const nodeLabelPadding = 28
+/** Where wide (CJK) characters start, and how wide a wide and a narrow character are in a node's label, in px. */
+export const cjkStart = 0x2e80
+export const wideCharWidth = 13
+export const narrowCharWidth = 7
+/** A flow label wider than this, in px, is shown as a count. */
+export const flowNameWidth = 84
+
+// dataflow-fit.ts
+
+/** How many flows are left out, one at a time, before Archify's complaint is thrown. */
+export const dataflowOmitLimit = 10
+
+// erd-layout.ts
+
+/** At most this many tables in a row of the focus diagram, and in the overview. */
+export const erdRowLimit = 5
+export const erdOverviewColumns = 6
