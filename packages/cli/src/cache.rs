@@ -93,7 +93,9 @@ pub fn unpack(base: &Path, version: &str, files: &[Entry]) -> Result<PathBuf> {
     verify(staging.path(), &expected).context("Staged extractor helpers do not verify")?;
     let staged = staging.keep();
     let result = (|| {
-        if fs::rename(&staged, &target).is_ok() {
+        // On Windows renaming onto an existing directory is refused too, so only a free target is worth waiting for.
+        let free = fs::symlink_metadata(&target).is_err();
+        if free && rename_retrying(&staged, &target).is_ok() {
             return verify(&target, &expected);
         }
         // Another process may have just unpacked the same set.
@@ -103,11 +105,11 @@ pub fn unpack(base: &Path, version: &str, files: &[Entry]) -> Result<PathBuf> {
         // An altered or incomplete directory is moved aside and replaced, never repaired in place.
         let stale = helpers.join(format!(".stale-{}", uuid::Uuid::new_v4()));
         if fs::symlink_metadata(&target).is_ok() {
-            fs::rename(&target, &stale)
+            rename_retrying(&target, &stale)
                 .with_context(|| format!("Cannot replace the altered extractor helper cache {}", target.display()))?;
             remove(&stale);
         }
-        fs::rename(&staged, &target).with_context(|| format!("Cannot install the extractor helper cache {}", target.display()))?;
+        rename_retrying(&staged, &target).with_context(|| format!("Cannot install the extractor helper cache {}", target.display()))?;
         verify(&target, &expected)
     })();
     if staged.exists() {
@@ -115,6 +117,27 @@ pub fn unpack(base: &Path, version: &str, files: &[Entry]) -> Result<PathBuf> {
     }
     result.with_context(|| format!("The extractor helper cache {} could not be verified", target.display()))?;
     Ok(target)
+}
+
+/// How many times a refused rename is tried, and how long it first waits before trying again (doubling each time).
+const RENAME_TRIES: u32 = 8;
+const RENAME_FIRST_WAIT_MS: u64 = 50;
+
+/// Renames `from` to `to`, trying again a few times when it is refused: on Windows a directory whose files were just
+/// written can't be renamed while another process (an antivirus scan, the search indexer) still holds one of them
+/// open, which fails as "access is denied" (os error 5) for a moment after the write.
+fn rename_retrying(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut wait = RENAME_FIRST_WAIT_MS;
+    for _ in 1..RENAME_TRIES {
+        match fs::rename(from, to) {
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+                wait *= 2;
+            }
+            result => return result,
+        }
+    }
+    fs::rename(from, to)
 }
 
 fn remove(path: &Path) {
