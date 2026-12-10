@@ -154,22 +154,36 @@ fn javascript_projects(root: &Path, files: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// The directories with a `package.json`, no `tsconfig.json` and `.js`, `.jsx` or `.mjs` sources of their own, `.` for
-/// the repository's root; dependencies' and build output's are left out.
+/// The directories with a `package.json`, `.js`, `.jsx` or `.mjs` sources, no TypeScript sources and no tsconfig of
+/// their own (`tsconfig.json`, `tsconfig.build.json`, …), `.` for the repository's root; a source belongs to the
+/// nearest `package.json` above it, and dependencies' and build output's are left out. A TypeScript package with a
+/// JavaScript config file (`tailwind.config.js`) is not one.
 fn javascript_candidates(files: &[String]) -> Vec<String> {
-    let kept = |file: &&String| !file.split('/').any(|part| matches!(part, "node_modules" | "dist" | "build"));
-    let mut candidates: Vec<String> = files
+    let kept: Vec<&str> = files
         .iter()
-        .filter(kept)
+        .map(String::as_str)
+        .filter(|file| !file.split('/').any(|part| matches!(part, "node_modules" | "dist" | "build")))
+        .collect();
+    let packages: Vec<&str> = kept
+        .iter()
         .filter(|file| name(file) == "package.json")
-        .map(|file| directory(file).to_owned())
-        .filter(|dir| !files.contains(&format!("{dir}tsconfig.json")))
-        .filter(|dir| {
-            files
-                .iter()
-                .filter(kept)
-                .any(|file| file.starts_with(dir.as_str()) && (file.ends_with(".js") || file.ends_with(".jsx") || file.ends_with(".mjs")))
-        })
+        .map(|file| directory(file))
+        .collect();
+    let owner = |file: &str| {
+        packages
+            .iter()
+            .filter(|dir| file.starts_with(**dir))
+            .max_by_key(|dir| dir.len())
+            .copied()
+    };
+    let has = |dir: &str, extensions: &[&str]| {
+        kept.iter()
+            .any(|file| owner(file) == Some(dir) && extensions.iter().any(|extension| file.ends_with(extension)))
+    };
+    let mut candidates: Vec<String> = packages
+        .iter()
+        .filter(|dir| !kept.iter().any(|file| directory(file) == **dir && is_tsconfig(name(file))))
+        .filter(|dir| has(dir, &[".js", ".jsx", ".mjs"]) && !has(dir, &[".ts", ".tsx", ".mts", ".cts"]))
         .map(|dir| {
             if dir.is_empty() {
                 ".".to_owned()
@@ -180,6 +194,11 @@ fn javascript_candidates(files: &[String]) -> Vec<String> {
         .collect();
     candidates.sort();
     candidates
+}
+
+/// Whether `name` is a TypeScript project file: `tsconfig.json` or a variant such as `tsconfig.build.json`.
+fn is_tsconfig(name: &str) -> bool {
+    name.starts_with("tsconfig") && name.ends_with(".json")
 }
 
 /// Whether a `package.json` depends on React or Vue, in any of its dependency lists.
@@ -475,6 +494,20 @@ mod tests {
             javascript_candidates(&files(&["client/package.json", "client/src/index.js"])),
             ["client"]
         );
+        // A TypeScript package in a workspace, typed through the root's tsconfig, with a JavaScript config file.
+        let workspace = files(&[
+            "package.json",
+            "tsconfig.json",
+            "tsconfig.app.json",
+            "packages/viewer/package.json",
+            "packages/viewer/tsconfig.build.json",
+            "packages/viewer/index.ts",
+            "packages/viewer/tailwind.config.js",
+            "packages/plain/package.json",
+            "packages/plain/index.ts",
+            "packages/plain/vite.config.js",
+        ]);
+        assert!(javascript_candidates(&workspace).is_empty());
     }
 
     #[test]
