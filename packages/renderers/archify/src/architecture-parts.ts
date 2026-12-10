@@ -1,0 +1,90 @@
+// The pieces of an architecture diagram: the boxes that stand for the rest, each box's band and sublabel, and the lines.
+import type {Band} from './architecture-layout.js'
+import type {ArchitectureDiagram} from './architecture.js'
+import type {Component, Scope} from './architecture-model.js'
+import {total, type Pair} from './architecture-pairs.js'
+import {isInner, projectLabel} from './architecture-scope.js'
+import {t} from './words.js'
+
+export const restKey = 'rest'
+export const elsewhereKey = 'elsewhere'
+
+export const elsewhereComponent = (count: number): Component => ({
+  key: elsewhereKey,
+  type: 'external',
+  label: t(`其他 ${count} 處`, `${count} elsewhere`),
+  inner: false,
+  changed: false,
+  size: 0,
+})
+
+/** What the inner components of each scope are, in words. */
+const levelWords: Record<Scope['level'], readonly [string, string]> = {
+  projects: ['專案', 'projects'],
+  project: ['命名空間', 'namespaces'],
+  namespace: ['型別', 'types'],
+}
+
+export function restComponent(scope: Scope, rest: readonly Component[]): Component {
+  const [chinese, english] = levelWords[scope.level]
+  return {
+    key: restKey,
+    type: rest[0]?.type ?? 'backend',
+    label: t(`其他 ${rest.length} 個${chinese}`, `${rest.length} other ${english}`),
+    inner: true,
+    changed: rest.some(each => each.changed),
+    size: rest.reduce((sum, each) => sum + each.size, 0),
+  }
+}
+
+/** An outer component stands above the inner ones when it mostly calls into them, else below; stores at the bottom. */
+export function bandOf(scope: Scope, key: string, connections: readonly Pair[]): Band {
+  if (isInner(scope, key)) return 'inner'
+  if (key === 'database' || key.startsWith('external:') || key === elsewhereKey) return 'store'
+  const calling = connections.filter(each => each.from === key).reduce((sum, each) => sum + total(each), 0)
+  const called = connections.filter(each => each.to === key).reduce((sum, each) => sum + total(each), 0)
+  return calling > called ? 'above' : 'below'
+}
+
+export function scopeTitle(scope: Scope): string {
+  if (scope.level === 'projects') return t('專案', 'Projects')
+  if (scope.level === 'project') return projectLabel(scope.project)
+  return scope.namespace
+}
+
+/** A component's sublabel: its own, or how many types an inner project or namespace holds. */
+export function sublabelOf(component: Component): {sublabel?: string} {
+  if (component.sublabel) return {sublabel: component.sublabel}
+  if (component.inner && component.size && !component.key.startsWith('type:')) {
+    return {sublabel: t(`${component.size} 個型別`, `${component.size} types`)}
+  }
+  return {}
+}
+
+/** A pair's line: how many calls it carries, how many were added and removed, and how it is drawn. */
+export function connectionOf(pair: Pair, comparing: boolean, id: (key: string) => string): ArchitectureDiagram['connections'][number] {
+  const count = total(pair)
+  const added = pair.statuses.get('added') ?? 0
+  const removed = pair.statuses.get('removed') ?? 0
+  const delta = [added ? `+${added}` : '', removed ? `−${removed}` : ''].filter(Boolean).join(' ')
+  const counted = comparing && (added || removed) ? `${count}（${delta}）` : String(count)
+  const change = comparing ? lineChange(count, added, removed) : undefined
+  return {
+    from: id(pair.from),
+    to: id(pair.to),
+    label: pair.http ? `HTTP · ${counted}` : counted,
+    ...variantOf(pair),
+    ...(change ? {change} : {}),
+  }
+}
+
+function lineChange(count: number, added: number, removed: number): string | undefined {
+  if (added === count) return 'added'
+  if (removed === count) return 'removed'
+  return added || removed ? 'modified' : undefined
+}
+
+function variantOf(pair: Pair): {variant?: string} {
+  if (pair.http) return {variant: 'emphasis'}
+  return pair.to.startsWith('external:') ? {variant: 'dashed'} : {}
+}

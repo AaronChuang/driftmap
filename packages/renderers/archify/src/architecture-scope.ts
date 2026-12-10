@@ -1,0 +1,73 @@
+// What each box of an architecture diagram stands for at a scope: which component a type belongs to, and its label.
+import type {ArchitectureModel, Component, Scope} from './architecture-model.js'
+import {namespaceLabelParts} from './constants.js'
+import {t} from './words.js'
+
+/** The component a type belongs to at `scope`: its project, its namespace, or itself. */
+export function keyOfType(model: ArchitectureModel, scope: Scope, type: string): string | undefined {
+  const info = model.types.get(type)
+  if (!info) return undefined
+  if (scope.level === 'projects' || info.project !== scope.project) return `project:${info.project}`
+  if (scope.level === 'project' || info.namespace !== scope.namespace) return `namespace:${info.namespace}`
+  return `type:${type}`
+}
+
+/** Whether a component is what `scope` is about rather than something it reaches. */
+export function isInner(scope: Scope, key: string): boolean {
+  if (key === 'rest') return true
+  if (scope.level === 'projects') return key.startsWith('project:')
+  if (scope.level === 'project') return key.startsWith('namespace:')
+  return key.startsWith('type:')
+}
+
+export function projectLabel(project: string): string {
+  // A project whose build file is at the repository's root (`pom.xml`), or a model of the whole repository (`.`).
+  if (!project.includes('/') && !project.endsWith('.csproj')) return t('根目錄', '(root)')
+  if (project.endsWith('.csproj')) return (project.split('/').at(-1) ?? project).replace(/\.csproj$/u, '')
+  return project.split('/').slice(0, -1).join('/') || project
+}
+
+/** A namespace by its last two parts: `Shop.Api.Services` reads `Api.Services`, `src/app/core` reads `app/core`. */
+export function namespaceLabel(namespace: string): string {
+  const parts = namespace.split(/[./]/u).filter(Boolean)
+  if (parts.length <= namespaceLabelParts) return namespace
+  const separator = namespace.includes('/') ? '/' : '.'
+  return `…${separator}${parts.slice(-namespaceLabelParts).join(separator)}`
+}
+
+/** A component's box as `key` names it at `scope`: its kind, label, where it leads, and whether it is inner. */
+export function describe(model: ArchitectureModel, scope: Scope, key: string, type?: string): Omit<Component, 'changed' | 'size'> {
+  if (key === 'database') return {key, type: 'database', label: t('資料庫', 'Database'), inner: false}
+  if (key.startsWith('external:')) return {key, type: 'external', label: key.slice('external:'.length), inner: false}
+  const inner = isInner(scope, key)
+  if (key.startsWith('project:')) {
+    const project = key.slice('project:'.length)
+    return {key, type: kindOf(project), label: projectLabel(project), inner, drill: {scope: {level: 'project', project}}}
+  }
+  const project = scope.level === 'projects' ? '' : scope.project
+  if (key.startsWith('namespace:')) {
+    const namespace = key.slice('namespace:'.length)
+    return {
+      key,
+      type: kindOf(project),
+      label: namespaceLabel(namespace),
+      ...(inner ? {} : {sublabel: projectLabel(project)}),
+      inner,
+      drill: {scope: {level: 'namespace', project, namespace}},
+    }
+  }
+  const id = type ?? key.slice('type:'.length)
+  const kind = model.byId.get(id)?.data.typeKind
+  return {
+    key,
+    type: kindOf(project),
+    label: model.byId.get(id)?.label ?? id,
+    ...(typeof kind === 'string' ? {sublabel: kind} : {}),
+    inner,
+    drill: {type: id},
+  }
+}
+
+function kindOf(project: string): string {
+  return project.endsWith('.csproj') ? 'backend' : 'frontend'
+}
