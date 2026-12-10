@@ -832,3 +832,80 @@
   outline: 1px solid var(--accent);
   background: var(--accent-soft);
 }
+/* The change summary: a card per layer, then the affected entries by kind. */
+.ad-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding-inline-end: var(--projections-space-2);
+}
+.ad-summary-heading {
+  margin: 0;
+  font-size: var(--projections-font-size-sm);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: var(--projections-space-2);
+}
+.ad-summary-card {
+  display: grid;
+  gap: var(--projections-space-1);
+  padding: var(--projections-space-2) var(--projections-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ad-summary-card:hover {
+  background: var(--hover);
+}
+.ad-summary-label {
+  color: var(--muted);
+}
+.ad-summary-count {
+  color: var(--pk-change-strong);
+  font-size: 1.75em;
+  font-weight: var(--projections-font-weight-semibold);
+  line-height: 1.1;
+}
+.ad-summary-card[data-none] .ad-summary-count {
+  color: var(--muted);
+}
+.ad-summary-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--projections-space-2);
+}
+.ad-summary-split > span {
+  color: var(--pk-change-strong);
+}
+.ad-summary-total {
+  color: var(--muted);
+}
+.ad-summary-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--projections-space-3);
+  align-items: start;
+}
+.ad-summary-group ul {
+  margin: var(--projections-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-summary-more {
+  margin-block-start: var(--projections-space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}

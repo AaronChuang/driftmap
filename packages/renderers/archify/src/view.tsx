@@ -20,6 +20,8 @@ import {SavingContext} from './export.js'
 import {TableDetail, TypeDetail} from './detail.js'
 import {buildDatabaseModel, erdDiagram, tablesOf, type Table} from './database.js'
 import {dataflowDiagram, entriesWriting, movementsOf, type DrawnDataflow} from './dataflow.js'
+import {summarize} from './summary.js'
+import {SummaryView} from './summary-view.js'
 
 interface Presented {
   id: string
@@ -378,7 +380,7 @@ function ParticipantFilter({
   )
 }
 
-type Tab = 'class' | 'sequence' | 'architecture' | 'erd' | 'dataflow'
+type Tab = 'summary' | 'class' | 'sequence' | 'architecture' | 'erd' | 'dataflow'
 
 /** What tells two places apart: the diagram and what it centres on. */
 function keyOf(place: Place): string {
@@ -416,6 +418,15 @@ const noChanges = () => t('沒有變更', 'No changes')
 
 /** The diagrams the side navigation offers, in its order, with what each shows. */
 const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
+  {
+    tab: 'summary',
+    get label() {
+      return t('變更摘要', 'Change summary')
+    },
+    get detail() {
+      return t('各層改了多少、哪些入口受影響', 'What changed at each layer, and the entries it reaches')
+    },
+  },
   {
     tab: 'architecture',
     get label() {
@@ -470,18 +481,19 @@ function DiagramNav({
 }: {
   tab: Tab
   setTab: (tab: Tab) => void
-  changes: Record<Tab, string> | undefined
+  /** In a comparison, how much of each diagram changed; the summary is offered only then. */
+  changes: Partial<Record<Tab, string>> | undefined
   /** Whether the model has tables, which the ERD and data flows need. */
   database: boolean
 }) {
   return (
     <div className="ad-nav" role="tablist" aria-label={t('圖', 'Diagrams')} aria-orientation="vertical">
       {diagrams
-        .filter(each => database || (each.tab !== 'erd' && each.tab !== 'dataflow'))
+        .filter(each => (database || (each.tab !== 'erd' && each.tab !== 'dataflow')) && (changes || each.tab !== 'summary'))
         .map(each => (
           <button key={each.tab} type="button" role="tab" aria-selected={tab === each.tab} onClick={() => setTab(each.tab)}>
             <span className="ad-nav-label">{each.label}</span>
-            {changes ? (
+            {changes?.[each.tab] ? (
               <span
                 className="ad-nav-count"
                 data-none={changes[each.tab] === noChanges() ? '' : undefined}
@@ -515,7 +527,14 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const database = useMemo(() => buildDatabaseModel(rows.entities, rows.relationships), [rows])
   const movements = useMemo(() => movementsOf(rows.relationships), [rows])
   const labelOf = useMemo(() => new Map(rows.entities.map(row => [row.id, row.label])), [rows])
-  const [tab, setTab] = useState<Tab>('architecture')
+  // A comparison opens on its summary; the summary goes when the comparison does.
+  const [tab, setTab] = useState<Tab>(comparing ? 'summary' : 'architecture')
+  const [comparedFor, setComparedFor] = useState(comparing)
+  if (comparedFor !== comparing) {
+    setComparedFor(comparing)
+    if (comparing) setTab('summary')
+    else if (tab === 'summary') setTab('architecture')
+  }
   // The type picked in any diagram or list, shown beside the diagram and selected in every diagram that draws it.
   const [picked, setPicked] = useState<string | null>(null)
   const [pickedMember, setPickedMember] = useState<string | null>(null)
@@ -686,7 +705,11 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     () => (comparing ? childrenOf(structure, {level: 'projects'}, comparing).filter(child => child.changed).length : 0),
     [structure, comparing],
   )
-  const changes: Record<Tab, string> | undefined = comparing
+  const summary = useMemo(
+    () => (tab === 'summary' && comparing ? summarize(code, structure, database, flows) : undefined),
+    [tab, comparing, code, structure, database, flows],
+  )
+  const changes: Partial<Record<Tab, string>> | undefined = comparing
     ? {
         architecture: changedProjects ? t(`${changedProjects} 個專案`, `${changedProjects} projects`) : noChanges(),
         class: changedTypes ? t(`${changedTypes} 個型別`, `${changedTypes} types`) : noChanges(),
@@ -867,7 +890,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
             ? where.tableChosen === null
               ? t('全部資料表', 'All tables')
               : where.tableChosen && database.tables.get(where.tableChosen)?.label
-            : trailOf(where.scope).at(-1)?.label
+            : where.tab === 'architecture'
+              ? trailOf(where.scope).at(-1)?.label
+              : undefined
     return name ? t(`${diagram}：${name}`, `${diagram}: ${name}`) : diagram
   }
   const backButton = previousPlace ? (
@@ -1117,7 +1142,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 <p className="ad-none">{t('沒有符合的資料表。', 'No tables match.')}</p>
               )}
             </nav>
-          ) : (
+          ) : tab === 'dataflow' ? (
             <nav className="ad-types" aria-label={t('寫入資料的入口', 'Entries that write data')}>
               <ListHeading
                 comparing={comparing}
@@ -1158,9 +1183,36 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 </p>
               )}
             </nav>
-          )}
+          ) : null}
         </aside>
         <section className="ad-diagram" aria-label={diagrams.find(each => each.tab === tab)?.label} data-projections-content="">
+          {tab === 'summary' && summary ? (
+            <SummaryView
+              summary={summary}
+              back={backButton}
+              links={{
+                architecture: () => {
+                  setTab('architecture')
+                  setScope({level: 'projects'})
+                  setChildScope('changed')
+                },
+                class: () => {
+                  setTab('class')
+                  setTypeScope('changed')
+                },
+                erd: () => {
+                  setTab('erd')
+                  setTableScope('changed')
+                  setTableChosen(null)
+                },
+                entry: id => {
+                  setTab('sequence')
+                  setEntryScope('changed')
+                  setEntryChosen(id)
+                },
+              }}
+            />
+          ) : null}
           {tab === 'class' && classDrawn ? (
             <DiagramPane
               back={backButton}

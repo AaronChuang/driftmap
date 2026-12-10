@@ -8,6 +8,18 @@ Presents a code model (`code-model/v0`) as architecture, class, sequence, ERD
 and data-flow diagrams drawn with [Archify](https://github.com/tt-a1i/archify)'s
 layout and drawing.
 
+## Change summary
+
+In a comparison the side navigation starts with the change summary, which the
+renderer opens on (it is not offered for a single revision). It counts what
+changed at each layer: projects and namespaces that hold a changed type, then
+types, members, tables and columns added, modified and removed (a type or table
+whose own row is unchanged but holds a change counts as modified), each out of
+how many there are and opening the diagram that shows them with its list on the
+changed ones. Below, the entries whose flow reaches a change are listed by kind
+(web actions, background work, UI events), each opening its sequence diagram; an
+entry that is itself new or gone says so.
+
 ## Class diagram
 
 The list on the left holds the model's types (in a comparison, the changed ones
