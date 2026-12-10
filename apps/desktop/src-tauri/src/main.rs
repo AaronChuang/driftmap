@@ -2,6 +2,7 @@
 //! the bundled `projections` CLI serves for it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cache;
 mod environment;
 mod language;
 mod recent;
@@ -258,8 +259,9 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Finds the shown repository's projects again and writes Driftmap's definitions for them anew, then opens it again: the
-/// fix for definitions an earlier setup got wrong, once the person agrees.
+/// Finds the shown repository's projects again, writes Driftmap's definitions for them anew and clears its cached
+/// extractions, then opens it again: the fix for definitions an earlier setup got wrong, or for a cached extraction of
+/// the working tree that something its key doesn't see has outdated, once the person agrees.
 async fn rewrite(app: &AppHandle) -> Result<(), String> {
     let Some(root) = app.state::<Shown>().0.lock().expect("shown lock").clone() else {
         return Err(text("請先開啟一個專案。", "Open a repository first.").into());
@@ -268,12 +270,12 @@ async fn rewrite(app: &AppHandle) -> Result<(), String> {
         .dialog()
         .message(if language::chinese() {
             format!(
-                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，然後重新開啟。之前抽取的結果仍會沿用，沒有改動的部分不必重抽。",
+                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，清掉這個專案的抽取快取，然後重新開啟並從頭抽取一次。",
                 root.display()
             )
         } else {
             format!(
-                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, and opens the repository again. Earlier extractions are still reused where nothing changed.",
+                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, clears the repository's cached extractions, and opens it again, extracting it afresh.",
                 root.display()
             )
         })
@@ -289,6 +291,7 @@ async fn rewrite(app: &AppHandle) -> Result<(), String> {
     // On the start page, which shows what the setup is doing.
     show_start(app);
     setup::rewrite_definitions(app, &root, |text| status(app, text)).await?;
+    cache::clear_extractions(&root)?;
     open(app, &root).await
 }
 

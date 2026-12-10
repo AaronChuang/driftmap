@@ -65,15 +65,15 @@ impl Runner {
         let definition_digest = self.definition_digest(definition, program)?;
         *self.current.lock().expect("revision lock") = examined.repository.clone();
         let files_only = self.files_only(definition);
-        // A toolchain's run on the working tree also depends on ignored files
-        // (installed dependencies, generated code) its identity can't see.
+        // A toolchain's run on the working tree also depends on ignored files (`reusable`).
+        let reusable = Self::reusable(examined, definition, files_only);
         // An observed extraction is never reused silently.
         let observed = determinism(definition) == projections_extractor_sdk::Determinism::Observed;
         // Nor are build outputs, which the examined tree doesn't hold.
         let built = !super::build_outputs::declared(definition).is_empty();
         // Nor is a run that skips its prepare steps, for want of --trust.
         let skips = self.skips_preparation(program, definition, files_only)?;
-        let key = (self.cache.is_some() && !observed && !built && !skips && (files_only || examined.is_commit()))
+        let key = (self.cache.is_some() && !observed && !built && !skips && reusable)
             .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes

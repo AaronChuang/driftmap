@@ -119,8 +119,12 @@ impl Runner {
     /// working tree's lockfiles it borrows. The steps come from the environment
     /// file in `program` (the definition revision).
     pub(super) fn dependencies(&self, examined: &Revision, program: &Revision, definition: &Value, files_only: bool) -> Result<Value> {
-        if files_only || !examined.is_commit() {
+        if files_only {
             return Ok(Value::Null);
+        }
+        // A run on the working tree reads what is installed there, which its lockfiles stand for.
+        if !examined.is_commit() {
+            return self.borrowed_dependencies();
         }
         // A command that only reads files depends on nothing prepared; an upstream it builds on that reads a
         // checkout depends on what is prepared or installed for it, as its own run does.
@@ -152,6 +156,18 @@ impl Runner {
             let keys = self.prepare_keys(examined, &install.environment)?;
             return Ok(json!({"installed": keys}));
         }
+        self.borrowed_dependencies()
+    }
+
+    /// Whether an extraction may be reused, its other conditions aside. A toolchain's run on the working tree also
+    /// depends on ignored files (installed dependencies, generated code) its identity can't see: a built-in's is reused,
+    /// keyed by the working tree's lockfiles as well ([`Runner::dependencies`]), and a custom program's never is.
+    pub(super) fn reusable(examined: &Revision, definition: &Value, files_only: bool) -> bool {
+        files_only || examined.is_commit() || definition["extractor"].is_string()
+    }
+
+    /// What a run that borrows the working tree's installed dependencies depends on: its lockfiles' contents.
+    fn borrowed_dependencies(&self) -> Result<Value> {
         let root = self.repository_root()?;
         let lockfiles = self.working_lockfiles()?;
         // What the run reads through them: a linked lockfile's target's content, not its link.
