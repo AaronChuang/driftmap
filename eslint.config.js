@@ -81,7 +81,6 @@ export default defineConfig(
       'packages/renderers/archify/src/pane.tsx',
       'packages/renderers/archify/src/panels.tsx',
       'packages/renderers/archify/src/path.ts',
-      'packages/renderers/archify/src/sequence.ts',
       'packages/renderers/archify/src/source.ts',
       'packages/renderers/archify/src/summary-view.tsx',
       'packages/renderers/archify/src/summary.ts',

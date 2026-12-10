@@ -58,3 +58,47 @@ export const focusColumn = 2
 export const besideColumns = [1, 3]
 /** Columns from the middle outward, the order a row's types take them in. */
 export const outwardColumns = [2, 1, 3, 0, 4]
+
+// sequence-model.ts, sequence.ts
+
+/** How deep a sequence diagram follows calls, and how many messages it draws at most. */
+export const sequenceDepth = 10
+export const sequenceMessageLimit = 80
+/** Where steps without a call order go: after every call, in the extraction's order. */
+export const lateStepOrder = 1e6
+/** How many members a check for a changed flow looks at, at most. */
+export const flowChangeLimit = 5000
+
+// sequence.ts
+
+/** Where the first message is, how far apart messages are, and the room under the last, in px. */
+export const firstMessageY = 160
+export const messageSpacing = 34
+export const diagramFoot = 90
+/** A participant's column width, the room around the columns, and the smallest the diagram is drawn, in px. */
+export const columnWidth = 210
+export const sequenceMargin = 100
+export const minSequenceWidth = 920
+export const minSequenceHeight = 480
+/** How far a bar starts above its first message and ends below its last: the entry's, and the others', in px. */
+export const rootBarLead = 8
+export const barLead = 4
+export const rootBarTail = 8
+export const barTail = 6
+
+// sequence-labels.ts
+
+/** About how many characters of a note fit on a line between two lifelines, how tall a line is, and the room around it. */
+export const noteLineCharacters = 36
+export const noteLineHeight = 11
+export const notePadding = 6
+/** The longest a message label and a statement's label are before they are clipped. */
+export const messageLabelLength = 48
+export const sqlLabelLength = 40
+
+// sequence-fit.ts
+
+/** How many times a participant's name is shortened before Archify's complaint is thrown. */
+export const fitParticipantAttempts = 40
+/** How many characters each shortening takes off a participant's name. */
+export const labelTrim = 2
