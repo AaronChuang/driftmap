@@ -23,6 +23,25 @@ comparison, added, modified and removed types, members and relationships carry
 Archify's change marks. A click on a type in the diagram highlights its
 relationships and offers to focus on it.
 
+### Possibly unused code
+
+The class diagram points out code nothing in the model reaches, as a hint to
+check rather than a verdict: the model sees calls, reads and writes in the
+project's own code, not reflection, configuration or callers outside it.
+
+- **Members**: a private or internal member that no call, request, read, write
+  or assignment reaches is drawn dimmed (the toolbar's switch turns it off and
+  says how many are drawn). Constructors, entries, members a framework calls by
+  name (Go's `init` and `main`, Java serialization hooks, Python's `__dunder__`
+  methods, Angular's `ng…` hooks), members declared in a supertype, and members
+  with an annotation or decorator other than the neutral ones (`Override`,
+  `Deprecated` and the like) are never counted.
+- **Types**: a type that no other type calls, reads, refers to in a member's
+  signature or type, or implements an interface for, is tagged "未被引用？" in
+  the list, which can show only those. Modules, decorators, annotated types,
+  implementations of a referenced interface and types with entries or
+  convention-named methods are left out.
+
 ## Sequence diagram
 
 The list holds the model's entries (web actions, hosted services and page
@@ -92,12 +111,35 @@ every diagram that draws it. The detail links to the type's class diagram, its
 namespace in the architecture diagram and the entries whose flow passes through
 it, and lists its members (changed ones first); a member's declaration is read
 from the host at the revision shown, as a line diff where the versions differ,
-with its file and line.
+with its file and line. The detail also opens the whole file the type is
+declared in, scrolled to its declaration, as the file's line diff in a
+comparison (the first 2,000 lines, the most the host reads at once).
 
 Every change of diagram, or of what one centres on (a list, a link from the
 detail, drilling down, setting a focus), is a step the toolbar's back button
 returns from, naming the diagram and what it centred on; picking a card is not a
 step.
+
+## Reading a large diagram
+
+Every diagram opens fitted to the pane and centred. It zooms from 10% to 300%
+with the toolbar's buttons, the keys `+`, `-` and `0` (back to fitted), or
+⌘/Ctrl with the wheel or a pinch around the pointer, and moves with a mouse drag
+in any direction. While less than 60% of it is in view, a minimap (which a
+toolbar button hides) shows where the view is and moves it with a click or drag.
+A card's name cut short is shown whole beside the pointer while it is over the
+card, and names in the lists and the detail wrap where their words meet
+(`OrderService` after `Order`, a path after a `/`).
+
+A picked card offers two more actions: zooming onto it and the cards it is
+joined to, and tracing a route from it to another card picked next, along the
+lines where it can, against them where it can't, and either way as a last
+resort; the route's cards are named in a line above the diagram until it is
+cleared (`Esc`).
+
+The list and the detail beside the diagram can each be hidden and dragged wider
+or narrower; their widths and whether they are hidden are remembered per
+browser.
 
 ## Archify inside the renderer
 
