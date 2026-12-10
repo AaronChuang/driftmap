@@ -7,7 +7,14 @@ use anyhow::Result;
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
+mod split;
+
 pub const ID: &str = "typescript-public-api";
+
+/// How this extractor reads a package's public API from its `package.json`, for proposing definitions without running
+/// it (`projections explore`, through the catalog's `candidacy`): the rules its Node helper applies, pinned to it by
+/// shared cases.
+pub use projections_extractor_typescript_support::manifest;
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -67,7 +74,10 @@ pub fn collect(cx: &Context) -> Result<Value> {
     match projections_extractor_typescript_support::present_inputs(cx)? {
         // Present, also when the definition declares no paths and the helper finds the project.
         Some(request) => {
-            let mut extraction = projections_extractor_typescript_support::node_helper_with(cx, &request)?;
+            // A grouped definition that runs out of heap at this revision reads its packages one at a time.
+            let mut extraction = split::collect_grouped(&request, projections_extractor_sdk::apart::reading_apart(), |only| {
+                projections_extractor_typescript_support::node_helper_reading(cx, &request, only)
+            })?;
             extraction["presence"] = json!("present");
             Ok(extraction)
         }

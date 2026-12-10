@@ -14,6 +14,7 @@ import {TriggerCard} from '../node_modules/.cache/test/trigger.js'
 import {straighten} from '../node_modules/.cache/test/straighten.js'
 import {changesFirst} from '../node_modules/.cache/test/order.js'
 import {direction} from '../node_modules/.cache/test/direction.js'
+import {changedLinkEnds} from '../node_modules/.cache/test/arrows.js'
 import {valueText} from '../node_modules/.cache/test/runs.js'
 
 const engine = createNativeEngine()
@@ -295,6 +296,36 @@ test('with highlighting off the diff still marks a change, its hue faded to neut
   )
 })
 
+test('a removed trigger’s filters are removed with it, and an added one’s arrive with it, signed on the event alone', async () => {
+  const before = fixture('publish/before')
+  const after = fixture('publish/after')
+  const model = comparisonModel(before, after, await engine.compare(before, after))
+  const props = {
+    model,
+    comparing: true,
+    diff: true,
+    progress: 1,
+    highlighting: 1,
+    emphasis: () => 1,
+    selectedId: null,
+    onSelect: () => undefined,
+    controls: {},
+  }
+  const frame = {props, side: 'diff', comparing: true, strength: () => 1}
+  const markup = renderToStaticMarkup(createElement(TriggerCard, {row: model.entities.find(item => item.id === 'trigger:on'), frame}))
+  const marked = tag => [...markup.matchAll(new RegExp(`<${tag} class="pk-value-mark"[^>]*>(.*?)</${tag}>`, 'gu'))].map(match => match[1])
+  // A mark's visible text: the runs between its tags, less the words said only to assistive technology.
+  const text = html =>
+    [...`${html}<`.matchAll(/>([^<]+)</gu)]
+      .map(match => match[1])
+      .filter(run => !/^(?:Removed|Added): $/u.test(run))
+      .join('')
+  assert.deepEqual(marked('del').map(text), ['−push', 'paths', 'crates/**', 'Cargo.toml', 'tags', 'v*'])
+  assert.deepEqual(marked('ins').map(text), ['+release', 'types', 'published'])
+  // Only the events carry a sign: their filters are drawn as their content, not as changes of their own.
+  assert.equal(markup.match(/pk-value-sign/gu)?.length, 2)
+})
+
 test('a matrix diff says in words which runs and values leave', async () => {
   const before = fixture('matrix/before')
   const after = fixture('matrix/after')
@@ -532,4 +563,14 @@ test('a service reads as the image it runs, each port and each variable, so a ne
   const markup = card({before, after})
   assert.match(markup, /postgres:14/u)
   assert.match(markup, /postgres:15/u)
+})
+
+test('the jobs a changed need joins are read as changed with it', () => {
+  const row = status => ({id: status, status, before: status === 'added' ? undefined : {}, after: status === 'removed' ? undefined : {}})
+  const link = (from, to, status, part) => ({row: row(status), key: `${from}->${to}`, from, to, ...(part ? {part} : {})})
+  const links = [link('build', 'test', 'unchanged'), link('test', 'deploy', 'added'), link('lint', 'build', 'unchanged', 'before')]
+  assert.deepEqual([...changedLinkEnds(links, true)].toSorted(), ['build', 'deploy', 'lint', 'test'])
+  assert.deepEqual([...changedLinkEnds([link('build', 'test', 'unchanged')], true)], [])
+  // One revision draws no changes.
+  assert.deepEqual([...changedLinkEnds(links, false)], [])
 })

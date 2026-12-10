@@ -16,7 +16,13 @@ fn git(root: &Path, args: &[&str]) {
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?} exited with {}: {}{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
 }
 
 fn repository(manifest: Option<&str>) -> tempfile::TempDir {
@@ -128,6 +134,37 @@ fn the_go_starter_runs_as_scaffolded() {
     }
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
     assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+}
+
+#[test]
+fn the_swift_starter_runs_as_scaffolded() {
+    let repo = repository(Some("Package.swift"));
+    let root = repo.path();
+    fs::write(
+        root.join("Package.swift"),
+        "// swift-tools-version:5.9\nimport PackageDescription\n\nlet package = Package(name: \"Fixture\")\n",
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    // Package.swift selects Swift, which has no extractor SDK: the starter speaks the protocol itself.
+    succeed(cli(root, &["init", "layout", "--no-skill"]));
+    let definition = read(root, ".github/projections/layout.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!(["swift", ".github/projections/layout/extract.swift"])
+    );
+    // The compiler finds its toolchain, SDK and module cache from these.
+    let granted = definition["execution"]["environment"].as_array().unwrap();
+    for name in ["HOME", "LOCALAPPDATA", "DEVELOPER_DIR", "SDKROOT"] {
+        assert!(granted.contains(&json!(name)), "{name}: {definition}");
+    }
+    if Command::new("swift").arg("--version").output().is_err() {
+        eprintln!("skipping the Swift starter's run: swift is not on PATH");
+        return;
+    }
+    let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+    assert_eq!(saved["extraction"]["entities"][0]["data"]["files"], json!(1), "{saved}");
 }
 
 fn read(root: &Path, path: &str) -> Value {
@@ -419,6 +456,99 @@ fn doctor_and_check_warn_when_a_renderer_package_is_not_this_version() {
     assert!(
         message.contains("npm pkg delete \"dependencies.@githubnext/projections\""),
         "{warning}"
+    );
+}
+
+/// A renderer package on another SDK is told the tarball of the matching SDK this machine has: the one
+/// `PROJECTIONS_RENDERER_PACKAGES` holds, or the one shipped in the `packages` directory beside the executable, as the
+/// rolling `cli-main` build ships it. It copies it into its `vendor/` directory and installs it from there.
+#[test]
+fn check_names_the_matching_sdk_tarball_this_machine_has() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    succeed(cli(
+        root,
+        &["init", "flags", "--extractor", "workspace-dependencies", "--renderer", "custom"],
+    ));
+    let path = ".github/projections/flags/renderer/package.json";
+    let mut manifest = read(root, path);
+    manifest["dependencies"]["@githubnext/projections-sdk"] =
+        json!("https://github.com/githubnext/projections/releases/download/v0.3.6/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let file = format!("githubnext-projections-sdk-{}.tgz", env!("CARGO_PKG_VERSION"));
+    let warning = |projections: &Path, packages: Option<&Path>| -> String {
+        let mut command = Command::new(projections);
+        command
+            .args(["check", "-p", "flags", "--no-render", "--json"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("PROJECTIONS_RENDERER_PACKAGES");
+        if let Some(packages) = packages {
+            command.env("PROJECTIONS_RENDERER_PACKAGES", packages);
+        }
+        let check: Value = serde_json::from_slice(&command.output().unwrap().stdout).unwrap();
+        let steps = check["projections"][0]["steps"].as_array().unwrap();
+        let step = steps
+            .iter()
+            .find(|step| step["id"] == "renderer-package")
+            .unwrap_or_else(|| panic!("{steps:?}"));
+        step["message"].as_str().unwrap().to_owned()
+    };
+
+    // A renderer init scaffolded from such a pack overrides the SDK too, which npm would hold to: the fix drops it.
+    manifest["overrides"]["@githubnext/projections-sdk"] = json!("file:vendor/githubnext-projections-sdk-0.3.6.tgz");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    let packs = tempfile::tempdir().unwrap();
+    let packs = projections_extractor_sdk::canonical(packs.path()).unwrap();
+    fs::write(packs.join(&file), "").unwrap();
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(&packs));
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball in PROJECTIONS_RENDERER_PACKAGES) into .github/projections/flags/renderer/vendor/, then run npm pkg delete \"overrides.@githubnext/projections-sdk\" && npm install ./vendor/{file} there",
+            packs.join(&file).display()
+        )),
+        "{message}"
+    );
+    manifest["overrides"].as_object_mut().unwrap().remove("@githubnext/projections-sdk");
+    fs::write(root.join(path), manifest.to_string()).unwrap();
+    // A relative directory with nothing packed yet is where this run found it, quoted for the shell.
+    let message = warning(Path::new(env!("CARGO_BIN_EXE_projections")), Some(Path::new("sdk packs")));
+    let destination = message
+        .split_once("--pack-destination '")
+        .and_then(|(_, rest)| rest.split_once("' in the checkout this projections was built from, then copy "))
+        .map(|(destination, _)| Path::new(destination).to_path_buf())
+        .unwrap_or_else(|| panic!("{message}"));
+    // As the run saw its working directory, which may be spelled differently (Windows' short names).
+    assert!(destination.is_absolute(), "{message}");
+    assert_eq!(destination.file_name().unwrap(), "sdk packs", "{message}");
+    assert_eq!(
+        projections_extractor_sdk::canonical(destination.parent().unwrap()).unwrap(),
+        projections_extractor_sdk::canonical(root).unwrap(),
+        "{message}"
+    );
+    assert!(
+        message.contains(&format!(
+            "so pack it into {} first with npm pack --workspace packages/sdk",
+            destination.display()
+        )),
+        "{message}"
+    );
+
+    // A build shipped with its SDK beside it, copied out of the checkout it was built in.
+    let shipped = tempfile::tempdir().unwrap();
+    let shipped = projections_extractor_sdk::canonical(shipped.path()).unwrap();
+    let projections = shipped.join(Path::new(env!("CARGO_BIN_EXE_projections")).file_name().unwrap());
+    fs::copy(env!("CARGO_BIN_EXE_projections"), &projections).unwrap();
+    fs::create_dir_all(shipped.join("packages")).unwrap();
+    fs::write(shipped.join("packages").join(&file), "").unwrap();
+    let message = warning(&projections, None);
+    assert!(
+        message.contains(&format!(
+            "so copy {} (the SDK tarball shipped beside this projections) into .github/projections/flags/renderer/vendor/, then run npm install ./vendor/{file} there",
+            shipped.join("packages").join(&file).display()
+        )),
+        "{message}"
     );
 }
 
@@ -1035,6 +1165,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     let repo = repository(None);
     let root = repo.path();
     fs::write(root.join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
+    fs::write(root.join("m.go"), "package m\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
@@ -1049,7 +1180,7 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     // Type-checking with a cold build cache outlasts the static 30 s: the extractor's own default gives it longer, and
     // explore shows it without writing it into the definition.
     assert!(go["definition"]["execution"]["timeoutMs"].is_null(), "{go}");
-    assert_eq!(go["timeoutMs"], 240000);
+    assert_eq!(go["timeoutMs"], 600000);
     succeed(cli(root, &["adopt", "go-public-api", "--bookmarks", "0"]));
     let written: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/go-public-api.json")).unwrap()).unwrap();
     assert_eq!(written["execution"]["environment"], grants);
@@ -1079,6 +1210,7 @@ fn explore_proposes_go_public_api_for_a_module_below_the_root() {
     let root = repo.path();
     fs::create_dir_all(root.join("samples/golang-api")).unwrap();
     fs::write(root.join("samples/golang-api/go.mod"), "module example.com/api\n\ngo 1.24\n").unwrap();
+    fs::write(root.join("samples/golang-api/api.go"), "package api\n").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let go = |root: &Path| -> Vec<Value> {
@@ -1110,6 +1242,7 @@ fn explore_proposes_a_tagged_go_module_below_a_root_program_before_it() {
     for (path, text) in [
         ("go.mod", "module example.com/server\n\ngo 1.24\n"),
         ("main.go", "package main\n\nfunc main() {}\n"),
+        ("api/types.go", "package api\n"),
         ("sdk/go.mod", "module example.com/server/sdk\n\ngo 1.24\n"),
         ("sdk/sdk.go", "package sdk\n"),
         ("tools/go.mod", "module example.com/server/tools\n\ngo 1.24\n"),
@@ -1299,6 +1432,7 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     for (path, text) in [
         ("go.mod", "module example.com/cli\n\ngo 1.24\n"),
         ("main.go", "package main\n\nfunc main() {}\n"),
+        ("client/client.go", "package client\n"),
         ("script/mock/go.mod", "module example.com/cli/script/mock\n\ngo 1.24\n"),
         ("tools/lint/go.mod", "module example.com/cli/tools/lint\n\ngo 1.24\n"),
     ] {
@@ -1609,6 +1743,56 @@ fn a_candidate_is_shown_and_compared_before_it_is_adopted() {
     assert!(!stderr.contains("work tree") && !stderr.contains(adopt), "{stderr}");
 }
 
+#[test]
+fn an_invalid_definition_file_named_with_p_is_an_error_and_never_falls_back_to_a_candidate() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = "on: push\njobs:\n  build:\n    runs-on: x\n";
+    fs::write(root.join(".github/workflows/ci.yml"), workflow).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join(".github/workflows/ci.yml"),
+        format!("{workflow}  test:\n    runs-on: x\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test"]);
+    // The working tree, not yet committed, defines the candidate's ID with a definition that fails validation: explore
+    // proposes the same ID, which the commands must never fall back to.
+    let id = "github-actions-jobs-ci";
+    let file = format!(".github/projections/{id}.json");
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let definition = json!({"id": id, "title": "CI jobs", "extractor": "github-actions-jobs", "renderer": "dag",
+        "inputs": {"workflowPath": ".github/workflows/ci.yml"}, "comparator": "ci"});
+    fs::write(root.join(&file), format!("{definition:#}\n")).unwrap();
+
+    for command in [
+        &["compare", "HEAD~1..HEAD", "-p", id][..],
+        &["show", "HEAD~1", "-p", id],
+        &["show", "-p", id],
+        &["enforce", "-p", id],
+    ] {
+        let output = cli(root, &[command, &["--json"]].concat());
+        assert!(!output.status.success(), "{command:?} succeeded");
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Only the error: nothing was extracted.
+        let document: Value = serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{command:?}: {error}: {stdout}"));
+        assert_eq!(document["format"], "projections.error", "{command:?}: {document}");
+        let error = &document["error"];
+        assert_eq!(error["code"], "INVALID_DEFINITION", "{command:?}: {error}");
+        let diagnostic = &error["diagnostics"][0];
+        assert_eq!(diagnostic["path"], file.as_str(), "{command:?}: {error}");
+        assert_eq!(diagnostic["pointer"], "/comparator", "{command:?}: {error}");
+        assert!(
+            stderr.contains(&format!("INVALID_DEFINITION /comparator at {file}:")),
+            "{command:?}: {stderr}"
+        );
+        assert!(!stderr.contains("isn't adopted here"), "{command:?}: {stderr}");
+    }
+}
+
 fn merge(root: &Path, branch: &str, number: u32, title: &str, change: impl FnOnce()) {
     git(root, &["checkout", "--quiet", "-b", branch]);
     change();
@@ -1657,7 +1841,16 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     };
     assert_eq!(cell(0)["status"], "unchanged");
     assert_eq!(cell(1)["status"], "changed");
-    assert_eq!(cell(1)["counts"]["added"].as_u64().map(|count| count > 0), Some(true));
+    assert_eq!(cell(1)["counts"]["entities"]["added"].as_u64().map(|count| count > 0), Some(true));
+    // The new table, its column and its primary key, and the key constraining the column; the two `contains`
+    // relationships placing the column and the key in the table are counted with them, never on their own.
+    assert_eq!(
+        cell(1)["counts"],
+        json!({"entities": {"added": 3}, "relationships": {"added": 1}}),
+        "{}",
+        cell(1)
+    );
+    assert_eq!(cell(1)["changes"], 4, "{}", cell(1));
     assert!(cell(1)["steps"].as_u64().unwrap() >= 1);
     let text = succeed(cli(root, &["explore", "--sweep", "-p", "prisma-schema"]));
     // #8 only touched the README: outside its relevance hints, it checks them rather than counting toward its signal.
@@ -1755,16 +1948,14 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
-    // Adopt sweeps the rest of a wider range for its bookmarks, and reports its progress as explore --sweep does, for
-    // only the changes it sweeps.
+    // A wider range: the second sweep kept its result for #8 beside the first's for #7, so adopt sweeps nothing.
     let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
-    let progress: Vec<&str> = stderr.lines().filter(|line| line.starts_with("Swept ")).collect();
-    assert_eq!(progress, ["Swept 1 of 1 change"], "{stderr}");
-    let partly = "Reused the latest `explore --sweep` results for prisma-schema on 1 of 2 changes, and swept the other 1";
-    assert_eq!(adopted["notes"], json!([partly]), "{adopted}");
-    assert!(stderr.contains(&format!("projections: note: {partly}\n")), "{stderr}");
+    assert!(!stderr.contains("Swept "), "{stderr}");
+    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -1813,6 +2004,121 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
     assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+}
+
+#[test]
+fn adopt_counts_failed_changes_as_failures_not_as_no_change() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    let manifest = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n";
+    fs::write(root.join("Cargo.toml"), manifest).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // Cargo can't read the manifest #7 leaves, so #7 and #8 fail; #9 changes no dependency.
+    merge(root, "break", 7, "Break the manifest", || {
+        fs::write(root.join("Cargo.toml"), "[package\n").unwrap()
+    });
+    merge(root, "fix", 8, "Fix the manifest", || {
+        fs::write(root.join("Cargo.toml"), manifest).unwrap()
+    });
+    merge(root, "comment", 9, "Comment the manifest", || {
+        fs::write(root.join("Cargo.toml"), format!("# The probe crate\n{manifest}")).unwrap()
+    });
+    let cargo = std::path::PathBuf::from(std::env::var("CARGO").unwrap());
+    let path = std::env::join_paths(
+        std::iter::once(cargo.parent().unwrap().to_path_buf()).chain(std::env::split_paths(&std::env::var("PATH").unwrap())),
+    )
+    .unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(notes.contains("cargo-dependencies has no bookmarks: it failed on 2 of "), "{notes}");
+    assert!(notes.contains("), and showed no change on the other 1"), "{notes}");
+    assert!(!notes.contains("showed no change in"), "{notes}");
+}
+
+#[test]
+#[cfg(unix)]
+fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/lib.rs"), "").unwrap();
+    // Each change adds a local crate as a dependency, so Cargo needs no network.
+    let manifest = |dependencies: &[&str]| {
+        let mut text = "[package]\nname = \"probe\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dependencies]\n".to_owned();
+        for name in dependencies {
+            text.push_str(&format!("{name} = {{ path = \"{name}\" }}\n"));
+        }
+        text
+    };
+    let add = |dependencies: &[&str]| {
+        let name = dependencies.last().unwrap();
+        fs::create_dir_all(root.join(name).join("src")).unwrap();
+        fs::write(root.join(name).join("src/lib.rs"), "").unwrap();
+        fs::write(
+            root.join(name).join("Cargo.toml"),
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"),
+        )
+        .unwrap();
+        fs::write(root.join("Cargo.toml"), manifest(dependencies)).unwrap();
+    };
+    fs::write(root.join("Cargo.toml"), manifest(&[])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "one", 7, "Add one", || add(&["one"]));
+    merge(root, "two", 8, "Add two", || add(&["one", "two"]));
+    // cargo-dependencies runs Cargo, so it is environmental: a `cargo` first on PATH counts its runs.
+    let cache = tempfile::tempdir().unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let log = bin.path().join("runs.log");
+    let cargo = bin.path().join("cargo");
+    fs::write(
+        &cargo,
+        format!(
+            "#!/bin/sh\necho run >> '{}'\nexec '{}' \"$@\"\n",
+            log.display(),
+            std::env::var("CARGO").unwrap()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.path().display(), std::env::var("PATH").unwrap());
+    let runs = || fs::read_to_string(&log).map_or(0, |text| text.lines().count());
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .env("PATH", &path)
+            .output()
+            .unwrap()
+    };
+    succeed(run(&["explore", "--sweep", "--json", "--trust", "-p", "cargo-dependencies"]));
+    let swept = runs();
+    assert!(swept > 0, "the sweep ran Cargo");
+    // Its kept results aren't reused, but the sweep's extractions are: adopt extracts nothing again.
+    let output = run(&["adopt", "cargo-dependencies", "--trust", "--dry-run", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
+    assert_eq!(runs(), swept, "{stderr}");
+    assert!(
+        stderr.contains("extracting only what wasn't cached in this same environment"),
+        "{stderr}"
+    );
+    assert!(adopted["bookmarked"].to_string().contains("cargo-dependencies-pr-"), "{adopted}");
 }
 
 #[test]
@@ -2022,7 +2328,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     let note = swept["notes"][0].as_str().unwrap();
     assert!(
         note.starts_with("Each projection sampled up to 1 of the 2 changes since 20")
-            && note.ends_with("Z (--since 1d), spread across those that touched its files"),
+            && note.ends_with("Z (--since 1d), people's changes before bots', spread across those that touched its files"),
         "{swept}"
     );
     // Adopt looks across the same window.
@@ -2113,7 +2419,17 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(!output.status.success());
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let row = &swept["projections"][0];
-    assert_eq!((row["status"].as_str(), row["failed"].as_u64()), (Some("ready"), Some(2)), "{row}");
+    // Every extraction failed, so it can't run here: blocked, with its first error, never a signal.
+    assert_eq!(
+        (row["status"].as_str(), row["failed"].as_u64()),
+        (Some("blocked"), Some(2)),
+        "{row}"
+    );
+    assert_eq!(
+        (row["error"].as_str(), row.get("signal")),
+        (Some("cannot read the schema"), None),
+        "{row}"
+    );
     // A failed cell says why in the extractor's own words, not only how it exited.
     assert_eq!(swept["cells"][0]["error"], "cannot read the schema", "{swept}");
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -2138,6 +2454,86 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
     let error = swept["cells"][0]["error"].as_str().unwrap();
     assert!(error.contains("timed out") && error.contains("execution.timeoutMs"), "{error}");
+}
+
+/// A spring-di sweep of a Spring Boot application whose context can't reach its database (#676): every extraction
+/// fails with the helper's diagnosis, not with what the application logged before it, cut to its end, or the compiler
+/// warnings and notes the build wrote, which come after it (a synthetic JDK and Gradle wrapper write what the real
+/// ones do).
+#[test]
+#[cfg(unix)]
+fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() {
+    use std::os::unix::fs::PermissionsExt;
+    let executable = |path: &Path, script: &str| {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, script).unwrap();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    let diagnosis = "com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). spring-di starts the application without its services: no Docker Compose, migrations or SQL scripts. Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.";
+    let jdk = tempfile::tempdir().unwrap();
+    executable(&jdk.path().join("bin/javac"), "#!/bin/sh\nexit 0\n");
+    executable(
+        &jdk.path().join("bin/java"),
+        &format!(
+            "#!/bin/sh\ncat >&2 <<'EOF'\n\
+             2026-12-08T10:00:00.000Z ERROR 1 --- [main] o.s.boot.SpringApplication : Application run failed\n\
+             org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'client'\nEOF\n\
+             i=0; while [ $i -lt 100 ]; do printf '\\tat com.example.Client.connect(Client.java:%s)\\n' $i >&2; i=$((i+1)); done\n\
+             cat >&2 <<'EOF'\nCaused by: java.net.ConnectException: Connection refused\n\n\
+             Projections.Spring failure:\n{diagnosis}\nEOF\nexit 1\n"
+        ),
+    );
+    let repo = repository(None);
+    let root = repo.path();
+    executable(
+        &root.join("gradlew"),
+        concat!(
+            "#!/bin/sh\n",
+            "for argument in \"$@\"; do\n",
+            "  case \"$argument\" in -Pprojections.output=*) printf '/deps/spring-boot.jar\\n/build/classes\\n' > \"${argument#*=}\" ;; esac\n",
+            "done\n",
+            "echo 'src/main/java/com/example/Client.java:31: warning: Not generating getKey(): A method with that name already exists' >&2\n",
+            "echo 'Note: Recompile with -Xlint:deprecation for details.' >&2\n",
+            "echo '2 warnings' >&2\n",
+        ),
+    );
+    fs::write(root.join("build.gradle"), "plugins { id 'java' }\n").unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(
+        root.join(".github/projections/beans.json"),
+        serde_json::to_vec(&json!({"id": "beans", "extractor": "spring-di", "renderer": "dependency-injection",
+            "execution": {"environment": ["JAVA_HOME"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let source = root.join("src/main/java/com/example/App.java");
+    fs::create_dir_all(source.parent().unwrap()).unwrap();
+    for (number, message) in ["Start", "Change (#1)", "Change (#2)"].iter().enumerate() {
+        fs::write(&source, format!("package com.example;\n// {number}\nclass App {{}}\n")).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", message]);
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["explore", "--sweep", "--json", "--trust", "-p", "beans"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("JAVA_HOME", jdk.path())
+        .env("PROJECTIONS_CACHE_DIR", cache.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let swept: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let reported = format!("Extractor spring-di: {diagnosis}");
+    assert_eq!(swept["cells"][0]["error"], reported, "{swept}");
+    assert_eq!(swept["cells"][0]["reason"], reported, "{swept}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains(&format!(
+            "Every extraction failed (2 of 2), so this sweep shows nothing. The first, beans: {reported}\n"
+        )),
+        "{stderr}"
+    );
 }
 
 /// A linear history of seven revisions, and two projections: `slow`, whose
@@ -2311,8 +2707,10 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
     assert!(!stderr.contains("timed out on 3 consecutive"), "{stderr}");
 }
 
+/// Without a browser to draw a change, adopt can't ask what its picture draws, so it judges the change by the items it
+/// changes (`snapshot.rs` has the case where the picture says).
 #[test]
-fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
+fn adopting_without_a_browser_passes_over_a_change_with_too_many_changed_items() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("prisma")).unwrap();
@@ -2320,21 +2718,23 @@ fn adopting_passes_over_a_change_too_large_to_read_for_the_next() {
     fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
+    let posts = format!("{schema}model Post {{\n  id Int @id\n}}\n");
     merge(root, "posts", 7, "Add posts", || {
-        fs::write(
-            root.join("prisma/schema.prisma"),
-            format!("{schema}model Post {{\n  id Int @id\n}}\n"),
-        )
-        .unwrap();
+        fs::write(root.join("prisma/schema.prisma"), &posts).unwrap();
     });
     // A generated schema: far more models than a picture can show readably.
     merge(root, "generated", 8, "Generate tables", || {
         let generated: String = (0..250).map(|index| format!("model Table{index} {{\n  id Int @id\n}}\n")).collect();
-        let current = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
-        fs::write(root.join("prisma/schema.prisma"), format!("{current}{generated}")).unwrap();
+        fs::write(root.join("prisma/schema.prisma"), format!("{posts}{generated}")).unwrap();
     });
 
-    let output = cli(root, &["adopt", "prisma-schema", "--bookmarks", "1", "--json"]);
+    let output = Command::new(env!("CARGO_BIN_EXE_projections"))
+        .args(["adopt", "prisma-schema", "--bookmarks", "1", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PROJECTIONS_BROWSER", root.join("no-browser"))
+        .output()
+        .unwrap();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     // The most-changed readable change is bookmarked instead.
@@ -2875,12 +3275,19 @@ fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projectio
     assert!(text.contains("#2 (") && text.contains(", bot update)"), "{text}");
 }
 
+/// A bump in `swept_repository`'s schema, as a bot's regenerating it would make, for a change the sweep samples.
+fn bump_schema(root: &Path) {
+    let schema = fs::read_to_string(root.join("prisma/schema.prisma")).unwrap();
+    fs::write(root.join("prisma/schema.prisma"), format!("// Generated by b 2.1.0\n{schema}")).unwrap();
+}
+
 #[test]
 fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
     let repo = swept_repository();
     let root = repo.path();
     git(root, &["checkout", "--quiet", "-b", "bump"]);
-    fs::write(root.join("README.md"), "# Docs, bumped\n").unwrap();
+    // It touches the schema, so the sweep samples it: people's changes come first only among those outside its hints.
+    bump_schema(root);
     let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
     git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
     git(root, &["checkout", "--quiet", "-"]);
@@ -2904,9 +3311,36 @@ fn a_merged_pull_request_is_a_bot_change_by_its_author_not_its_merger() {
         .iter()
         .map(|change| (change["number"].clone(), change["bot"].clone()))
         .collect();
-    // #7 changed the schema; #9 is the one change outside its relevance hints it checks them on.
-    assert_eq!(bots, [(json!(9), json!(true)), (json!(7), json!(false))]);
+    // #9 and #7 touch the schema; #8, a person's, is the one change outside its relevance hints it checks them on.
+    assert_eq!(bots, [(json!(9), json!(true)), (json!(8), json!(false)), (json!(7), json!(false))]);
     assert_eq!(swept["changes"][0]["author"], "dependabot[bot]");
+    assert_eq!(swept["botChanges"], 1);
+}
+
+#[test]
+fn a_merged_bot_branch_is_a_bot_change_though_a_maintainer_updated_it() {
+    let repo = swept_repository();
+    let root = repo.path();
+    let branch = "dependabot/npm_and_yarn/b-2.1.0";
+    git(root, &["checkout", "--quiet", "-b", branch]);
+    bump_schema(root);
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-am", "Bump b from 2.0.0 to 2.1.0", dependabot]);
+    // A maintainer fixed up the bump on Dependabot's branch, so its head commit is theirs.
+    fs::write(root.join("README.md"), "# Docs, bumped and fixed\n").unwrap();
+    git(
+        root,
+        &["commit", "--quiet", "-am", "Fix the bump", "--author=Claire <claire@example.com>"],
+    );
+    git(root, &["checkout", "--quiet", "-"]);
+    let subject = format!("Merge pull request #9 from acme/{branch}");
+    git(root, &["merge", "--quiet", "--no-ff", branch, "-m", &subject, "-m", "Bump b"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]))).unwrap();
+    assert_eq!(
+        (&swept["changes"][0]["number"], &swept["changes"][0]["bot"]),
+        (&json!(9), &json!(true))
+    );
+    assert_eq!(swept["changes"][0]["author"], "Claire");
     assert_eq!(swept["botChanges"], 1);
 }
 
@@ -3263,6 +3697,75 @@ fn a_ruby_patchlevel_bump_is_only_a_version() {
     );
 }
 
+/// A Gemfile.lock locking widget-rails at `rails`, which requires widget by `requirement`, at `widget`.
+fn gem_bump_lock(rails: &str, requirement: &str, widget: &str) -> String {
+    format!(
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    widget ({widget})\n    widget-rails ({rails})\n      widget ({requirement})\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  widget-rails\n\nBUNDLED WITH\n   2.5.16\n"
+    )
+}
+
+/// A one-gem bump that only rewrites Gemfile.lock, where the bumped gem's requirement on another gains a lower bound,
+/// only moves versions: the sweep doesn't count it, and adopt doesn't bookmark it.
+#[test]
+fn a_gem_bump_that_tightens_a_lockfile_requirement_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("Gemfile"), "source \"https://rubygems.org\"\ngem \"widget-rails\"\n").unwrap();
+    fs::write(root.join("Gemfile.lock"), gem_bump_lock("0.2.9", "~> 0.1", "0.1.13")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("Gemfile.lock"), gem_bump_lock("0.2.10", "~> 0.1, >= 0.1.14", "0.1.14")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump widget-rails from 0.2.9 to 0.2.10 (#2)"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "bundler-dependencies"]))).unwrap();
+    let cell = &swept["cells"][0];
+    assert_eq!(
+        (cell["status"].as_str(), cell["versionOnly"].as_bool()),
+        (Some("changed"), Some(true)),
+        "{swept}"
+    );
+    assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "bundler-dependencies", "--dry-run", "--json"]))).unwrap();
+    assert_eq!(adopted["bookmarked"], json!([]), "{adopted}");
+}
+
+/// A CI workflow whose build job uses actions/cache at `first`, then actions/checkout at `checkout`, then actions/cache
+/// again at `second`.
+fn cache_workflow(first: &str, second: &str, checkout: &str) -> String {
+    format!(
+        "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/cache@{first}\n      - uses: actions/checkout@{checkout}\n      - run: make\n      - uses: actions/cache@{second}\n"
+    )
+}
+
+/// An action bump that unifies a job's mixed refs to one action (`v5` and `v6` to `v6`) only moves versions, though the
+/// job's steps tally one entry per ref: the sweep doesn't count it. A step added in the same job still counts.
+#[test]
+fn an_action_bump_that_unifies_mixed_refs_is_only_a_version() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/workflows")).unwrap();
+    let workflow = root.join(".github/workflows/ci.yml");
+    fs::write(&workflow, cache_workflow("v5", "v6", "v4")).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(&workflow, cache_workflow("v6", "v6", "v4")).unwrap();
+    git(root, &["commit", "--quiet", "-am", "Bump actions/cache from 5 to 6 (#2)"]);
+    fs::write(&workflow, cache_workflow("v6", "v6", "v5") + "      - run: make test\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Test too"]);
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let projection = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|projection| {
+            projection["projection"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("github-actions-jobs"))
+        })
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(projection["versionOnly"], 1, "{swept}");
+    assert_eq!(projection["changed"], 1, "{swept}");
+}
+
 /// Runs `args` in `root`, sends `signal` once its stderr says it swept its first change, and returns its output.
 #[cfg(unix)]
 fn signalled_midway(root: &Path, args: &[&str], signal: i32) -> Output {
@@ -3347,6 +3850,42 @@ fn an_interrupted_sweep_concludes_nothing() {
     assert!(interrupted.is_match(&stderr), "{stderr}");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(!stdout.contains("Swept 5 recent changes") && !stdout.contains("quiet"), "{stdout}");
+}
+
+/// A sweep stopped partway, or one of another projection, doesn't change the range adopt looks for a projection's
+/// bookmarks across: that of the latest sweep that concluded with it.
+#[test]
+#[cfg(unix)]
+fn adopt_looks_across_the_range_of_the_latest_sweep_that_concluded_with_its_projection() {
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    let script = format!("sleep 1; printf '%s' '{extraction}'");
+    let repo = scripted_repository(&[("slow", &script)], 0, None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut schema = "model User {\n  id Int @id\n}\n".to_owned();
+    for number in 1..=6 {
+        schema.push_str(&format!("model M{number} {{\n  id Int @id\n}}\n"));
+        fs::write(root.join("prisma/schema.prisma"), &schema).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add M{number} (#{number})")]);
+    }
+    succeed(cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]));
+    let adopt = || -> Value { serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap() };
+    let before = adopt();
+    // A sweep of another projection across 5 changes, stopped after the first.
+    let output = signalled_midway(
+        root,
+        &["explore", "--sweep", "--trust", "--concurrency", "1", "--last", "5", "-p", "slow"],
+        libc::SIGINT,
+    );
+    assert_eq!(output.status.code(), Some(130), "{}", String::from_utf8_lossy(&output.stderr));
+    assert_eq!(adopt(), before);
+    // Concluded, it is the latest sweep of slow, not of prisma-schema.
+    succeed(cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "slow"]));
+    let after = adopt();
+    assert!(!after["notes"].to_string().contains("--last"), "{after}");
+    assert_eq!(after, before);
 }
 
 /// A workflow with `jobs`, each one step.
@@ -3554,7 +4093,60 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     assert!(!stderr.contains("Swept "), "{stderr}");
 }
 
-/// A projection sampling changes that aren't next to each other stops on three timeouts running among its own
+/// A workflow added by one of four changes, the only one touching it: swept on every change that touches it, but on
+/// none it could judge, so its signal is unknown, never quiet.
+#[test]
+fn a_projection_whose_only_change_added_it_is_not_judged() {
+    let repo = repository(None);
+    let root = repo.path();
+    let workflows = root.join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("a.yml"), workflow(&["build"])).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    for number in 1..=4 {
+        if number == 2 {
+            fs::write(workflows.join("d.yml"), workflow(&["check", "lint"])).unwrap();
+        } else {
+            fs::write(root.join("README.md"), format!("# {number}\n")).unwrap();
+        }
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Change {number} (#{number})")]);
+    }
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_projections"))
+            .args(args)
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap()
+    };
+    let sweep = |format: Option<&str>| {
+        let mut args = vec!["explore", "--sweep", "--since", "1d", "-p", "github-actions-jobs-d"];
+        args.extend(format);
+        run(&args)
+    };
+    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == "github-actions-jobs-d")
+        .unwrap();
+    assert_eq!(
+        (&row["sampled"], &row["touching"], &row["presence"]["added"], &row["signal"]),
+        (&json!(1), &json!(1), &json!(1), &json!("unknown")),
+        "{row}"
+    );
+    let text = succeed(sweep(None));
+    assert!(
+        text.contains("what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged"),
+        "{text}"
+    );
+    assert!(!text.contains("Never changed") && !text.contains("never changed"), "{text}");
+}
 /// revisions, however many another projection's lie between them; and `execution.scope` is what it reads.
 #[test]
 #[cfg(unix)]
@@ -3636,7 +4228,8 @@ fn a_python_pre_release_bump_is_only_a_version() {
     fs::write(root.join("uv.lock"), uv_lock("0.65b0")).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
-    fs::write(root.join("uv.lock"), uv_lock("0.66b1")).unwrap();
+    // A pre-release of the same minor version: below 1.0, a new minor version is a major upgrade, which counts.
+    fs::write(root.join("uv.lock"), uv_lock("0.65rc1")).unwrap();
     git(root, &["commit", "--quiet", "-am", "Bump starlette (#2)"]);
     let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "-p", "python-dependencies"]))).unwrap();
     let cell = &swept["cells"][0];
@@ -3722,7 +4315,7 @@ fn a_failure_after_a_warning_is_reported_by_its_error() {
     assert!(cell["stderr"].as_str().unwrap().contains("UserWarning: SECRET_KEY"), "{cell}");
     let output = cli(root, &["explore", "--sweep", "--trust", "--last", "1", "-p", "dj"]);
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(text.contains(&format!("  dj: failed 1/1: {error}")), "{text}");
+    assert!(text.contains(&format!("  dj: blocked: {error}")), "{text}");
 }
 
 /// A repository whose `.gitignore` ignores dotfiles (`.*`) would ignore the bookmarks adopt writes: adopt and doctor
@@ -3762,4 +4355,107 @@ fn adopt_and_doctor_warn_when_git_ignores_the_bookmarks() {
     .unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json"]).stdout).unwrap();
     assert!(!flagged(&doctor), "{doctor}");
+}
+
+/// A candidate explore reports an unmet need for (here, a TypeScript package whose own TypeScript isn't installed)
+/// isn't extracted by a sweep: its row is `blocked` with that need. Named with `-p`, it's swept anyway.
+#[test]
+fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |version: &str| {
+        fs::write(
+            root.join("package.json"),
+            format!(r#"{{"name": "lib", "version": "{version}", "types": "src/index.ts", "devDependencies": {{"typescript": "^5.6.0"}}}}"#),
+        )
+        .unwrap();
+    };
+    write("1.0.0");
+    fs::write(
+        root.join("tsconfig.json"),
+        r#"{"compilerOptions": {"strict": true}, "include": ["src"]}"#,
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/index.ts"), "export const one = 1;\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(root.join("src/index.ts"), "export const one = 1;\nexport const two = 2;\n").unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add two (#2)"]);
+
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "typescript-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    assert!(
+        api["needs"].as_array().unwrap().iter().any(|need| need["kind"] == "install"),
+        "{api}"
+    );
+
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(row["error"].as_str().unwrap().contains("isn't installed"), "{row}");
+    assert!(row["error"].as_str().unwrap().contains(&format!("-p {id}")), "{row}");
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+
+    // Its extraction fails without TypeScript, so the sweep reports it as one that failed.
+    let named = cli(root, &["explore", "--sweep", "--json", "-p", id]);
+    let named: Value = serde_json::from_slice(&named.stdout).unwrap();
+    assert!(
+        named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{named}"
+    );
+    // Its failure is told beside the need explore reported, which may be why.
+    let row = &named["projections"][0];
+    assert_eq!(row["status"], "blocked", "{row}");
+    assert!(
+        row["error"]
+            .as_str()
+            .unwrap()
+            .contains("explore reported it needs, which may be why: the repository's own TypeScript isn't installed"),
+        "{row}"
+    );
+    assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+}
+
+#[test]
+fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
+    let root = tempfile::tempdir().unwrap();
+    let text = "You are a careful reviewer. Read the change and say what it does.\n".repeat(40);
+    fs::write(root.path().join("prompt.md"), &text).unwrap();
+    let estimate: Value =
+        serde_json::from_str(&succeed(cli(root.path(), &["tokens", "prompt.md", "--family", "claude", "--json"]))).unwrap();
+    let expected = projections_tokens::estimate(&text, projections_tokens::latest(), Some("claude")).unwrap();
+    assert_eq!(estimate["estimate"], expected.estimate);
+    assert_eq!(estimate["estimator"], projections_tokens::latest());
+    assert_eq!(estimate["family"], "claude");
+    let line = succeed(cli(root.path(), &["tokens", "prompt.md"]));
+    assert!(
+        line.contains(&format!("typical, estimator {}", projections_tokens::latest())),
+        "{line}"
+    );
+    let all: Value = serde_json::from_str(&succeed(cli(root.path(), &["tokens", "prompt.md", "--all", "--json"]))).unwrap();
+    assert_eq!(
+        all.as_array().map(Vec::len),
+        Some(projections_tokens::estimator("1").unwrap().order.len())
+    );
+    assert!(fail(cli(root.path(), &["tokens", "prompt.md", "--estimator", "999"])).contains("unknown token estimator"));
+    // A relative file is in the -C directory, as every other path is.
+    let elsewhere = tempfile::tempdir().unwrap();
+    let from_elsewhere = succeed(cli(elsewhere.path(), &["-C", root.path().to_str().unwrap(), "tokens", "prompt.md"]));
+    assert_eq!(from_elsewhere, line);
 }

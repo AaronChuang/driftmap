@@ -282,6 +282,36 @@ test('a long list draws each nested row on one line, closer together', async ({p
   expect(long).toBeLessThan(short * 0.75)
 })
 
+test("a focus on a declaration past the list's limit opens on the declaration that contains it", async ({page}) => {
+  const name = (index: number) => `fn${String(index).padStart(3, '0')}`
+  const declarations = Array.from({length: 600}, (_, index) => declaration(name(index), `${name(index)}(): void`))
+  // `fn590` is past the 500 the list draws; `fn400`, which contains it, is drawn far below the opening view.
+  const holds = {id: 'holds', kind: 'contains', from: name(400), to: name(590), confidence: 'authoritative' as const}
+  const inView = (renderer: Awaited<ReturnType<typeof openRenderer>>) =>
+    renderer.frame.locator(`[data-entity-id="${name(400)}"]`).evaluate(row => {
+      const box = row.getBoundingClientRect()
+      const scroller = row.closest('[data-projections-scroll]')?.getBoundingClientRect()
+      const [top, bottom] = scroller ? [Math.max(0, scroller.top), Math.min(innerHeight, scroller.bottom)] : [0, innerHeight]
+      return box.bottom > top && box.top < bottom
+    })
+  // A frame of a fixed height, as a host that sizes it gives it: the list scrolls inside it.
+  const loose = await openRenderer(page, {
+    renderer: 'api',
+    extraction: extraction('api/v0', declarations),
+    focus: {id: name(590)},
+    height: 600,
+  })
+  expect(await inView(loose), 'with nothing containing it, the view stays where it opens').toBe(false)
+  const held = await openRenderer(page, {
+    renderer: 'api',
+    extraction: extraction('api/v0', declarations, [holds]),
+    focus: {id: name(590)},
+    height: 600,
+  })
+  await expect(held.frame.locator(`[data-entity-id="${name(590)}"]`)).toHaveCount(0)
+  await expect.poll(() => inView(held)).toBe(true)
+})
+
 const renamedBefore = extraction('api/v0', [
   declaration('ClientOptions.retries', 'retries?: number', 'property'),
   declaration('fetchJson', 'export function fetchJson<T>(url: string): Promise<T>'),
@@ -523,5 +553,113 @@ test("a signature's long first token is never cut where its first line fits it",
       })
     expect(cut, `${label}: has a long first token`).toBeGreaterThanOrEqual(0)
     expect(cut, `${label}: its first token is cut`).toBeLessThanOrEqual(0.5)
+  }
+})
+
+/**
+ * A changed signature's runs read in source order, each insert in place: read off the screen line by line, left to
+ * right, its text is the after signature (the diff, and the After pane), at a desktop's and a phone's width. A short last
+ * part (`s, r` gaining `r`) leaves the first part less room than the hanging indent, which it still fills (the first
+ * part fills its first line), so its last run never wraps under the inserted one. Each overload of a signature of
+ * several, one per line, starts its own line: no part spans a line break.
+ */
+test("a changed signature's runs read in source order, with each insert in place", async ({page}) => {
+  const parameter = (signature: string) =>
+    extraction('api/v0', [{id: 'Get-Item.-Recurse', kind: 'parameter', label: '-Recurse', data: {signature}}])
+  const overloads = (gained: string) =>
+    [
+      `def make(name: str, /, *, config: Config | None = None, base: None = None, ${gained}**fields: Any) -> type[Model]`,
+      `def make(name: str, /, *, config: Config | None = None, base: type[T], ${gained}**fields: Any) -> type[T]`,
+    ].join('\n')
+  const cases = [
+    ['end', '-Recurse <switch> · alias s', '-Recurse <switch> · alias s, r'],
+    ['start', '-Recurse <switch> · alias s', '-Recurse <switch> · alias r, s'],
+    ['middle', '-Recurse <switch> · alias s, t', '-Recurse <switch> · alias s, r, t'],
+    // Two overloads, one per line, each gaining a parameter: the second starts its own line, `/, *,` and all.
+    ['overloads', overloads(''), overloads('validators: dict[str, Callable[..., Any]] | None = None, ')],
+  ] as const
+  for (const width of [1280, 390]) {
+    for (const [where, was, now] of cases) {
+      // The diff's merged runs, and a held After pane's runs marked where Before lacks them (as a host presents it).
+      for (const [view, request, run] of [
+        ['diff', {comparisonMode: 'diff'}, 'ins'],
+        ['pane', {comparisonMode: 'side-by-side', progress: 1, pane: 'after', highlighting: 1}, 'mark'],
+      ] as const) {
+        const renderer = await openRenderer(page, {renderer: 'api', before: parameter(was), after: parameter(now), width, ...request})
+        const signature = renderer.frame.locator('.api-signature').last()
+        await expect(signature.locator(run), `${where}, ${view}, ${width}px: marks its inserted runs`).not.toHaveCount(0)
+        const read = await signature.evaluate(pre => {
+          // Each drawn character and where it is, in the order a reader takes them: line by line, then left to right.
+          const characters: {text: string; top: number; left: number; height: number}[] = []
+          const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent ?? ''
+            for (let index = 0; index < text.length; index++) {
+              const character = text.charAt(index)
+              if (!character.trim() || character === '\u200b') continue
+              const range = document.createRange()
+              range.setStart(node, index)
+              range.setEnd(node, index + 1)
+              const box = range.getBoundingClientRect()
+              characters.push({text: character, top: box.top, left: box.left, height: box.height})
+            }
+          }
+          const sameLine = (a: (typeof characters)[number], b: (typeof characters)[number]) =>
+            Math.abs(a.top - b.top) < Math.min(a.height, b.height) / 2
+          return characters
+            .toSorted((a, b) => (sameLine(a, b) ? a.left - b.left : a.top - b.top))
+            .map(character => character.text)
+            .join('')
+        })
+        expect(read, `${where}, ${view}, ${width}px`).toBe(now.replaceAll(/\s/gu, ''))
+      }
+    }
+  }
+})
+
+/**
+ * A string-literal union, as a schema's enum writes it, gaining members: at a desktop's and a phone's width, each run
+ * the diff marks is a whole member or its separator, never part of an unchanged member, and, at every width its row
+ * narrows to, a member's text wraps only between its words, never inside a code such as `4C8P`.
+ */
+test("a union's added members are marked whole, and its members wrap between their words", async ({page}) => {
+  const [was, now] = [fixture('union-members-before'), fixture('union-members-after')]
+  for (const width of [1280, 390]) {
+    const renderer = await openRenderer(page, {renderer: 'api', before: was, after: now, comparisonMode: 'diff', width})
+    const row = (id: string) => renderer.frame.locator(`[data-entity-id="${id}"] .api-signature`)
+    const runs = await row('schema:HarnessRequest profile')
+      .locator('ins')
+      .evaluateAll(marks => marks.map(mark => mark.textContent.trim()))
+    expect(runs, `${width}px`).toEqual(['"trunk-3c8p"', '|', '"trunk-3c12p"', '|', '"trunk-4c12p"', '|'])
+    // Every line break across the label union as its row narrows: the two characters either side of each.
+    const inside = await row('schema:Harness profile').evaluate(pre => {
+      const found = new Set<string>()
+      const word = /[\p{L}\p{N}]/u
+      for (let room = pre.clientWidth; room >= pre.clientWidth / 4; room -= 8) {
+        pre.style.maxWidth = `${room}px`
+        const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT)
+        let last: {text: string; top: number; height: number} | undefined
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent ?? ''
+          for (let index = 0; index < text.length; index++) {
+            const range = document.createRange()
+            range.setStart(node, index)
+            range.setEnd(node, index + 1)
+            const box = range.getBoundingClientRect()
+            const character = text.charAt(index)
+            if (!box.width || !character.trim()) {
+              last = undefined
+              continue
+            }
+            if (last && box.top > last.top + last.height / 2 && word.test(last.text) && word.test(character)) {
+              found.add(`${last.text}|${character}`)
+            }
+            last = {text: character, top: box.top, height: box.height}
+          }
+        }
+      }
+      return [...found]
+    })
+    expect(inside, `${width}px: breaks inside a word`).toEqual([])
   }
 })

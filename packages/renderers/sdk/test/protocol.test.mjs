@@ -790,6 +790,93 @@ test('a scope report names the context a renderer draws beyond the host scope, a
   assert.ok(JSON.stringify(fake.posted[2].data).length <= rendererLimits.messageBytes)
 })
 
+test('a drawn report says how much a picture draws, never more changes than items, and the client makes it one', () => {
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 12, changes: 3}), channel), {type: 'drawn', items: 12, changes: 3})
+  assert.deepEqual(parseRendererMessage(envelope({type: 'drawn', items: 0, changes: 0}), channel), {type: 'drawn', items: 0, changes: 0})
+  for (const size of [
+    {items: 2, changes: 3},
+    {items: -1, changes: 0},
+    {items: 1.5, changes: 1},
+    {items: '4', changes: 1},
+    {items: 4},
+    {changes: 1},
+    {items: Number.MAX_SAFE_INTEGER + 1, changes: 0},
+  ]) {
+    assert.equal(parseRendererMessage(envelope({type: 'drawn', ...size}), channel), undefined, JSON.stringify(size))
+  }
+  assert.equal(parseRendererMessage(envelope({type: 'drawn', items: 4, changes: 1, ids: []}), channel), undefined)
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  client.drawn({items: 40.4, changes: 7})
+  client.drawn({items: 3, changes: 9})
+  client.drawn({items: -2, changes: Number.NaN})
+  const [, rounded, capped, floored] = fake.posted.map(({data}) => parseRendererMessage(data, channel))
+  assert.deepEqual(rounded, {type: 'drawn', items: 40, changes: 7})
+  assert.deepEqual(capped, {type: 'drawn', items: 3, changes: 3})
+  assert.deepEqual(floored, {type: 'drawn', items: 0, changes: 0})
+})
+
+test("a renderer's details of a selection are validated strictly, skip unknown item types, and the client fits them", () => {
+  const sections = [
+    {title: 'Covers', items: [{type: 'line', text: 'Asks before `git push`', change: 'modified', before: 'Asks first'}]},
+    {
+      items: [
+        {type: 'passage', text: 'Judges the reply', before: 'Judged the reply'},
+        {type: 'field', label: 'Model', value: 'gpt-5', font: 'code', change: 'modified', before: 'gpt-4'},
+        {type: 'chart', points: [1, 2]},
+      ],
+    },
+  ]
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [sections[0], {items: sections[1].items.slice(0, 2)}],
+  })
+  assert.deepEqual(parseRendererMessage(envelope({type: 'details', id: 'rule:a', sections: []}), channel), {
+    type: 'details',
+    id: 'rule:a',
+    sections: [],
+  })
+  const item = extra => ({type: 'details', id: 'rule:a', sections: [{items: [{type: 'line', text: 'x', ...extra}]}]})
+  for (const message of [
+    {type: 'details', id: '', sections: []},
+    {type: 'details', sections: []},
+    {type: 'details', id: 'a', sections: [], extra: 1},
+    {type: 'details', id: 'a', sections: [{title: '  ', items: []}]},
+    {type: 'details', id: 'a', sections: Array.from({length: 17}, () => ({items: []}))},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: '', value: 'x'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 'field', label: 'L', value: 'x', font: 'serif'}]}]},
+    {type: 'details', id: 'a', sections: [{items: [{type: 7}]}]},
+    item({change: 'moved'}),
+    // A line's old wording comes only with a rewording.
+    item({before: 'y'}),
+    item({change: 'added', before: 'y'}),
+    item({note: 'n'}),
+    item({text: 'x'.repeat(4097)}),
+  ]) {
+    assert.equal(parseRendererMessage(envelope(message), channel), undefined, JSON.stringify(message).slice(0, 120))
+  }
+
+  const fake = fakeWindow()
+  const client = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: fake.view})
+  const long = 'word '.repeat(2000)
+  client.details({
+    id: 'rule:a',
+    sections: Array.from({length: 20}, (_, index) => ({
+      title: `Section ${index} ${'x'.repeat(100)}`,
+      items: Array.from({length: 250}, () => ({type: 'passage', text: long})),
+    })),
+  })
+  const [, fitted] = fake.posted.map(({data}) => data)
+  assert.ok(JSON.stringify(fitted).length <= 64 * 1024, 'it fits one message')
+  const parsed = parseRendererMessage(fitted, channel)
+  assert.equal(parsed?.type, 'details')
+  assert.ok(parsed.sections.length >= 1 && parsed.sections.length <= 16)
+  assert.ok(parsed.sections[0].title.endsWith('…') && parsed.sections[0].title.length === 80)
+  assert.ok(parsed.sections[0].items[0].text.endsWith('…') && parsed.sections[0].items[0].text.length === 4096)
+})
+
 test('connectRenderer targets any origin only when the host origin is opaque', () => {
   const fake = fakeWindow(rendererFragment(channel, 'null'))
   const received = []
@@ -1283,6 +1370,154 @@ test('a paint finished after the host sent a new init echoes the generation of t
   assert.deepEqual(parseRendererMessage(fake.posted.at(-1).data, channel), {type: 'rendered', progress: 1, generation: 0})
   client.rendered(1, received.at(-1))
   assert.deepEqual(parseRendererMessage(fake.posted.at(-1).data, channel), {type: 'rendered', progress: 1, generation: 1})
+  client.dispose()
+})
+
+test("a renderer's rendered carries its frame's size only to a host that reads it, and again once a resize is painted", () => {
+  const size = {width: 1280, height: 4000}
+  assert.deepEqual(parseRendererMessage(envelope({type: 'rendered', progress: 1, size}), channel), {type: 'rendered', progress: 1, size})
+  for (const invalid of [{width: -1, height: 1}, {width: 1}, {width: 1, height: 1, depth: 1}, '1280x4000']) {
+    assert.equal(parseRendererMessage(envelope({type: 'rendered', progress: 1, size: invalid}), channel), undefined)
+  }
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  assert.equal(parseHostMessage(envelope({...init, paintSize: 1}), channel), undefined)
+
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const frames = new Map()
+  let nextFrame = 1
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const received = []
+  const client = connectRenderer({init: payload => received.push(payload)}, {capabilities: {changeHighlighting: 'none'}, window: view})
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  // Runs the animation frames the frame asked for, and those they ask for in turn.
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
+  // A host before `paintSize` would refuse the size.
+  fake.deliver(envelope(init))
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1})
+  fake.deliver(envelope({...init, paintSize: true}))
+  assert.equal('paintSize' in received.at(-1), false)
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  // The host grows the frame: until the frame has painted since, a paint acknowledged is of the size before.
+  view.innerHeight = 4000
+  for (const listener of resizes) listener()
+  client.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 480}})
+  const posted = fake.posted.length
+  paint()
+  assert.equal(fake.posted.length, posted + 1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4000}})
+  client.dispose()
+  assert.equal(resizes.size, 0)
+
+  // A renderer that acknowledges its own paints after a resize isn't acknowledged for.
+  const manual = connectRenderer({}, {capabilities: {changeHighlighting: 'none'}, window: view, acknowledgeResizes: false})
+  fake.deliver(envelope({...init, paintSize: true}))
+  manual.rendered(1)
+  const before = fake.posted.length
+  view.innerHeight = 4096
+  for (const listener of resizes) listener()
+  paint()
+  assert.equal(fake.posted.length, before)
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  // Its own acknowledgement made before the resize is painted reports the size before, and is sent again once it is.
+  view.innerHeight = 4200
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4096}})
+  paint()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4200}})
+  // An acknowledgement made before one resize is painted isn't sent again for a later resize that superseded it.
+  view.innerHeight = 4300
+  for (const listener of resizes) listener()
+  manual.rendered(1)
+  view.innerHeight = 4350
+  for (const listener of resizes) listener()
+  const superseded = fake.posted.length
+  paint()
+  assert.equal(fake.posted.length, superseded)
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 4350}})
+  // A paint is of the size the frame had at its resize, not one it took after without the renderer hearing of it yet.
+  view.innerHeight = 320
+  for (const listener of resizes) listener()
+  view.innerHeight = 4400
+  paint()
+  manual.rendered(1)
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, size: {width: 1280, height: 320}})
+  manual.dispose()
+})
+
+test("a renderer that holds its acknowledgement is acknowledged for after a resize only while it doesn't, for its latest document", () => {
+  const fake = fakeWindow()
+  const resizes = new Set()
+  const frames = new Map()
+  let nextFrame = 1
+  const view = {
+    ...fake.view,
+    innerWidth: 1280,
+    innerHeight: 480,
+    requestAnimationFrame: callback => {
+      frames.set(nextFrame, callback)
+      return nextFrame++
+    },
+    cancelAnimationFrame: id => frames.delete(id),
+    addEventListener: (type, listener) => (type === 'resize' ? resizes.add(listener) : fake.view.addEventListener(type, listener)),
+    removeEventListener: (type, listener) => (type === 'resize' ? resizes.delete(listener) : fake.view.removeEventListener(type, listener)),
+  }
+  const paint = () => {
+    for (const [id, callback] of frames) {
+      frames.delete(id)
+      callback()
+    }
+  }
+  const resize = height => {
+    view.innerHeight = height
+    for (const listener of resizes) listener()
+  }
+  const received = []
+  let held = true
+  const client = connectRenderer(
+    {init: payload => received.push(payload)},
+    {capabilities: {changeHighlighting: 'none'}, window: view, acknowledgeResizes: () => !held},
+  )
+  const rendered = () => parseRendererMessage(fake.posted.at(-1).data, channel)
+  const init = {type: 'init', mode: 'extraction', extraction, projection: {id: 'p', title: 'P', renderer: 'graph'}, ...environment}
+  fake.deliver(envelope({...init, generation: 5, paintSize: true}))
+  const earlier = received.at(-1)
+  fake.deliver(envelope({...init, generation: 6, paintSize: true}))
+  client.rendered(1)
+  // Held: what the resize lays out again acknowledges as it releases, so nothing is acknowledged for it here.
+  const posted = fake.posted.length
+  resize(4000)
+  paint()
+  assert.equal(fake.posted.length, posted)
+  // A paint of the earlier document, acknowledged late, isn't the one acknowledged again.
+  client.rendered(1, earlier)
+  assert.equal(rendered().generation, 5)
+  held = false
+  resize(4100)
+  paint()
+  assert.deepEqual(rendered(), {type: 'rendered', progress: 1, generation: 6, size: {width: 1280, height: 4100}})
   client.dispose()
 })
 

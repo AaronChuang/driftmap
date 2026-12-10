@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState, type CSSProperties} from 'react'
-import {useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {lineDiff} from './diff.js'
 import {speak, t} from './words.js'
@@ -163,6 +163,10 @@ export function FeatureSliceView(props: RendererProps<typeof accepts>) {
   const slice = useMemo(
     () => (item ? (item.slice ?? (item.entry ? entrySlice(graph, item.entry, changed) : undefined)) : undefined),
     [item, graph, changed],
+  )
+  // What the slice draws, for the host: each member and unused changed data once, the changed ones as changes.
+  useDrawnPart(
+    slice ? {items: slice.members.size + slice.data.length, changes: slice.changed.size + slice.data.length} : {items: 0, changes: 0},
   )
   const steps = useMemo(() => (slice ? flowTree(graph, slice) : []), [graph, slice])
   const groups = useMemo(() => (slice ? dataGroups(graph, slice) : []), [graph, slice])

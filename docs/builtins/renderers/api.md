@@ -41,6 +41,7 @@ Built-in extractors that use it by default:
 | [`rust-public-api`](../extractors/rust-public-api.md)             | `api`                  |
 | [`go-public-api`](../extractors/go-public-api.md)                 | `api`                  |
 | [`swift-public-api`](../extractors/swift-public-api.md)           | `api`                  |
+| [`python-public-api`](../extractors/python-public-api.md)         | `api`                  |
 | [`dotnet-public-api`](../extractors/dotnet-public-api.md)         | `api`                  |
 | [`rails-routes`](../extractors/rails-routes.md)                   | `api`                  |
 | [`phoenix-routes`](../extractors/phoenix-routes.md)               | `api`                  |
@@ -165,6 +166,11 @@ table, where the details panel shows the comparator's summary.
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }

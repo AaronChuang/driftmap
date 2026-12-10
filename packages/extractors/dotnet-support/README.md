@@ -27,6 +27,32 @@ uses already belongs to the examined project:
   `Microsoft.AspNetCore.App`). The helper reads them by reflection, so it pins
   no version and works with the application's own.
 
+The application loads into its own `AssemblyLoadContext`, which chooses between
+the copies of an assembly that the application (its `.deps.json` and output
+directory), its shared frameworks and the runtime the helper runs on offer by
+one rule, **higher version wins**, as the .NET host does when the application
+runs: the copy with the highest assembly version loads, and equal versions keep
+the runtime's copy, then the application's. An application whose packages are
+newer than the runtime's own assemblies, such as OpenTelemetry 1.21 bringing
+System.Diagnostics.DiagnosticSource 11 to an application on .NET 8 to 10, so
+runs with its own copies. A runtime copy that wins is shared with the helper,
+unless it depends, directly or through other runtime assemblies, on an assembly
+the application overrides (**shared unless overridden**): the runtime's
+System.Net.Http.Json then loads into the application's context too, so it binds
+the application's System.Text.Json 11 rather than the runtime's. And **an
+assembly only the application provides loads from the application**, for the
+helper's own context too: an application whose startup reads the types of every
+loaded assembly, as assembly-scanning registration does, reaches the helper's,
+whose types reference Roslyn, and the application's own Roslyn satisfies them.
+
+When the helper fails, the error leads with its summary: the type and message of
+each exception in the failure's chain and, for an assembly that couldn't be
+loaded, the assembly and version requested and the copies the runtime, the
+application and its shared frameworks offer. As much of the stack trace as fits
+follows, and the count of lines left out, including what the application wrote
+before it failed. The helper writes the summary last, after the stack trace, so
+it survives however long the trace is: only the end of a long stderr is kept.
+
 This crate runs the helper for those three extractors as
 `dotnet Projections.Dotnet.dll` with the repository's own `dotnet`; extraction
 never restores, builds or downloads anything for the helper. The helper consumes
@@ -80,6 +106,20 @@ application's own configuration provide. Trust is the control. Review the
 repository before trusting it, and do not run unreviewed application composition
 in privileged CI jobs. The helper independently checks `capabilities.trusted`,
 even when invoked directly rather than by the CLI.
+
+### A build that fails
+
+When the project's build fails, the extractor reports it as the extractor
+protocol's
+[failure report](../../../docs/contracts/extractors.md#failures-and-warnings):
+which project failed to build, how many errors MSBuild reported, and the first,
+at its file and line relative to the project instead of the workspace's absolute
+path. When that error is a name the sources use that doesn't exist (`CS0103`,
+`CS0246`, `CS0234`, or Visual Basic's and F#'s), the report adds that the
+repository may generate it before it builds: resource classes or a type catalog
+that a build script writes. A workspace runs that script only as a
+[prepare step](../../../docs/runner/environments.md). What MSBuild said, errors
+first, stays on stderr and in the run's log.
 
 ## Configuration
 
@@ -346,16 +386,17 @@ assemblies, including its dependency injection, from the installed framework.
   method and target type identities are recorded without guessing their returned
   type or dependencies. Instance values are not serialized. Constructor
   dependencies become `dependsOn` relationships from an implementation to the
-  services it injects, carrying `parameter`, `position`, `collection` and
-  `optional`. They are `derived`, not authoritative: the container's own
-  selection rule is replayed, picking the greediest public constructor whose
-  parameters are all registered or defaulted. `IEnumerable<T>` parameters
-  resolve to `T`, closed generic parameters resolve to an open generic
-  registration, and `[FromKeyedServices]` resolves to the keyed service.
-  Factory, instance and open generic registrations contribute no dependency
-  relationships, and any implementation with no viable constructor is listed in
-  `metadata.unconstructableImplementations`. Keyed services require the
-  application's Microsoft.Extensions.DependencyInjection 8 or newer; earlier
+  services it injects, identified by the parameter's name and carrying
+  `parameter`, `collection` and `optional` (not its position, so inserting or
+  reordering parameters changes no other dependency). They are `derived`, not
+  authoritative: the container's own selection rule is replayed, picking the
+  greediest public constructor whose parameters are all registered or defaulted.
+  `IEnumerable<T>` parameters resolve to `T`, closed generic parameters resolve
+  to an open generic registration, and `[FromKeyedServices]` resolves to the
+  keyed service. Factory, instance and open generic registrations contribute no
+  dependency relationships, and any implementation with no viable constructor is
+  listed in `metadata.unconstructableImplementations`. Keyed services require
+  the application's Microsoft.Extensions.DependencyInjection 8 or newer; earlier
   versions report every registration as unkeyed. Supported stable keys are
   primitives, enums, Guid, Type and `KeyedService.AnyKey`, and records and
   structs that keep their default equality whose fields are all stable keys

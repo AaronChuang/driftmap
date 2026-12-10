@@ -23,12 +23,12 @@ import {
   useCoveredPadding,
   useScrolledPadding,
   useFitScale,
+  useDrawnPart,
   useLegend,
   useOpeningFloor,
   useStageZoom,
   type RendererProps,
   useSelectControl,
-  StatusNotice,
 } from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {unitParts} from './model.js'
@@ -44,7 +44,7 @@ import {
   activate,
   diLegend,
   useDiPadding,
-  diUnitLimit,
+  CapNotice,
   halfHeight,
   halfWidth,
   lifetimeDescription,
@@ -54,6 +54,7 @@ import {
 } from './card.js'
 import {DependencyLine, DiLine, partsShown} from './diff-lines.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
+import {diffDrawn} from './drawn.js'
 import {keyed} from '@githubnext/projections-renderer-sdk/presentation'
 
 const linkNouns: Record<DiDependencyChange['kind'], [string, string]> = {
@@ -419,9 +420,11 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const borders = useBorderWidths(scroller)
   const outset = cardBorderOutset(borders)
   const routes = useMemo(() => routeLinks(boxes, diff.links, outset), [boxes, diff, outset])
-  const units = diff.units.slice(0, diUnitLimit)
+  // At most `diUnitLimit` units, chosen before the layout (`diCap`).
+  const units = diff.units
   const shown = new Set(units.map(unit => unit.id))
   const links = diff.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
+  useDrawnPart(diffDrawn(units, links, unit => Boolean(unitTone(unit))))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))
@@ -447,17 +450,13 @@ export function DiffView({model, emphasis, selectedId, hoveredId, onSelect, repo
   const fit = useFitScale(scroller, bounds, {padding, floor, drawnScale})
   // The padding as drawn (more under a cover once it scrolls): the opening view is placed in it.
   const drawnPadding = useScrolledPadding(padding, drawnScale, fit.scale, {content: bounds.height, view: fit.height})
-  const start = useMemo(() => contentStart([...boxes.values()].slice(0, diUnitLimit), bounds, drawnPadding), [boxes, bounds, drawnPadding])
+  const start = useMemo(() => contentStart([...boxes.values()], bounds, drawnPadding), [boxes, bounds, drawnPadding])
   const {zoom, scale} = useStageZoom(scroller, onAction, fit.scale, {floor, start})
   if (drawnScale !== scale) setDrawnScale(scale)
 
   return (
     <div className="di-view" data-diff="">
-      {diff.units.length > diUnitLimit && (
-        <StatusNotice>
-          Showing {diUnitLimit} of {diff.units.length} registrations. Use the host's table for the complete model.
-        </StatusNotice>
-      )}
+      <CapNotice drawn={diff.units.length} total={diff.total} changesLeftOut={diff.changesLeftOut} />
       <div
         className="di-scroll pk-dot-grid"
         ref={scroller}

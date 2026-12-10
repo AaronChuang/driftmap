@@ -1,11 +1,13 @@
-import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent} from 'react'
+import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
-import {sideAbsent, subjectPresence} from '@githubnext/projections-renderer-sdk/presentation'
+import {sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {AbsentDomain} from '../absent.js'
-import type {SourceRange} from '@githubnext/projections-renderer-sdk/client'
+import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
+import {useHostRequests} from './host-requests.js'
 import {LegendContext} from '../legend-context.js'
+import {DrawnContext, useDrawnReport} from '../drawn-report.js'
 import {KindNouns, TouchedRows} from '../kind-nouns.js'
 import {isChanged} from '../../emphasis.js'
 import {kindNoun} from '../../summary.js'
@@ -17,6 +19,7 @@ import {
   FrameViewport,
   PaintGate,
   Selectable,
+  Comparing,
   HeldPane,
   DiffEmphasis,
   StageCover,
@@ -37,14 +40,17 @@ import {
   usePaintAcknowledgement,
   useStepsReport,
 } from './reports.js'
-import {focusedIds, focusRequest} from '../../focus.js'
+import {focusContainers, focusedIds, focusRequest} from '../../focus.js'
+import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
 import {useScopeContextReport, useScopeView} from './scope.js'
 import {useHostFilter, useOpeningReveal} from './focus.js'
 import {useSelection} from './selection.js'
 import {useSummaryReport} from './summary.js'
+import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
+import {stateHeight} from '../../constants.js'
 
 const ignoreSelect = () => undefined
 
@@ -61,10 +67,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     ...options.capabilities,
     ...(options.controls ? {controls: [...options.controls]} : {}),
   }
+  // Whether the paint gate holds the acknowledgement now (`usePaintAcknowledgement`), which the client asks after a resize.
+  const holdingRef = useRef<() => boolean>(() => false)
   const renderer = useRenderer({
     capabilities,
     ...(options.accepts ? {accepts: options.accepts} : {}),
     acknowledge: false,
+    // Acknowledged again after a resize only while nothing holds the acknowledgement: what the resize lays out again
+    // acknowledges as it releases it.
+    acknowledgeResizes: () => !holdingRef.current(),
     onAction: id => {
       for (const listener of listeners.current) listener(id)
     },
@@ -77,7 +88,7 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   }, [])
   const {client, init, selection, selectionVersion} = renderer
   const {controls, declareControls, setControl} = useDeclaredControls(client, options.controls, renderer.options)
-  const hold = usePaintAcknowledgement(client, init, renderer.progress)
+  const hold = usePaintAcknowledgement(client, init, renderer.progress, holdingRef)
   const root = useRef<HTMLDivElement>(null)
   const {filling, fill} = useFrameFillReport(client, root)
   const reportAspect = useAspectReport(client)
@@ -97,24 +108,26 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     (name: string) => client?.requestDocument(name) ?? Promise.reject(new Error('The renderer is not connected')),
     [client],
   )
-  const requestSource = useCallback(
-    (range: SourceRange) => client?.requestSource(range) ?? Promise.reject(new Error('The renderer is not connected')),
-    [client],
-  )
-  const saveFile = useCallback(
-    (name: string, bytes: Uint8Array) => client?.saveFile(name, bytes) ?? Promise.reject(new Error('The renderer is not connected')),
-    [client],
-  )
+  const {requestSource, saveFile} = useHostRequests(client)
   const reportLegend = useLegendReport(client)
   const reportSteps = useStepsReport(client)
-  const declareNouns = useSummaryReport(client, init, options, onError, {
+  const reportDrawn = useDrawnReport(client, init)
+  // The renderer's words for its kinds: computed from the whole document when it gives `nounsOf`, so the summary bar's
+  // words don't depend on whether the picture is drawn (`NoChanges`) or what the Changes scope shows.
+  const documentNouns = useMemo((): SummaryNouns | undefined => {
+    // Only from the document `init` names: a reused frame's new `init` arrives a render before its model.
+    if (!options.nounsOf || !init || !resolved || model?.init !== init) return options.nouns
+    return options.nounsOf({init, model: resolved, controls, rendererName: init.projection.renderer})
+  }, [options, init, resolved, model, controls])
+  const summaryOptions = useMemo(() => ({facts: options.facts, nouns: documentNouns}), [options.facts, documentNouns])
+  const declareNouns = useSummaryReport(client, init, summaryOptions, onError, {
     model: model && model.init === init ? model.model : undefined,
     controls,
   })
   const pane = renderer.environment ? renderer.environment.pane : init?.pane
   // A kind's words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its count.
   const definitionKinds = init?.projection.kinds
-  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, options.nouns), [definitionKinds, options.nouns])
+  const nouns = useCallback((kind: string) => kindNoun(kind, definitionKinds, documentNouns), [definitionKinds, documentNouns])
   // The entity rows each changed relationship starts or ends at, so a card grid keeps their cards out of its bands.
   const touched = useMemo(() => {
     const rows = new Set<string>()
@@ -164,12 +177,17 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
   // A held pane is a static comparison of its own revision: the kit's change marks draw it so (`HeldPane`).
   const held = comparing && !diff ? pane : undefined
+  useDetailsReport(client, options.details, {document: model, init, selected, partOf, controls, held})
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
   const focus = useMemo(() => focusRequest(init, filter), [init, filter])
   const focused = useMemo(() => focusedIds(resolved, focus, diff), [resolved, focus, diff])
-  useOpeningReveal(root, focused, resolved)
+  const containers = useMemo(
+    () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),
+    [resolved, focus],
+  )
+  useOpeningReveal(root, focused, resolved, containers)
 
   const presence = useMemo(
     () =>
@@ -186,6 +204,9 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
     (init?.mode === 'extraction' || held !== undefined) &&
     sideAbsent(presence, absentSide)
 
+  // The Changes scope of a comparison without changes says so (`showsNoChanges`) rather than drawing nothing.
+  const unchanged = showsNoChanges(resolved, filter)
+
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || selected === null) return
     if (event.target instanceof Element && event.target.closest('input, select, textarea')) return
@@ -199,6 +220,15 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       return (
         <FrameFill value={fill}>
           <AbsentPane presence={presence} side={absentSide} noun={options.subjectNoun} />
+        </FrameFill>
+      )
+    }
+    if (unchanged) {
+      return (
+        <FrameFill value={fill}>
+          <StatePane>
+            <NoChanges noun={options.subjectNoun} />
+          </StatePane>
         </FrameFill>
       )
     }
@@ -289,9 +319,13 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
       <StageInsetTop value={stageInsetTop}>
         <StageInsetBottom value={stageInsetBottom}>
           <Selectable value={selectable}>
-            <HeldPane value={held}>
-              <DiffEmphasis value={diff || held ? highlighting : undefined}>{content()}</DiffEmphasis>
-            </HeldPane>
+            <Comparing value={comparing}>
+              <HeldPane value={held}>
+                <DiffEmphasis value={diff || held ? highlighting : undefined}>
+                  <DrawnContext value={reportDrawn}>{content()}</DrawnContext>
+                </DiffEmphasis>
+              </HeldPane>
+            </Comparing>
           </Selectable>
         </StageInsetBottom>
       </StageInsetTop>
@@ -299,13 +333,19 @@ export function KitRenderer({component: Renderer, options}: {component: Componen
   )
 }
 
-/** The height an absent revision's state asks a host that sizes its frame to the content for, CSS px. */
-const absentHeight = 320
+/** A state drawn in place of the renderer, filling the frame so it sits centred in a pane as tall as the other. */
+function StatePane({children}: {children: ReactNode}) {
+  useFrameFill(stateHeight)
+  return children
+}
 
-/** An absent revision's state, filling the frame so it sits centred in a pane as tall as the other. */
+/** An absent revision's state (`StatePane`). */
 function AbsentPane(props: ComponentProps<typeof AbsentDomain>) {
-  useFrameFill(absentHeight)
-  return <AbsentDomain {...props} />
+  return (
+    <StatePane>
+      <AbsentDomain {...props} />
+    </StatePane>
+  )
 }
 
 function Failure({title, message}: {title: string; message: string}) {

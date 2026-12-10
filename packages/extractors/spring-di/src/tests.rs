@@ -51,8 +51,11 @@ fn the_helper_is_first_party_java_source_using_only_the_jdk_and_the_applications
         let text = fs::read_to_string(helper.join(source)).unwrap();
         for line in text.lines().filter(|line| line.starts_with("import ")) {
             let name = line.trim_start_matches("import ").trim_start_matches("static ");
+            // The JDK's own packages (javax.sql is its java.sql module's) and the application's Spring.
             assert!(
-                name.starts_with("java.") || name.starts_with("org.springframework."),
+                ["java.", "javax.sql.", "org.springframework."]
+                    .iter()
+                    .any(|package| name.starts_with(package)),
                 "{source} imports {name}"
             );
         }
@@ -241,6 +244,64 @@ fn a_context_that_needs_a_missing_service_fails_with_the_limitation() {
     assert_eq!(lines[3], "null");
 }
 
+/// The helper's MissingSchema, compiled and run with the user's JDK: a context that reads a table its in-memory
+/// database doesn't have, where Hibernate's schema generation would create it, fails leading with the
+/// `inputs.properties` that turns schema generation on, which spring-di's own defaults turn off; any other failure is
+/// Spring's own.
+#[test]
+fn a_context_that_reads_a_table_its_in_memory_database_lacks_fails_naming_hibernates_schema_generation() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-schema-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/Constants.java"))
+        .arg(manifest.join("helper/projections/spring/MissingSchema.java"))
+        .arg(manifest.join("helper/projections/spring/DataSourceUrls.java"))
+        .arg(manifest.join("tests/MissingSchemaCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.MissingSchemaCheck"));
+    let _ = fs::remove_dir_all(&output);
+    let action = "spring.jpa.properties.jakarta.persistence.schema-generation.database.action";
+    assert!(WITHOUT_SERVICES.contains(&(action, "none")), "spring-di turns {action} off");
+    let diagnosis = format!(
+        "com.example.App's application context reads a table its in-memory database doesn't have: spring-di starts the application without migrations, SQL scripts or Hibernate's schema generation, so the database starts empty. To let Hibernate create the tables of the application's entities, set inputs.properties {action} to create."
+    );
+    let lines: Vec<&str> = printed.lines().collect();
+    assert_eq!(lines.len(), 27, "{printed}");
+    // H2, Spring Boot's embedded database and Derby.
+    assert_eq!(lines[..3], [diagnosis.as_str(); 3]);
+    // The application's own DataSource, a pool connecting to a file-backed database, an unknown URL, a second data
+    // source that isn't in memory, none, JPA that isn't Spring Boot's, schema generation already on, an unknown
+    // database, HSQLDB and a failure that misses no table.
+    assert_eq!(lines[3..13], ["null"; 10]);
+    // A class the application lacks (NoClassDefFoundError), or an unresolvable placeholder, while reading the database.
+    assert_eq!(lines[13..15], ["null"; 2]);
+    // Data sources' URLs, by the getter each has; unknown when it throws or has none.
+    assert_eq!(
+        lines[15..19],
+        ["jdbc:h2:file:./trading", "jdbc:derby:memory:trading", "null", "null"]
+    );
+    // A pool connecting through a data source class of its own is unknown, whatever its URL; a known wrapper (Spring's
+    // embedded database, without a pool) is read through what it wraps, an unknown one isn't.
+    assert_eq!(lines[19..22], ["null", "jdbc:h2:mem:embedded", "null"]);
+    // Only Spring Boot's own JPA, started before the failure and not customized, generates the schema.
+    assert_eq!(lines[22..], ["true", "false", "false", "false", "false"]);
+}
+
 /// The helper's ClasspathNames, compiled and run with the user's JDK (no Spring and no build): the class loader's
 /// own URLs for a jar and a directory whose paths contain spaces and characters URLs encode, given through a symbolic
 /// link where there is one, name neither where it is.
@@ -305,6 +366,49 @@ fn classpath_files_are_named_without_where_the_build_or_caches_put_them() {
     );
 }
 
+/// The helper's DependencyPoints, compiled and run with the user's JDK (no Spring): a parameter is identified by the type
+/// it requests and its occurrence among the parameters requesting it, never its position, so one inserted before the
+/// others is the only new dependency and every other keeps its identity; an overloaded injection method's parameters
+/// are told apart by its parameter types; and a name reflection made up (`arg0`) is no name.
+#[test]
+fn a_parameter_inserted_before_the_others_shifts_no_dependencys_identity() {
+    use std::process::Command;
+    let java_home = std::env::var("JAVA_HOME").ok().filter(|home| !home.is_empty());
+    let jdk = |tool: &str| jdk_tool(java_home.as_deref(), tool, std::env::consts::EXE_SUFFIX);
+    let run = |command: &mut Command| {
+        let output = command
+            .output()
+            .unwrap_or_else(|error| panic!("A JDK (17 or newer) is required to check the Spring helper: {error}"));
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let output = std::env::temp_dir().join(format!("projections-spring-di-points-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&output);
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    run(Command::new(jdk("javac"))
+        .args(["--release", RELEASE, "-d"])
+        .arg(&output)
+        .arg(manifest.join("helper/projections/spring/DependencyPoints.java"))
+        .arg(manifest.join("tests/DependencyPointsCheck.java")));
+    let printed = run(Command::new(jdk("java"))
+        .arg("-cp")
+        .arg(&output)
+        .arg("projections.spring.DependencyPointsCheck"));
+    let _ = fs::remove_dir_all(&output);
+    assert_eq!(
+        printed.lines().collect::<Vec<_>>(),
+        [
+            "Repository Gateway Repository#2 java.util.List<Gateway>",
+            "Audit Repository Gateway Repository#2 java.util.List<Gateway>",
+            "configure(java.lang.String,Repository)",
+            "configure(Repository)",
+            "start",
+            "null",
+            "true false",
+        ]
+    );
+}
+
 /// The error a build that fails the way `stdout` and `stderr` say gives.
 fn failed_build(build: &'static str, stdout: &'static str, stderr: &'static str) -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -339,5 +443,69 @@ fn a_failed_build_says_what_the_build_tool_said() {
     assert!(
         error.contains("inputs.project must be the Spring Boot application's project"),
         "{error}"
+    );
+}
+
+/// The error of a run whose build and helper compilation succeed, writing their warnings and notes, and whose helper
+/// then fails, writing `helper` to stderr.
+fn failed_helper(helper: &str) -> String {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/spring-di-unit-tests")
+        .join(format!("{}-failed-helper", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let root = root.canonicalize().unwrap();
+    let helper = helper.to_owned();
+    let definition = json!({"id":"beans","extractor":ID,"inputs":{"build":"gradle"}});
+    let cx = testing::trusted(&root, definition).with_tools(move |call| {
+        let argv = call.argv;
+        let tool = Path::new(&argv[0]).file_stem().unwrap().to_string_lossy().into_owned();
+        if let Some(file) = argv.iter().find_map(|arg| arg.strip_prefix("-Pprojections.output=")) {
+            fs::write(file, "/deps/spring-core.jar\n/build/classes\n")?;
+        }
+        if tool == "java" {
+            return Err(projections_extractor_sdk::Failure {
+                message: format!("{} exited with exit status: 1", argv[0]),
+                stdout: Vec::new(),
+                stderr: helper.clone().into_bytes(),
+            }
+            .into());
+        }
+        Ok(Output {
+            stdout: String::new(),
+            stderr: "/app/src/main/java/com/example/Client.java:31: warning: Not generating getKey(): A method with that name already exists\nNote: Recompile with -Xlint:deprecation for details.\n2 warnings\n".into(),
+        })
+    });
+    let error = format!("{:#}", collect(&cx).unwrap_err());
+    let _ = fs::remove_dir_all(&root);
+    error
+}
+
+#[test]
+fn a_failed_helpers_diagnosis_is_the_extractors_own_error() {
+    let diagnosis = "com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.";
+    // The application's logging and stack trace come before the diagnosis, and its shutdown can log after it.
+    let stderr = format!(
+        "2026-12-08T10:00:00.000Z ERROR 1 --- [main] o.s.boot.SpringApplication : Application run failed\n\
+         org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'client'\n\
+         \tat org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:1)\n\
+         Caused by: java.net.ConnectException: Connection refused\n\n{}\n{diagnosis}\n\
+         2026-12-08T10:00:00.100Z INFO 1 --- [ionShutdownHook] o.s.b.SpringApplicationShutdownHook : closed\n",
+        constants::FAILURE_MARKER
+    );
+    assert_eq!(failed_helper(&stderr), diagnosis);
+    // A helper that failed before it could diagnose anything (its JVM didn't start it) is reported as the tool's failure.
+    let error = failed_helper("Error: Could not find or load main class projections.spring.Extractor\n");
+    assert!(
+        error.contains("Extractor tool") && error.contains("Could not find or load main class projections.spring.Extractor"),
+        "{error}"
+    );
+}
+
+#[test]
+fn the_helper_writes_its_diagnosis_after_the_marker_the_extractor_reads() {
+    let helper = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("helper/projections/spring/Constants.java")).unwrap();
+    assert!(
+        helper.contains(&format!("FAILURE_MARKER = \"{}\";", constants::FAILURE_MARKER)),
+        "{helper}"
     );
 }

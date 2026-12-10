@@ -2,15 +2,18 @@
 import {parseCapabilities} from './capabilities.js'
 import {parseControls} from './controls/declaration.js'
 import {parseControlMessage} from './controls/message.js'
+import {details} from './details.js'
+import {drawn} from './drawn-message.js'
 import {rendererLimits} from './frame.js'
 import {parseLegend} from './legend.js'
 import type {RendererMessage} from './messages.js'
 import {anchorRect, scrollPosition} from './positions.js'
 import {fileChunk} from './file-message.js'
 import {sourceRequest} from './source-message.js'
+import {rendered} from './rendered-message.js'
 import {steps} from './steps-message.js'
 import {parseSummaryItems} from './summary/items.js'
-import {envelopeKeys, finite, isEnvelope, isPropertyPath, keys, rendererNamePattern, text, isGeneration} from './validation.js'
+import {envelopeKeys, finite, isEnvelope, isPropertyPath, keys, rendererNamePattern, text} from './validation.js'
 
 type Fields = Record<string, unknown>
 
@@ -43,18 +46,7 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     const capabilities = parseCapabilities(message.capabilities)
     return capabilities ? {type: 'ready', capabilities} : undefined
   },
-  rendered(message) {
-    if (
-      !keys(message, [...envelopeKeys, 'progress', 'generation']) ||
-      !finite(message.progress) ||
-      message.progress < 0 ||
-      message.progress > 1
-    ) {
-      return undefined
-    }
-    if (message.generation === undefined) return {type: 'rendered', progress: message.progress}
-    return isGeneration(message.generation) ? {type: 'rendered', progress: message.progress, generation: message.generation} : undefined
-  },
+  rendered,
   select,
   annotation(message) {
     if (!keys(message, [...envelopeKeys, 'id']) || !text(message.id) || !message.id) return undefined
@@ -80,6 +72,8 @@ const parsers: Record<string, (message: Fields) => RendererMessage | undefined> 
     }
     return {type: 'scope', context: ids}
   },
+  drawn,
+  details,
   height(message) {
     if (!keys(message, [...envelopeKeys, 'px']) || !finite(message.px) || message.px < 0) return undefined
     return {type: 'height', px: message.px}

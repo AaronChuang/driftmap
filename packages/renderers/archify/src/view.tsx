@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode} from 'react'
-import {useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {buildModel, focusDiagram, placeOf as placeIn, typesOf, type Model, type Row, type Type} from './model.js'
 import {buildSequenceModel, entriesThrough, sequenceDiagram, showsActors, type Entry, type Reached, type Role} from './sequence.js'
@@ -21,6 +21,7 @@ import {TableDetail, TypeDetail} from './detail.js'
 import {buildDatabaseModel, erdDiagram, tablesOf, type Table} from './database.js'
 import {dataflowDiagram, entriesWriting, entriesWritingTable, movementsOf, type DrawnDataflow} from './dataflow.js'
 import {summarize} from './summary.js'
+import {drawnSize} from './drawn.js'
 import {SummaryView} from './summary-view.js'
 
 interface Presented {
@@ -773,6 +774,27 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
         dataflow: changedEntries ? t(`${changedEntries} 個入口`, `${changedEntries} entries`) : noChanges(),
       }
     : undefined
+
+  // What the shown tab draws, for the host: its boxes, and those drawn changed or joined by a changed line.
+  const drawn = useMemo(() => {
+    if (tab === 'summary') {
+      if (!summary) return undefined
+      const entries = Object.values(summary.entries).flat()
+      const layers = [summary.projects, summary.namespaces, summary.types, summary.members, summary.tables, summary.columns]
+      const cards = layers.filter(layer => layer !== undefined)
+      const changed = cards.filter(layer => ('changed' in layer ? layer.changed : layer.added + layer.modified + layer.removed) > 0)
+      return {items: cards.length + entries.length, changes: changed.length + entries.length}
+    }
+    if (tab === 'class') return classDrawn ? drawnSize(classDrawn.diagram.types, classDrawn.diagram.relationships) : undefined
+    if (tab === 'sequence') return sequenceDrawn ? drawnSize(sequenceDrawn.diagram.participants) : undefined
+    if (tab === 'architecture') {
+      return architectureDrawn ? drawnSize(architectureDrawn.diagram.components, architectureDrawn.diagram.connections) : undefined
+    }
+    if (tab === 'erd') return erdDrawn?.drawn ? drawnSize(erdDrawn.drawn.diagram.entities, erdDrawn.drawn.diagram.relationships) : undefined
+    return flowMade ? drawnSize(flowMade.diagram.nodes, flowMade.diagram.flows) : undefined
+  }, [tab, summary, classDrawn, sequenceDrawn, architectureDrawn, erdDrawn, flowMade])
+  // Nothing drawn yet (a tab still choosing, or with nothing to draw) is a picture of nothing.
+  useDrawnPart(drawn ?? {items: 0, changes: 0})
 
   // The architecture diagram's type cards, by card.
   const architectureTypes = useMemo(

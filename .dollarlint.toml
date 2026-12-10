@@ -24,11 +24,12 @@ exclude = [
   "package-lock.json",
   "packages.lock.json",
   "pnpm-lock.yaml",
-  # Python projects as the python-dependencies and source-code-model extractor tests and the dependencies scenario read
-  # them. SchemaStore's catalog points pyproject.toml at a schema on raw.githubusercontent.com, outside the allowed
-  # domains below; uv, Poetry and PDM validate the dependency fixtures when they lock them, and the source-code-model
-  # fixture only names its project.
+  # Python projects as the python-dependencies, python-public-api and source-code-model extractor tests and the
+  # dependencies scenario read them. SchemaStore's catalog points pyproject.toml at a schema on raw.githubusercontent.com,
+  # outside the allowed domains below; uv, Poetry and PDM validate the dependency fixtures when they lock them, the
+  # python-public-api tests parse theirs, and the source-code-model fixture only names its project.
   "packages/extractors/python-dependencies/tests/fixtures/**/pyproject.toml",
+  "packages/extractors/python-public-api/tests/fixtures/**/pyproject.toml",
   "packages/renderers/graph/fixtures/python-workspace/**/pyproject.toml",
   "packages/extractors/source-code-model/tests/fixtures/**/pyproject.toml",
   # Kubernetes manifests (Tetragon TracingPolicies, their CRDs, workloads, Helm values and kernel profiles) as the
@@ -244,6 +245,11 @@ reason = "template placeholder, replaced when the template is instantiated"
 file = ".github/release-build-setup.yml"
 schema = "https://www.schemastore.org/github-workflow.json#/definitions/normalJob/properties/steps"
 
+# cargo-mutants configurations besides .cargo/mutants.toml, which SchemaStore's catalog matches.
+[[schemas.associations]]
+file = ".cargo/mutants-*.toml"
+schema = "https://www.schemastore.org/cargo-mutants-config.json"
+
 # The repository's own tooling and test data, against their internal schemas (packages/schemas/src/repository).
 
 [[schemas.associations]]
@@ -265,6 +271,10 @@ schema = "./packages/schemas/internal/clippy.json"
 [[schemas.associations]]
 file = "packages/engine/verified/verus.toml"
 schema = "./packages/schemas/internal/verus.json"
+
+[[schemas.associations]]
+file = ".cargo/coverage.json"
+schema = "./packages/schemas/internal/coverage-gates.json"
 
 [[schemas.associations]]
 file = "notices/notices.json"
@@ -301,6 +311,18 @@ schema = "./packages/schemas/internal/conformance.json"
 [[schemas.associations]]
 file = "packages/schemas/fixtures/extractor-helpers.json"
 schema = "./packages/schemas/internal/extractor-helpers.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/token-estimates.json"
+schema = "./packages/schemas/internal/token-estimates.json"
+
+[[schemas.associations]]
+file = "packages/tokens/weights/*.json"
+schema = "./packages/schemas/internal/token-weights.json"
+
+[[schemas.associations]]
+file = "tools/scripts/tokens/synthetic.json"
+schema = "./packages/schemas/internal/token-corpus.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/missing-input-notices.json"

@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {snapshotScope} from '../dist/ui/snapshot/scope.js'
 import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
 test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
@@ -18,6 +19,9 @@ test('snapshot settings come from the query string, with light theme, the card f
   // --focus, --entity and --fit become the renderers' focus.
   assert.deepEqual(snapshotSettings('?focus=changes&fit=1').focus, {on: 'changes', fit: true})
   assert.deepEqual(snapshotSettings('?entity=service%3Aapi').focus, {id: 'service:api'})
+  // --focus all shows everything, not the Changes scope; focus=all alone frames what is drawn.
+  assert.equal(snapshotSettings('?focus=all&scope=all').scope, 'all')
+  assert.equal(snapshotSettings('?focus=all').scope, undefined)
   assert.equal(snapshotSettings('?frame=none').frame, 'none')
   assert.equal(snapshotSettings('?frame=card&matte=%230d1117').matte, '#0d1117')
   // --png gives a hugging card's stage the content's own height when its renderer asks for less.
@@ -27,12 +31,49 @@ test('snapshot settings come from the query string, with light theme, the card f
   assert.equal(snapshotSettings('?turn=80').turnFrameMs, 80)
 })
 
+test('--focus all opens a comparison on everything, else on the scope it opens on', () => {
+  assert.deepEqual(snapshotScope(snapshotSettings('?focus=all&scope=all')), {changesOnly: false})
+  for (const query of ['?focus=all', '?focus=changes', '']) assert.deepEqual(snapshotScope(snapshotSettings(query)), {})
+})
+
+test('--entity naming an item the Changes scope leaves out opens a comparison on everything, so the item is drawn', () => {
+  const graph = version => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [
+      {id: 'changed', kind: 'service', label: 'Changed', data: {version}},
+      {id: 'quiet', kind: 'service', label: 'Quiet', data: {}},
+    ],
+    relationships: [],
+  })
+  const subject = {
+    mode: 'comparison',
+    before: graph('1'),
+    after: graph('2'),
+    comparison: {
+      protocolVersion: 0,
+      changes: [
+        {id: 'changed', collection: 'entities', before: ['changed'], after: ['changed'], status: 'modified', correspondence: 'exact'},
+      ],
+      steps: [{changes: ['changed']}],
+    },
+  }
+  // An unchanged item no change needs as context: the snapshot opens on every item.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), subject), {changesOnly: false})
+  // A change, an ID no row has (a part a renderer draws), --focus changes or one extraction keep the scope.
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=changed'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet%2Fpart'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet&focus=changes'), subject), {})
+  assert.deepEqual(snapshotScope(snapshotSettings('?entity=quiet'), {mode: 'extraction', extraction: graph('1')}), {})
+})
+
 test('snapshot settings reject anything the CLI never sends', () => {
   assert.throws(() => snapshotSettings('?theme=sepia'), /theme/u)
   assert.throws(() => snapshotSettings('?mode=swipe'), /mode/u)
   for (const progress of ['2', '-0.1', '', 'NaN', 'one']) assert.throws(() => snapshotSettings(`?progress=${progress}`), /progress/u)
   assert.throws(() => snapshotSettings('?definition=HEAD'), /full commit/u)
   assert.throws(() => snapshotSettings('?focus=middle'), /focus/u)
+  assert.throws(() => snapshotSettings('?scope=changes'), /scope/u)
   assert.throws(() => snapshotSettings('?entity='), /entity/u)
   assert.throws(() => snapshotSettings('?frame=polaroid'), /frame/u)
   for (const matte of ['white', '#12345', '0d1117']) assert.throws(() => snapshotSettings(`?matte=${encodeURIComponent(matte)}`), /matte/u)
@@ -82,6 +123,50 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
   }
   assert.equal(snapshotReadiness(state(0.5)), 'waiting')
   assert.equal(snapshotReadiness(state(0.4999995)), 'painted')
+})
+
+test('a snapshot waits for a paint at the size its frame has now, not one from before the page grew it', async () => {
+  const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
+  const capabilities = {protocolVersion: 1, comparisonModes: ['diff']}
+  const state = renderedSize => {
+    const main = {
+      status: 'ready',
+      capabilities,
+      rendered: 1,
+      renderedSize,
+      frameSize: {width: 1280, height: 4000},
+      steps: [],
+      rendererErrors: [],
+      rejected: 0,
+      controls: [],
+    }
+    const projection = {
+      renderer: {title: 'Graph', url: '/graph'},
+      comparing: true,
+      mode: 'diff',
+      availableModes: ['diff'],
+      progress: 1,
+      panes: {main, before: main, after: main},
+    }
+    return {
+      projection,
+      settings: {theme: 'light', frame: 'card', withheld: false},
+      comparing: true,
+      requested: 'graph',
+      custom: false,
+      notice: undefined,
+      panes: [main],
+    }
+  }
+  assert.equal(snapshotReadiness(state({width: 1280, height: 200})), 'waiting')
+  assert.equal(snapshotReadiness(state({width: 1280, height: 4000})), 'painted')
+  // A capture that runs out of time names the size the renderer painted at and its frame's.
+  const {sizeWaiting} = await import('../dist/ui/snapshot/readiness.js')
+  assert.equal(
+    sizeWaiting(state({width: 1280, height: 200}).panes),
+    'its renderer last painted its frame at 1280x200 px, and the frame is 1280x4000 px',
+  )
+  assert.equal(sizeWaiting(state({width: 1280, height: 4000}).panes), undefined)
 })
 
 test("a snapshot whose renderers couldn't load says so, not that the build lacks the renderer", async () => {
@@ -172,4 +257,14 @@ test('a snapshot of a change that adds what the projection describes says so in 
   assert.doesNotMatch(added, /data-summary-delta=/u)
   assert.match(render('workflow-removed'), /data-sentence="Removed in this change · /u)
   assert.doesNotMatch(render('nothing-missing'), /data-summary-presence/u)
+})
+
+test("a snapshot measures its picture by the largest pane's drawn size, and not at all while a pane hasn't said", async () => {
+  const {snapshotDrawn} = await import('../dist/ui/snapshot/drawn.js')
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}]), {items: 30, changes: 4})
+  // Side by side: the pane drawing more changes, then more items.
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 12, changes: 9}}]), {items: 12, changes: 9})
+  assert.deepEqual(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {drawn: {items: 31, changes: 4}}]), {items: 31, changes: 4})
+  assert.equal(snapshotDrawn([{drawn: {items: 30, changes: 4}}, {}]), undefined)
+  assert.equal(snapshotDrawn([{}]), undefined)
 })

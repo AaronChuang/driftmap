@@ -23,9 +23,12 @@ import {sideLabel} from '../app/revisions.js'
 import type {ComparisonReview} from '@githubnext/projections-schemas'
 import type {SnapshotDocument} from './document.js'
 import {SnapshotFrame} from './frames.js'
-import {frames, markSnapshot, quiet} from './marker.js'
-import {snapshotReadiness} from './readiness.js'
+import {snapshotDrawn} from './drawn.js'
+import {frames, markSnapshot, markWaiting, quiet} from './marker.js'
+import {sizeWaiting, snapshotReadiness} from './readiness.js'
+import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
+import {usePageViewport} from './viewport.js'
 import {sleep} from '../sleep.js'
 
 const customManifest: RendererManifest = {format: 'projections.renderer', version: 0, name: 'custom', title: 'Custom', handles: []}
@@ -80,6 +83,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
   const rendererDocuments = useMemo(() => builtinRendererDocuments(renderers), [renderers])
   const available = useMemo(() => compatibleRenderers(shown, renderers, resolution.renderer), [shown, renderers, resolution.renderer])
   const presentation = shown.provenance.definition.presentation
+  const scope = useMemo(() => snapshotScope(settings, subject), [settings, subject])
   const projection = useProjection({
     subject,
     projection: {
@@ -92,6 +96,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     rendererNotice: resolution.notice,
     presentation,
     ...(settings.focus ? {focus: settings.focus} : {}),
+    ...scope,
     colorMode: settings.theme,
     // Without a mode, the renderer's own default (diff when it has one), as the Inspector opens; a progress means animated.
     ...(settings.mode ? {initialMode: settings.mode} : settings.progress !== undefined ? {initialMode: 'animated' as const} : {}),
@@ -104,11 +109,14 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
   const renderer = projection.renderer
   const keys: PaneKey[] = twoPaneMode(projection.mode) && comparing ? ['before', 'after'] : ['main']
   const panes = keys.map(key => projection.panes[key])
+  const viewport = usePageViewport()
   // Everything that decides whether the frames show what was asked.
   const signature = JSON.stringify([
     projection.mode,
     projection.availableModes,
     panes.map(pane => [pane.status, pane.rendered, Boolean(pane.capabilities), pane.rendererErrors.at(-1) ?? '', pane.message ?? '']),
+    // What the renderer says it draws, which the page marks once ready.
+    panes.map(pane => pane.drawn ?? null),
     // A hugging card takes the height the renderer asks for, so a new one lays the page out again.
     settings.hug ? panes.map(pane => pane.height ?? null) : null,
     // So does the shape its content reports, which sets the page width the card asks for.
@@ -120,6 +128,9 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     // And the step ends and pace that time playback.
     projection.stepEnds,
     projection.baseDurationMs,
+    // A frame is painted at a size, and the page marks the viewport it is ready at: a resize of either starts over.
+    panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null, pane.resizedSincePaint ?? false]),
+    viewport,
   ])
   const readiness = snapshotReadiness({
     projection,
@@ -131,6 +142,8 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
     catalogFailure: rendererFailure,
     panes,
   })
+  const waiting = readiness === 'waiting' ? sizeWaiting(panes) : undefined
+  useEffect(() => markWaiting(waiting), [waiting])
   // The first failure is the snapshot's.
   if (!failure && typeof readiness === 'object') setFailure(readiness.failure)
   useEffect(() => {
@@ -155,7 +168,7 @@ export function SnapshotPage({document: snapshot, review, settings, renderers, r
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn)
+        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes))
       })
     return () => {
       abort.abort()

@@ -17,6 +17,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
   {name: 'clippy', title: 'Clippy configuration', files: 'packages/cli/clippy.toml', schema: tooling.ClippySchema},
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
+  {name: 'coverage-gates', title: 'Rust coverage gates', files: '.cargo/coverage.json', schema: tooling.CoverageGatesSchema},
   {name: 'notices', title: 'Third-party notices', files: 'notices/notices.json', schema: tooling.NoticesSchema},
   {
     name: 'machines-baseline',
@@ -65,6 +66,24 @@ export const repositorySchemas: RepositorySchema[] = [
     title: 'Extractor helper cases',
     files: 'packages/schemas/fixtures/extractor-helpers.json',
     schema: fixtures.ExtractorHelpersSchema,
+  },
+  {
+    name: 'token-weights',
+    title: 'Token estimator weight tables',
+    files: 'packages/tokens/weights/*.json',
+    schema: fixtures.TokenWeightsSchema,
+  },
+  {
+    name: 'token-corpus',
+    title: 'Token calibration synthetic text',
+    files: 'tools/scripts/tokens/synthetic.json',
+    schema: fixtures.TokenCorpusSchema,
+  },
+  {
+    name: 'token-estimates',
+    title: 'Token estimate cases',
+    files: 'packages/schemas/fixtures/token-estimates.json',
+    schema: fixtures.TokenEstimatesSchema,
   },
   {
     name: 'missing-input-notices',

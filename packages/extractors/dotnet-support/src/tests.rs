@@ -37,6 +37,8 @@ struct Fake {
     /// Whether the project is Windows-only: its build without EnableWindowsTargeting fails with NETSDK1100, and with
     /// it writes this failure, if any.
     windows: Option<Option<String>>,
+    /// What the helper writes to stderr when it fails.
+    failed_helper: Option<String>,
 }
 
 impl Fake {
@@ -51,6 +53,7 @@ impl Fake {
             msbuild: "17.11.48.46605",
             failed_build: None,
             windows: None,
+            failed_helper: None,
         }
     }
 
@@ -71,6 +74,7 @@ impl Fake {
         let repository_packages = self.repository_packages.clone();
         let failed_build = self.failed_build.clone();
         let windows = self.windows.clone();
+        let failed_helper = self.failed_helper.clone();
         testing::trusted(root, definition)
             .with_environment(self.user.clone())
             .with_helpers(move || Ok(assets.clone()))
@@ -134,6 +138,14 @@ impl Fake {
                             }
                             None => results.into(),
                         }
+                    }
+                    _ if failed_helper.is_some() => {
+                        return Err(Failure {
+                            message: format!("{} exited with exit status: 1", argv[0]),
+                            stdout: Vec::new(),
+                            stderr: failed_helper.clone().unwrap().into_bytes(),
+                        }
+                        .into());
                     }
                     _ => r#"{"protocolVersion":0,"schema":"api/v0","entities":[],"relationships":[],"metadata":{}}"#.into(),
                 };
@@ -272,6 +284,53 @@ fn composition_needs_only_the_project_and_pairs_factory_inputs() {
         collect(json!({"factoryType":"App.Adapter","factoryMethod":"Services"})).unwrap_err()
     );
     assert!(error.contains("inputs.assembly"), "{error}");
+}
+
+#[test]
+fn a_failed_helper_leads_with_its_exception_whatever_came_before_and_after_it() {
+    let fixture = installed("helper-failure");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let requested = "System.Diagnostics.DiagnosticSource, Version=11.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51";
+    let summary = format!(
+        "System.TypeInitializationException: The type initializer for 'OpenTelemetry.Sdk' threw an exception.\n\
+         Caused by System.IO.FileLoadException: Could not load file or assembly '{requested}'.\n\
+         Requested assembly: {requested}"
+    );
+    let trace = "   at Projections.Dotnet.Hosting.RunEntryPoint(Assembly application, String[] args)\n".repeat(80);
+    let logs = "info: Microsoft.Hosting.Lifetime[0] The application wrote this while starting.\n".repeat(60);
+    fake.failed_helper = Some(format!(
+        "{logs}Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n"
+    ));
+    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    assert!(error.contains(&summary), "{error}");
+    assert!(
+        error.contains("Hosting.RunEntryPoint"),
+        "as much of the trace as fits follows: {error}"
+    );
+    assert!(!error.contains("The application wrote this"), "{error}");
+    assert!(error.contains("more lines of output omitted"), "{error}");
+}
+
+#[test]
+fn a_failed_helpers_summary_survives_a_trace_longer_than_the_stderr_kept() {
+    let fixture = installed("helper-failure");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let summary = "System.AggregateException: One or more errors occurred.\n\
+                   Caused by System.InvalidOperationException: The application's factory failed.";
+    let frame = "   at Projections.Dotnet.Composition.Collect(String extractor, String root)\n";
+    let trace = frame.repeat(2 * projections_extractor_sdk::MAX_STDERR / frame.len());
+    let written = format!("Projections.Dotnet trace:\n{summary}\n{trace}Projections.Dotnet failure:\n{summary}\n");
+    // What the extractor SDK keeps of the helper's stderr: its end.
+    let kept = &written[written.len() - projections_extractor_sdk::MAX_STDERR..];
+    assert!(!kept.contains("Projections.Dotnet trace:"), "the trace cuts its own marker");
+    fake.failed_helper = Some(kept.to_owned());
+    let error = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let shown = error.find(summary).unwrap_or_else(|| panic!("the summary leads: {error}"));
+    assert!(
+        error[shown..].contains("Composition.Collect"),
+        "as much of the trace as fits follows: {error}"
+    );
+    assert!(error.contains("more lines of output omitted"), "{error}");
 }
 
 /// The build's NUGET_PACKAGES, if any, and whether NuGet was asked about the repository.
@@ -427,15 +486,18 @@ fn a_missing_sdk_leads_with_the_version_global_json_requests() {
 fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
     let fixture = installed("errors");
     let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    // MSBuild names files by their absolute paths in the workspace.
+    let root = projections_extractor_sdk::canonical(&fixture.0.join("repository")).unwrap();
+    let r = root.display();
     // As a large project's build fails: its errors early, then thousands of analyzer warnings and the summary.
     let error = |name: &str| {
         format!(
-            "/r/src/Api/Handlers.cs(12,9): error CS0103: The name '{name}' does not exist in the current context [/r/src/Api/Api.csproj]\n"
+            "{r}/src/Api/Handlers.cs(12,9): error CS0103: The name '{name}' does not exist in the current context [{r}/src/Api/Api.csproj]\n"
         )
     };
     let warning = |index: usize| {
         format!(
-            "/r/src/Api/Model{index}.cs(4,17): warning CA1822: Member 'Run' does not access instance data and can be marked as static [/r/src/Api/Api.csproj]\n"
+            "{r}/src/Api/Model{index}.cs(4,17): warning CA1822: Member 'Run' does not access instance data and can be marked as static [{r}/src/Api/Api.csproj]\n"
         )
     };
     let mut output = String::from("  Determining projects to restore...\n");
@@ -445,7 +507,26 @@ fn a_failed_build_names_its_errors_before_the_warnings_after_them() {
     // MSBuild's summary repeats them.
     output.push_str(&error("value0"));
     fake.failed_build = Some(output);
-    let shown = format!("{:#}", fixture.collect(&fake).unwrap_err());
+    let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let cx = fake.context(&fixture.0.join("repository"), definition);
+    let failure = collect(&cx, &CONTRACT).unwrap_err();
+    // Reported as the extractor protocol's failure: the project, how many errors, and the first, located, and since a
+    // name doesn't exist, that the repository may generate it. Its paths are the workspace's, relative to the project.
+    let failed = failure
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("a failure report");
+    assert!(
+        failed.summary.starts_with("The build of src/Api/Api.csproj failed with 300 errors: a name its sources use doesn't exist, which the repository may generate before it builds"),
+        "{}",
+        failed.summary
+    );
+    let first = failed.first.as_ref().expect("its first error");
+    assert_eq!(
+        first.to_string(),
+        "src/Api/Handlers.cs:12:9 CS0103: The name 'value0' does not exist in the current context"
+    );
+    // What the build said, errors first, stays on stderr.
+    let shown = cx.diagnostics();
     let said = shown.split_once("exited with exit status: 1: ").unwrap().1;
     assert!(said.starts_with(error("value0").trim_end()), "{said}");
     assert!(said.contains("error CS0103: The name 'value1' does not exist"), "{said}");
@@ -522,6 +603,24 @@ fn an_application_that_targets_windows_keeps_the_sdks_error() {
         "{:#}",
         collect(&fake.context(&fixture.0.join("repository"), definition), &COMPOSITION_CONTRACT).unwrap_err()
     );
-    assert!(error.contains("error NETSDK1100"), "{error}");
+    assert!(error.contains("NETSDK1100: To build a project targeting Windows"), "{error}");
     assert_eq!(fake.runs().iter().filter(|argv| argv[1] == "build").count(), 1);
+}
+
+#[test]
+fn a_source_path_the_compiler_reported_relative_is_resolved_against_the_project_that_built_it() {
+    let fixture = installed("relative");
+    let mut fake = Fake::new(Some(fixture.0.join("collectors")), false);
+    let root = projections_extractor_sdk::canonical(&fixture.0.join("repository")).unwrap();
+    // With `GenerateFullPaths=false`, the file is relative to the project's directory.
+    fake.failed_build = Some(format!(
+        "Program.cs(12,9): error CS0103: The name 'value' does not exist in the current context [{}/src/Api/Api.csproj]\n",
+        root.display()
+    ));
+    let definition = json!({"id":"api","extractor":"dotnet-public-api","inputs":{"project":"App.csproj","dotnet":FAKE_DOTNET}});
+    let failure = collect(&fake.context(&fixture.0.join("repository"), definition), &CONTRACT).unwrap_err();
+    let failed = failure
+        .downcast_ref::<projections_extractor_sdk::Failed>()
+        .expect("a failure report");
+    assert_eq!(failed.first.as_ref().unwrap().path.as_deref(), Some("src/Api/Program.cs"));
 }

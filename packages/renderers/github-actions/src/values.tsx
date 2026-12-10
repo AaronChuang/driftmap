@@ -16,6 +16,8 @@ export interface Frame {
   comparing: boolean
   /** A change's emphasis in this frame: 0 at the endpoints, with highlighting off, and for unchanged items. */
   strength: (row: EntityChange<Entity>) => number
+  /** The cards a changed link the side draws starts or ends at (`changedLinkEnds`). */
+  joined?: ReadonlySet<string>
 }
 
 /** A mark as this frame shows it: the diff marks everything; a side-by-side pane only its side's (`paneChange`). */
@@ -34,9 +36,21 @@ const words: Partial<Record<Mark, string>> = {added: 'added: ', removed: 'remove
 export const spoken = (mark: Mark) => (mark === 'unchanged' ? '' : (words[mark] ?? 'changed: '))
 
 /** One value, marked (the kit's `ValueMark`): its sign (none in a pane), its change in words, at the job's emphasis. */
-export function Value({mark, strength, children}: {mark: Mark; frame: Frame; strength: number; children: ReactNode}) {
+export function Value({
+  mark,
+  strength,
+  sign = true,
+  children,
+}: {
+  mark: Mark
+  frame: Frame
+  strength: number
+  /** Puts the change's sign before the value (the default); off for a value whose change an owner beside it signs. */
+  sign?: boolean
+  children: ReactNode
+}) {
   return (
-    <ValueMark change={mark} emphasis={strength}>
+    <ValueMark change={mark} sign={sign} emphasis={strength}>
       {children}
     </ValueMark>
   )
@@ -77,6 +91,7 @@ export function Values({
   render = code,
   list = false,
   separator = ',',
+  sign = true,
   label,
 }: {
   items: readonly Entry[]
@@ -86,6 +101,8 @@ export function Values({
   list?: boolean
   /** Between items on a line: a comma, or a middot for pairs that hold spaces of their own. */
   separator?: ',' | '·'
+  /** Puts each changed item's sign before it (the default); off for items whose change an owner beside them signs. */
+  sign?: boolean
   /** The list's accessible name. */
   label: string
 }) {
@@ -101,6 +118,7 @@ export function Values({
       label={label}
       layout={list ? 'stack' : 'inline'}
       separator={separator === '·' ? 'dot' : 'comma'}
+      sign={sign}
       emphasis={strength}
     />
   )

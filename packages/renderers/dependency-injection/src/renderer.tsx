@@ -18,12 +18,12 @@ import {
   useCoveredPadding,
   useScrolledPadding,
   useFitScale,
+  useDrawnPart,
   useLegend,
   useOpeningFloor,
   useStageZoom,
   type RendererProps,
   useSelectControl,
-  StatusNotice,
 } from '@githubnext/projections-renderer-kit/react'
 import {unitParts, type DiUnit} from './model.js'
 import {createDiTransition, type DiUnitFrame} from './transition.js'
@@ -38,7 +38,7 @@ import {
   activate,
   advance,
   useDiPadding,
-  diUnitLimit,
+  CapNotice,
   halfWidth,
   headerHeight,
   kindBaseline,
@@ -57,9 +57,11 @@ import {
 import {DiffView, unitStatusParts} from './diff.js'
 import {LifetimePill, useTextAdvances} from './lifetime-pill.js'
 import {unitFacets} from './facets.js'
+import {transitionDrawn} from './drawn.js'
 import type {accepts} from './accepts.js'
 
-export {diLegend, diUnitLimit} from './card.js'
+export {diLegend} from './card.js'
+export {diUnitLimit} from './constants.js'
 
 export {lifetimeNames} from './facets.js'
 
@@ -425,9 +427,11 @@ function TransitionView({
       ),
     [transition, outset],
   )
-  const units = frame.units.slice(0, diUnitLimit)
+  // At most `diUnitLimit` units, chosen before the layout (`diCap`).
+  const units = frame.units
   const shown = new Set(units.map(unit => unit.id))
   const links = frame.links.filter(link => shown.has(link.fromId) && shown.has(link.toId))
+  useDrawnPart(transitionDrawn(units, links))
   // Ringed: the hovered and selected IDs, and the card a ringed part (a registration, an implementation) belongs to.
   const ringed = [hoveredId, selectedId]
   ringed.push(...units.filter(unit => ringed.some(id => id !== null && unitParts(unit.unit).includes(id))).map(unit => unit.id))
@@ -483,11 +487,7 @@ function TransitionView({
 
   return (
     <div className="di-view">
-      {frame.units.length > diUnitLimit && (
-        <StatusNotice>
-          Showing {diUnitLimit} of {frame.units.length} registrations. Use the host's table for the complete model.
-        </StatusNotice>
-      )}
+      <CapNotice drawn={transition.drawn} total={transition.total} changesLeftOut={transition.changesLeftOut} />
       <div
         className="di-scroll pk-dot-grid"
         ref={scroller}

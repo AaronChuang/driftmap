@@ -2,6 +2,9 @@ import type {RendererDocumentOpener} from './documents.js'
 import type {
   AnchorRect,
   ControlValue,
+  DetailsSection,
+  DrawnSize,
+  FrameSize,
   InitPayload,
   ProgressPayload,
   RendererCapabilities,
@@ -22,7 +25,10 @@ export type RendererFrameStatus = 'loading' | 'ready' | 'failed' | 'disposed'
 /** Something the frame controller observed. Renderer messages are validated before they appear here. */
 export type RendererFrameEvent =
   | {type: 'ready'; capabilities: RendererCapabilities}
-  | {type: 'rendered'; progress: number}
+  /** The renderer painted `progress`, at its frame's `size` when it reports one (renderers before `FrameSize` don't). */
+  | {type: 'rendered'; progress: number; size?: FrameSize}
+  /** The frame's size, CSS px, as the host lays it out: once it is mounted, and whenever it changes. */
+  | {type: 'resized'; size: FrameSize}
   /** The frame became visible: after the renderer's first `rendered` or `error`, or when it never acknowledges painting. */
   | {type: 'revealed'}
   /** `path` is a property of the item, when the renderer draws properties. */
@@ -49,6 +55,10 @@ export type RendererFrameEvent =
   | ({type: 'summary'} & RendererSummary)
   /** The unchanged items the renderer draws in the Changes scope beyond the host's: none are hidden. */
   | {type: 'scope'; context: string[]}
+  /** How much the renderer draws now, after its folds and the Changes scope (`DrawnSize`). */
+  | ({type: 'drawn'} & DrawnSize)
+  /** The renderer's own details of a selected item (`id`), for the host's details of it; no sections for none. */
+  | {type: 'details'; id: string; sections: DetailsSection[]}
   /** The renderer reported an error. Its frame keeps running. */
   | {type: 'error'; message: string}
   /** The host stopped the renderer: it timed out, navigated away or flooded the host. */

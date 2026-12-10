@@ -111,7 +111,11 @@ debugging, preload the module the same way Projections does:
 
 Under the hood, the request and extraction are plain JSON over stdin and stdout
 ([the extractor contract](../contracts/extractors.md)), so you can write an
-extractor in any language.
+extractor in any language. In Go, the
+[Go extractor SDK](../../packages/extractors/sdk-go/README.md) gives you the
+same helpers as a Go module (`go get` it, since Projections doesn't inject it):
+`extractor.Main` reads the request and writes what your function returns, with
+`request.Root()`, `request.Files()` and `request.Inputs()` to read the revision.
 
 ## 2. Define the projection
 
@@ -269,9 +273,10 @@ Projections extracts your working tree directly in place inside your checkout,
 just like running a test suite. That means `request.repository.root` is your
 working directory and contains ignored files—installed dependencies, build
 artifacts, editor files—that aren't part of the Git revision. A clean commit at
-`HEAD` (such as in CI) is extracted in place too, while other commits are read
-from Git objects (for file-only built-ins) or checked out in a managed
-workspace. To stay accurate in both cases:
+`HEAD` (such as in CI) is extracted in place too, unless a trusted run's prepare
+steps haven't run in your working tree, while other commits are read from Git
+objects (for file-only built-ins) or checked out in a managed workspace. To stay
+accurate in both cases:
 
 - List the revision's files with `request.files()` from the Python or JavaScript
   helpers, or through the Rust SDK's context, rather than recursively walking

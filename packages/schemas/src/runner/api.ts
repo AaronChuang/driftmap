@@ -4,6 +4,7 @@
 // generated from them, and the CLI's service tests check every response the Rust service writes against it.
 import Type, {type Static, type TProperties, type TSchema} from 'typebox'
 import type {ComparisonDocument, Definition, Diagnostic, ExtractionDocument, Verification} from '../index.js'
+import {InvalidDefinitionSchema} from '../typebox/cli-common.js'
 import {Dictionary, MaxTimeoutMs} from '../typebox/support.js'
 
 const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
@@ -31,12 +32,24 @@ export const SweepChangeSchema = Type.Object({
   ),
 })
 
-/** A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare. */
+/**
+ * A swept projection: `ready`, or skipped because it needs `--trust`, or failed to prepare, or `blocked`: a candidate
+ * with a need explore reports as unmet, not swept, its `needs` saying what (each message naming what meets it).
+ */
 export const SweepProjectionSchema = Type.Object({
   projection: Type.String(),
-  status: Type.Enum(['ready', 'trust', 'failed']),
+  status: Type.Enum(['ready', 'trust', 'failed', 'blocked']),
   requiresTrust: Type.Optional(Type.Boolean()),
   error: Type.Optional(Type.String()),
+  needs: Type.Optional(
+    Type.Array(
+      Type.Object({
+        kind: Type.String(),
+        message: Type.String(),
+        blocking: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
 })
 
 /** One projection on one change. */
@@ -45,12 +58,28 @@ export const SweepCellSchema = Type.Object({
   before: Type.String(),
   after: Type.String(),
   status: Type.Enum(['changed', 'unchanged', 'failed']),
-  changes: Type.Optional(Count),
+  changes: Type.Optional(
+    Type.Integer({
+      minimum: 0,
+      maximum: Number.MAX_SAFE_INTEGER,
+      description: 'Its changes as its picture counts them: `counts` totalled, containment counted with the item it holds.',
+    }),
+  ),
   steps: Type.Optional(Count),
   items: Type.Optional(
     Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER, description: 'Items its picture draws: those of either side, each once.'}),
   ),
-  counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+  counts: Type.Optional(
+    Type.Object(
+      {
+        entities: Dictionary(Count, {description: 'Entity changes by status (`added`, `removed`, `modified`, `unchanged`).'}),
+        relationships: Dictionary(Count, {
+          description: 'Relationship changes by status, apart from those that only place an entity inside another, counted with it.',
+        }),
+      },
+      {description: 'Its `changes` by collection and status; a status with none is left out.'},
+    ),
+  ),
   error: Type.Optional(Type.String()),
   stderr: Type.Optional(Type.String({description: "The end of a failed extractor's stderr."})),
   versionOnly: Type.Optional(
@@ -75,6 +104,12 @@ export const SweepSchema = Type.Object({
   error: Nullable(Type.String()),
   changes: Type.Array(SweepChangeSchema),
   projections: Type.Array(SweepProjectionSchema),
+  notSwept: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), touched: Type.Integer({minimum: 0})}), {
+      description:
+        "Candidates left out: of an extractor's per-project candidates, the sweep tries the 5 whose files recent changes touched most. Name one to sweep it.",
+    }),
+  ),
   cells: Type.Array(SweepCellSchema),
 })
 
@@ -131,14 +166,21 @@ export const PairSchema = Type.Object({
   error: Type.Optional(Type.String({description: "Why it can't be compared here, for example a ref that doesn't exist."})),
 })
 
+/** What a change's picture draws, as its renderer reported it when Adopt drew the change to measure it. */
+export const BookmarkDrawnSchema = Type.Object(
+  {items: Count, changes: Count},
+  {description: "What the change's picture draws (the renderer message `drawn`), when Adopt drew it to measure it."},
+)
+
 /** A change Adopt passed over for a bookmark because its picture would be too large to read. */
 export const BookmarkSkipSchema = Type.Object({
   projection: Type.String(),
   change: SweepChangeSchema,
   changes: Count,
+  drawn: Type.Optional(BookmarkDrawnSchema),
   reason: Type.Enum(['changes', 'steps', 'items'], {
     description:
-      'Which bound it exceeds: more changed items than Adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+      'Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.',
   }),
   message: Type.String(),
 })
@@ -149,8 +191,17 @@ export const AdoptResponseSchema = Type.Object({
   digest: Type.String({description: "The files' current contents, which writing must still find."}),
   written: Type.Boolean(),
   adopted: Type.Optional(Type.Array(Type.String())),
-  bookmarked: Type.Optional(Type.Array(Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema}))),
+  bookmarked: Type.Optional(
+    Type.Array(
+      Type.Object({id: Type.String(), projection: Type.String(), change: SweepChangeSchema, drawn: Type.Optional(BookmarkDrawnSchema)}),
+    ),
+  ),
   skipped: Type.Optional(Type.Array(BookmarkSkipSchema)),
+  blocked: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), error: Type.String()}), {
+      description: 'Candidates named that it left out: every extraction the latest sweep made of each failed, the first error saying why.',
+    }),
+  ),
 })
 
 /** `GET /api/explore`. */
@@ -159,6 +210,12 @@ export const ExploreResponseSchema = Type.Object({
     description: 'Whether this Inspector is an explore session (no projections yet), whose candidates every revision defines.',
   }),
   candidates: Type.Array(ExploreCandidateSchema),
+  notProposed: Type.Optional(
+    Type.Array(Type.Object({projection: Type.String(), extractor: Type.String(), project: Type.String(), reason: Type.String()}), {
+      description:
+        'Projects explore found but didn’t propose, each with the reason: a Rust workspace’s library crates past the 50 it proposes.',
+    }),
+  ),
 })
 
 /** `POST /api/sweep` starting a sweep. */
@@ -184,6 +241,38 @@ export const PairsResponseSchema = Type.Object({
   suggestions: Type.Array(PairSchema),
   default: PairSchema,
   bookmarksError: Type.Optional(Type.String()),
+})
+
+/** What using a listed definition requires, by its `id`, and what its custom renderer offers. */
+export const DefinitionPolicySchema = Type.Object({
+  id: Type.String(),
+  requiresTrust: Type.Boolean({description: 'Whether its extractor runs repository code.'}),
+  rendererRequiresTrust: Type.Boolean({description: 'Whether its custom renderer needs explicit trust.'}),
+  rendererDevServer: Type.Optional(
+    Type.String({description: "The working tree's custom renderer's development server, offered only with `--trust`."}),
+  ),
+  scenarios: Type.Optional(Type.String({description: "Its renderer package's sample scenarios file, relative to the repository."})),
+})
+
+/**
+ * `GET /api/definitions`: the definitions at a revision (`ref`) with their policies, its comparator files (`rules`) and
+ * the definition files that don't load (`invalid`). `setup` is present when the working tree defines no projections of
+ * its own, so the definitions are the built-in defaults.
+ */
+export const DefinitionsResponseSchema = Type.Object({
+  definitions: Type.Array(Opaque<Definition>({id: Type.String()}, 'A definition, which the runner validated when it loaded it.')),
+  policies: Type.Array(DefinitionPolicySchema),
+  rules: Type.Array(Type.String({description: 'A comparator file, relative to the repository.'})),
+  invalid: Type.Array(InvalidDefinitionSchema),
+  ref: Type.String(),
+  commit: Type.Optional(Type.String({description: 'The commit a symbolic revision (`HEAD`, a branch) names now.'})),
+  executionAuthorized: Type.Boolean({description: "Whether the runner may run the repository's extractor code (`--trust`)."}),
+  setup: Type.Optional(
+    Type.Object(
+      {command: Type.String(), prompt: Type.String()},
+      {description: 'How to make a projection: the command, and a prompt for a coding agent.'},
+    ),
+  ),
 })
 
 /** `POST /api/definition`: what saving parts writes (`dryRun`), or wrote. */
@@ -286,6 +375,7 @@ export const runnerResponses = {
   sweepStart: {request: 'POST /api/sweep', schema: SweepStartResponseSchema},
   sweep: {request: 'GET /api/sweep', schema: SweepResponseSchema},
   pairs: {request: 'GET /api/pairs', schema: PairsResponseSchema},
+  definitions: {request: 'GET /api/definitions', schema: DefinitionsResponseSchema},
   definitionSave: {request: 'POST /api/definition', schema: DefinitionSaveResponseSchema},
   changes: {request: 'GET /api/changes', schema: ChangesResponseSchema},
   fixturesChanges: {request: 'GET /api/fixtures/changes', schema: FixturesChangesResponseSchema},
@@ -318,6 +408,10 @@ export type OnboardingWrite = Static<typeof AdoptResponseSchema>
 export type Pair = Static<typeof PairSchema>
 /** What the runner offers as Before → After pairs (`GET /api/pairs`). */
 export type Pairs = Static<typeof PairsResponseSchema>
+/** What using a listed definition requires (`GET /api/definitions`' `policies`). */
+export type DefinitionPolicy = Static<typeof DefinitionPolicySchema>
+/** The definitions at a revision, their policies and the files that don't load (`GET /api/definitions`). */
+export type Definitions = Static<typeof DefinitionsResponseSchema>
 /** What saving definition parts writes, or wrote (`POST /api/definition`). */
 export type DefinitionSave = Static<typeof DefinitionSaveResponseSchema>
 /** What changed in the working tree since a generation (`GET /api/changes`). */

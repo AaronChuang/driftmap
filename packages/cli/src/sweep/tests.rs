@@ -229,8 +229,9 @@ fn failed_cells_keep_the_end_of_the_extractors_stderr() {
     let cells = vec![json!({"projection": "api", "before": "a0", "after": "a1", "status": "failed",
         "error": "Extractor api exited with exit status: 1", "stderr": "one\ntwo\nthree\nfour\nfive\nsix\nTypeError: x is undefined"})];
     let text = super::text(&[change], &rows, &cells, None);
-    // The reason ends the summary line, the lines before it under it.
-    assert!(text.contains("  api: failed 1/1: TypeError: x is undefined\n"), "{text}");
+    // The reason ends the summary line, the lines before it under it; its only extraction failed, so it is blocked.
+    assert!(text.contains("  api: blocked: TypeError: x is undefined\n"), "{text}");
+    assert!(text.contains("    its only extraction failed, so it can't run here"), "{text}");
     assert!(text.contains("      six\n") && !text.contains("      TypeError"), "{text}");
     assert!(!text.contains("      two\n"), "only the last lines: {text}");
 }
@@ -384,7 +385,7 @@ fn a_change_that_adds_or_removes_the_subject_or_lacks_it_is_not_judged() {
     assert_eq!(
         super::signal::note(&tally).as_deref(),
         Some(
-            "what it describes isn't on both sides of most of these changes (added on 1, absent on 9), so it isn't judged: --last N sweeps more"
+            "what it describes isn't on both sides of any of these changes (added on 1, absent on 9), so it isn't judged: --last N or --since sweeps more"
         )
     );
     assert_eq!(super::presence::json(&tally), Some(json!({"added": 1, "removed": 0, "absent": 9})));
@@ -474,8 +475,9 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         (partial.signal, partial.failed_text()),
         (Signal::Partial, "failed 13/20".to_owned())
     );
+    // Failed on all 20, every extraction it made: blocked, not a signal.
     let failed = super::signal::tally("schema", &cells, None);
-    assert_eq!((failed.signal, failed.failed_text()), (Signal::Failed, "failed 20/20".to_owned()));
+    assert_eq!((failed.signal, failed.failed_text()), (Signal::Blocked, "failed 20/20".to_owned()));
     assert_eq!(super::signal::tally("deps", &cells, None).signal, Signal::Partial);
     let rows = ["routes", "schema", "deps"].map(|id| json!({"projection": id, "status": "ready"}));
     let text = super::text(&changes, &rows, &cells, None);
@@ -484,16 +486,19 @@ fn a_projection_that_failed_reads_as_failed_never_quiet_or_unknown() {
         "{text}"
     );
     assert!(text.contains("    failed on 13 of 20 changes, so it isn't judged"), "{text}");
+    assert!(text.contains("  schema: blocked: Extractor exited with exit status: 1\n"), "{text}");
     assert!(
-        text.contains("  schema: failed 20/20: Extractor exited with exit status: 1\n"),
+        text.contains("    every one of its 20 extractions failed, so it can't run here as defined"),
         "{text}"
     );
-    assert!(text.contains("    failed on every one of these 20 changes"), "{text}");
     assert!(
         text.contains("Failed on some changes, so not judged: deps (failed 1/20), routes (failed 13/20).\n"),
         "{text}"
     );
-    assert!(text.contains("Failed on every change: schema (failed 20/20).\n"), "{text}");
+    assert!(
+        text.contains("Blocked (every extraction failed, so they can't run here as defined; adopt skips them): schema.\n"),
+        "{text}"
+    );
     for wrong in ["quiet", "unknown", "Never changed", "Worth a look", "None of these singles out"] {
         assert!(!text.contains(wrong), "{wrong}: {text}");
     }
@@ -757,6 +762,79 @@ fn an_action_bump_only_moves_versions() {
     assert!(!versions(json!({"name": "argo1.2"}), json!({"name": "algo1.2"})));
 }
 
+#[test]
+fn a_bump_that_unifies_or_splits_an_actions_refs_only_moves_versions() {
+    use super::versions::version_only;
+    // As github-actions-jobs tallies a job's steps: one entry per action and ref, in order of first use.
+    let document = |actions: &[(&str, &str, u64)]| {
+        let actions: Vec<_> = actions
+            .iter()
+            .map(|(action, reference, count)| json!({"action": action, "count": count, "ref": reference}))
+            .collect();
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build", "data": {"steps": {"actions": actions, "run": 2, "total": 5}}},
+        ], "relationships": []}})
+    };
+    let job = compared(&[("entities", "job:build", "modified")]);
+    let actions = |before: &serde_json::Value, after: &serde_json::Value| version_only(ACTIONS, &job, before, after);
+    let mixed = document(&[
+        ("actions/cache", "v5", 1),
+        ("actions/checkout", "v4", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    let unified = document(&[("actions/cache", "v6", 2), ("actions/checkout", "v4", 1)]);
+    assert!(actions(&mixed, &unified));
+    assert!(actions(&unified, &mixed));
+    let pinned = document(&[
+        ("actions/cache", "0057852bfaa89a56745cba8c7296529d2fc39830", 1),
+        ("actions/checkout", "v5", 1),
+        ("actions/cache", "v6", 1),
+    ]);
+    assert!(actions(&unified, &pinned));
+    // A use added or dropped, another action, or the actions in another order is a real change.
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 3), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/cache", "v6", 1), ("actions/checkout", "v4", 1)])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", "v4", 1),
+            ("actions/upload-artifact", "v4", 1)
+        ])
+    ));
+    assert!(!actions(
+        &mixed,
+        &document(&[("actions/checkout", "v4", 1), ("actions/cache", "v6", 2)])
+    ));
+    // Moving an action's entries without moving its refs is a real change, even beside a bump of another action.
+    let reordered = |checkout: &str| {
+        document(&[
+            ("actions/cache", "v5", 1),
+            ("actions/cache", "v6", 1),
+            ("actions/checkout", checkout, 1),
+        ])
+    };
+    assert!(!actions(&mixed, &reordered("v4")));
+    assert!(!actions(&mixed, &reordered("v5")));
+    // Only entries with a version of their own regroup: a matrix's values that count something don't.
+    let matrix = |workers: serde_json::Value| {
+        json!({"extraction": {"entities": [
+            {"id": "job:build", "kind": "job", "label": "build",
+             "data": {"matrix": {"dimensions": {"os": "${{ inputs.os }}", "workers": workers}}}},
+        ], "relationships": []}})
+    };
+    assert!(!actions(
+        &matrix(json!([{"count": 1}, {"count": 2}])),
+        &matrix(json!([{"count": 3}]))
+    ));
+}
+
 /// A Node workspace's dependency graph, as workspace-dependencies extracts it: the workspace `web` (at
 /// `version`) declares `a`, which pulls in `b` at `transitive`, and `b` pulls in each of `extra`.
 fn graph(version: &str, transitive: &str, extra: &[&str]) -> serde_json::Value {
@@ -843,6 +921,236 @@ fn lockfile_only_transitive_churn_only_moves_versions() {
 }
 
 #[test]
+fn a_requirement_that_gains_or_loses_a_bound_only_moves_versions() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts a gem's requirement on another: the requirement in `version`, and again as the
+    // label it's drawn with.
+    let requirement = |constraint: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [
+            {"id": "depends-on:package%3Awidget-rails:package%3Awidget", "kind": "depends-on", "from": "package:widget-rails",
+             "to": "package:widget", "label": constraint, "data": {"version": constraint}},
+        ]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Awidget-rails:package%3Awidget", "modified")]);
+    let versions = |before: &str, after: &str| version_only(DEPENDENCIES, &edge, &requirement(before), &requirement(after));
+    assert!(versions("~> 0.1", "~> 0.1, >= 0.1.14"));
+    assert!(versions("~> 0.1, >= 0.1.14", "~> 0.2"));
+    // As other ecosystems write their ranges: npm's, Cargo's, Python's, Swift's and NuGet's.
+    assert!(versions("^1.2.0", ">=1.2.0 <3.0.0 || ^4.0.0"));
+    assert!(versions(">=1.0, <2.0", "~=1.4"));
+    assert!(versions("==1.2.*", "1.0.0..<2.0.0"));
+    assert!(versions("[1.0,2.0)", "1.0.0"));
+    // An integer bound is a version too, gained or dropped, and so is a bare integer.
+    assert!(versions(">= 1.6", ">= 1.6, < 2"));
+    assert!(versions(">= 1.6, < 2", ">= 1.6"));
+    assert!(versions("^1", "^2"));
+    assert!(versions("1", "2"));
+    // A bare integer's pre-, post- and development release (PEP 440) too.
+    assert!(versions(">=1.0", ">=1.0,<2a0"));
+    assert!(versions(">=1.0,<2rc1", ">=1.0,<2dev0"));
+    assert!(versions("==1.0", "==1.0,!=2+cpu"));
+    assert!(versions("==1.0", "==1.0,!=2+ubuntu-1_x"));
+    assert!(versions("==1.0", "==1.0,!=2.0+ubuntu_1"));
+    // As is npm's wildcard component, but not an `x` anywhere else.
+    assert!(versions(">=1.2.0", ">=1.2.0 <2.x"));
+    assert!(versions("1.2.X", "1.3.x"));
+    assert!(!versions("^1.0", "x^1.0"));
+    // A requirement that names something other than versions, or no version at all, is a real change.
+    assert!(!versions("~> 0.1", "*"));
+    assert!(!versions(">= 0.1.14", "workspace:>= 0.1.14"));
+    assert!(!versions("~> 0.1", "~> 0.1, path: ../widget"));
+}
+
+#[test]
+fn a_requirement_declared_for_the_first_time_only_gains_a_bound() {
+    use super::versions::version_only;
+    // As bundler-dependencies extracts i18n-tasks 1.1.2 to 1.2.1 (mastodon #41665): its lockfile entry's `prism`
+    // became `prism (>= 0.28)`, so the dependency gained a `version` and a label where it had neither.
+    let requirement = |data: serde_json::Value, label: Option<&str>| {
+        let mut edge = json!({"id": "depends-on:package%3Ai18n-tasks:package%3Aprism", "kind": "depends-on",
+                              "from": "package:i18n-tasks", "to": "package:prism", "data": data});
+        if let Some(label) = label {
+            edge["label"] = json!(label);
+        }
+        json!({"extraction": {"entities": [
+            {"id": "project-root", "kind": "project", "label": "Gemfile", "data": {}},
+        ], "relationships": [edge]}})
+    };
+    let edge = compared(&[("relationships", "depends-on:package%3Ai18n-tasks:package%3Aprism", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(DEPENDENCIES, &edge, before, after);
+    let unbounded = requirement(json!({}), None);
+    let bounded = requirement(json!({"version": ">= 0.28"}), Some(">= 0.28"));
+    assert!(versions(&unbounded, &bounded));
+    assert!(versions(&bounded, &unbounded));
+    // A requirement that names something other than versions, or a label of its own, is still a real change.
+    assert!(!versions(&unbounded, &requirement(json!({"version": "path: ../prism"}), None)));
+    assert!(!versions(&unbounded, &requirement(json!({"version": ">= 0.28"}), Some("prism"))));
+    // Outside a dependency graph, a version where there was none is a change.
+    let rootless = |mut document: serde_json::Value| {
+        document["extraction"]["entities"] = json!([]);
+        document
+    };
+    assert!(!versions(&rootless(unbounded), &rootless(bounded)));
+}
+
+#[test]
+fn a_direct_dependencys_major_upgrade_is_a_real_change() {
+    use super::versions::version_only;
+    // As nuget-dependencies extracts TMDbLib 3.0.0 to 4.0.0 (jellyfin #18566): a framework declares TMDbLib, which
+    // needed Newtonsoft.Json until its new major version.
+    let nuget = |tmdblib: &str, newtonsoft: &str, edge: bool| {
+        let mut relationships = vec![
+            json!({"id": "direct:net9.0:tmdblib", "kind": "direct-dependency", "from": "framework:net9.0", "to": "package:tmdblib",
+                   "data": {"version": tmdblib}}),
+            json!({"id": "resolved:net9.0:newtonsoft.json", "kind": "resolved", "from": "framework:net9.0",
+                   "to": "package:newtonsoft.json", "data": {}}),
+        ];
+        if edge {
+            relationships.push(
+                json!({"id": "depends-on:tmdblib:newtonsoft.json", "kind": "depends-on", "from": "package:tmdblib",
+                                      "to": "package:newtonsoft.json", "data": {"version": ">= 12.0.0"}}),
+            );
+        }
+        json!({"extraction": {"entities": [
+            {"id": "framework:net9.0", "kind": "target-framework", "label": "net9.0", "data": {}},
+            {"id": "package:tmdblib", "kind": "package", "label": "TMDbLib", "data": {"version": tmdblib}},
+            {"id": "package:newtonsoft.json", "kind": "package", "label": "Newtonsoft.Json", "data": {"version": newtonsoft}},
+        ], "relationships": relationships}})
+    };
+    let upgrade = compared(&[
+        ("entities", "package:tmdblib", "modified"),
+        ("relationships", "direct:net9.0:tmdblib", "modified"),
+        ("relationships", "depends-on:tmdblib:newtonsoft.json", "removed"),
+    ]);
+    let versions = |changes: &serde_json::Value, before: &serde_json::Value, after: &serde_json::Value| {
+        version_only(DEPENDENCIES, changes, before, after)
+    };
+    assert!(!versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("4.0.0", "13.0.1", false)
+    ));
+    // A patch or minor bump stays version-only, though its lockfile drops a transitive edge.
+    assert!(versions(
+        &upgrade,
+        &nuget("3.0.0", "13.0.1", true),
+        &nuget("3.1.0", "13.0.1", false)
+    ));
+    // Below 1.0, a minor bump is a major one; a patch isn't.
+    assert!(!versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.4.0", "13.0.1", false)
+    ));
+    assert!(versions(
+        &upgrade,
+        &nuget("0.3.1", "13.0.1", true),
+        &nuget("0.3.2", "13.0.1", false)
+    ));
+    // A transitive package's major upgrade is lockfile churn.
+    let transitive = compared(&[("entities", "package:newtonsoft.json", "modified")]);
+    assert!(versions(
+        &transitive,
+        &nuget("3.0.0", "12.0.3", true),
+        &nuget("3.0.0", "13.0.1", true)
+    ));
+    // A commit has no major version, so moving from one to another is still a bump.
+    let pinned = |commit: &str| nuget(commit, "13.0.1", true);
+    let declared = compared(&[("entities", "package:tmdblib", "modified")]);
+    assert!(versions(&declared, &pinned(&"1".repeat(40)), &pinned(&"2".repeat(40))));
+
+    // Go's `// indirect` requirement, though drawn from the module that lists it, is transitive.
+    let go = |version: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "module:app", "kind": "module", "label": "app", "data": {"workspaceMember": true}},
+            {"id": "module:golang.org/x/sys", "kind": "module", "label": "golang.org/x/sys", "data": {"version": version}},
+        ], "relationships": [
+            {"id": "require:app:sys", "kind": "requires", "from": "module:app", "to": "module:golang.org/x/sys",
+             "data": {"version": version, "indirect": true}},
+        ]}})
+    };
+    let sys = compared(&[
+        ("entities", "module:golang.org/x/sys", "modified"),
+        ("relationships", "require:app:sys", "modified"),
+    ]);
+    assert!(versions(&sys, &go("v0.31.0"), &go("v0.32.0")));
+    // A package a Swift manifest declares that no target uses is direct, unless marked transitive.
+    let swift = |requirement: &str, version: &str, transitive: bool| {
+        json!({"extraction": {"entities": [
+            {"id": "target:App", "kind": "target", "label": "App", "data": {}},
+            {"id": "unused", "kind": "external-package", "label": "unused",
+             "data": {"requirement": requirement, "version": version, "transitive": transitive}},
+        ], "relationships": []}})
+    };
+    let unused = compared(&[("entities", "unused", "modified")]);
+    let swift_versions =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement"], &unused, before, after);
+    assert!(!swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", false),
+        &swift("2.0.0..<3.0.0", "2.0.0", false)
+    ));
+    assert!(swift_versions(
+        &swift("1.0.0..<2.0.0", "1.4.0", true),
+        &swift("2.0.0..<3.0.0", "2.0.0", true)
+    ));
+    // Xcode's per-project pins: one project's direct pin moving to another major counts.
+    let xcode = |app: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "project:App", "kind": "project", "label": "App", "data": {}},
+            {"id": "package:kit", "kind": "external-package", "label": "kit",
+             "data": {"requirement": "1.0.0..<3.0.0", "resolved": {"App": app, "Widget": "1.0.0"}}},
+        ], "relationships": [
+            {"id": "uses:App:kit", "kind": "uses", "from": "project:App", "to": "package:kit", "data": {}},
+        ]}})
+    };
+    let kit = compared(&[("entities", "package:kit", "modified")]);
+    let pins =
+        |before: &serde_json::Value, after: &serde_json::Value| version_only(&["version", "requirement", "resolved"], &kit, before, after);
+    assert!(!pins(&xcode("1.2.0"), &xcode("2.0.0")));
+    assert!(pins(&xcode("1.2.0"), &xcode("1.3.0")));
+}
+
+#[test]
+fn a_public_api_constant_that_only_moves_a_version_is_version_only() {
+    use super::versions::version_only;
+    // As go-public-api extracts a constant: its signature restates its value, which `value` holds exactly.
+    let constant = |value: &str, shown: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "constant", "label": "CLIVersion",
+             "data": {"signature": format!("const CLIVersion untyped string = {shown}"),
+                      "contract": {"kind": "constant", "facts": {"type": "untyped string", "value": value}}}},
+        ], "relationships": []}})
+    };
+    let exact = |value: &str| constant(value, value);
+    let change = compared(&[("entities", "go:dagger.io/dagger/engineconn.CLIVersion", "modified")]);
+    let versions = |before: &serde_json::Value, after: &serde_json::Value| version_only(&["value"], &change, before, after);
+    assert!(versions(&exact("\"v0.19.3\""), &exact("\"v0.19.4\"")));
+    // An image reference's tag and digest, which Go shows shortened in the signature once it's long.
+    let image = |tag: &str, digest: char| format!("\"registry.dagger.io/engine:{tag}@sha256:{}\"", digest.to_string().repeat(64));
+    let shortened = |value: &str| format!("{}...", value.chars().take(69).collect::<String>());
+    let (old, new) = (image("v0.19.3", 'a'), image("v0.19.4", 'b'));
+    assert!(versions(&constant(&old, &shortened(&old)), &constant(&new, &shortened(&new))));
+    // Any other value is a real change, and so is anything else about the constant.
+    assert!(!versions(&exact("3"), &exact("5")));
+    assert!(!versions(&exact("\"stable\""), &exact("\"beta\"")));
+    // As typescript-public-api extracts one: its literal type restates its value too.
+    let typescript = |value: &str| {
+        json!({"extraction": {"entities": [
+            {"id": "go:dagger.io/dagger/engineconn.CLIVersion", "kind": "variable", "label": "VERSION",
+             "data": {"signature": format!("VERSION: {value}"),
+                      "contract": {"term": "variable", "type": {"text": value}, "value": value}}},
+        ], "relationships": []}})
+    };
+    assert!(versions(&typescript("\"1.2.3\""), &typescript("\"1.2.4\"")));
+    assert!(!versions(&typescript("\"fast\""), &typescript("\"slow\"")));
+    let mut retyped = exact("\"v0.19.4\"");
+    retyped["extraction"]["entities"][0]["data"]["contract"]["facts"]["type"] = json!("string");
+    assert!(!versions(&exact("\"v0.19.3\""), &retyped));
+}
+
+#[test]
 fn a_dependency_a_manifest_declares_is_never_churn_though_nothing_uses_it() {
     use super::versions::version_only;
     // A Swift package's graph: a target, and a package Package.resolved pins that no manifest declares.
@@ -920,24 +1228,6 @@ fn a_projection_that_changed_only_versions_is_quiet() {
         "{advice}"
     );
     assert!(!advice.contains("Worth a look"), "{advice}");
-}
-
-#[test]
-fn bots_are_told_by_name_or_email() {
-    use super::bots::is_bot;
-    assert!(is_bot("renovate[bot]", "29139614+renovate[bot]@users.noreply.github.com"));
-    assert!(is_bot("dependabot[bot]", "49699333+dependabot[bot]@users.noreply.github.com"));
-    assert!(is_bot(
-        "github-actions[bot]",
-        "41898282+github-actions[bot]@users.noreply.github.com"
-    ));
-    assert!(is_bot("Renovate Bot", "bot@renovateapp.com"));
-    assert!(is_bot("semantic-release-bot", "semantic-release-bot@martynus.net"));
-    assert!(is_bot("Release", "release-please@example.com"));
-    // GitHub committing a squash merge, and people, aren't.
-    assert!(!is_bot("GitHub", "noreply@github.com"));
-    assert!(!is_bot("Claire", "claire@example.com"));
-    assert!(!is_bot("Robert", "bot.robert@example.com"));
 }
 
 #[test]
@@ -1083,8 +1373,67 @@ fn a_record_an_older_version_left_writable_by_the_group_says_how_to_fix_it() {
     assert!(error.contains(&format!("chmod go-w {}", sweeps.display())), "{error}");
     std::fs::set_permissions(&sweeps, std::fs::Permissions::from_mode(0o755)).unwrap();
     super::range::record_at(&record, &range(50)).unwrap();
-    let kept: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&record).unwrap()).unwrap();
-    assert_eq!(super::Range::from_json(&kept), Some(range(50)));
+    assert_eq!(super::range::recorded_at(&record), super::range::Ranges(vec![range(50)]));
+}
+
+#[test]
+fn each_projection_keeps_the_range_it_was_last_swept_across() {
+    use super::range::Ranges;
+    let range = |last: usize| super::Range {
+        last,
+        ..Default::default()
+    };
+    let sampled = |last: usize, ids: &[&str]| super::Range {
+        last,
+        samples: ids.iter().map(|id| ((*id).to_owned(), vec!["a".repeat(40)])).collect(),
+        ..Default::default()
+    };
+    let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect::<Vec<_>>();
+    // A sweep of every candidate over 20 changes, then one of go-public-api alone over 5.
+    let ranges = Ranges::default()
+        .with(sampled(20, &["go-dependencies", "go-public-api"]))
+        .with(sampled(5, &["go-public-api"]));
+    assert_eq!(
+        ranges,
+        Ranges(vec![sampled(5, &["go-public-api"]), sampled(20, &["go-dependencies"])])
+    );
+    // Each projection is looked for across its own sweep's range.
+    assert_eq!(ranges.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(ranges.applying("", &ids(&["go-public-api"])).map(|range| range.last), Some(5));
+    // Several from different sweeps: the newest that swept any of them; none swept, no range.
+    assert_eq!(
+        ranges
+            .applying("", &ids(&["go-dependencies", "go-public-api"]))
+            .map(|range| range.last),
+        Some(5)
+    );
+    assert_eq!(ranges.applying("", &ids(&["prisma-schema"])), None);
+    // A range that sampled no projection in particular covers every one, and replaces every older range.
+    let everything = ranges.clone().with(range(10));
+    assert_eq!(everything, Ranges(vec![range(10)]));
+    assert_eq!(everything.applying("", &ids(&["prisma-schema"])).map(|range| range.last), Some(10));
+    assert_eq!(
+        everything
+            .with(sampled(3, &["prisma-schema"]))
+            .applying("", &ids(&["go-public-api"]))
+            .map(|range| range.last),
+        Some(10)
+    );
+    // Each project's ranges are its own: a nested project's sweep of the same ID leaves the root's range alone.
+    let nested = super::Range {
+        project: "tools".to_owned(),
+        ..sampled(1, &["go-dependencies"])
+    };
+    let both = ranges.clone().with(nested.clone()).with(super::Range {
+        project: "tools".to_owned(),
+        ..range(2)
+    });
+    assert_eq!(both.applying("", &ids(&["go-dependencies"])).map(|range| range.last), Some(20));
+    assert_eq!(both.applying("tools", &ids(&["go-dependencies"])).map(|range| range.last), Some(2));
+    assert_eq!(both.0.len(), 3, "{both:?}");
+    // An older version's record, a single range, still reads.
+    let older = serde_json::json!({"last": 20, "samples": {}});
+    assert_eq!(Ranges::from_json(&older), Ranges(vec![range(20)]));
 }
 
 #[test]
@@ -1274,10 +1623,27 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         super::results::notes(&swept.reuse, Some(&results)),
         [
             "Reused the latest `explore --sweep` results for a on all 2 changes, extracting nothing again",
-            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again",
+            "b depends on the environment it runs in (its toolchain, variables or dependencies), not only the repository's files, so it was swept again, extracting only what wasn't cached in this same environment",
         ]
     );
     assert!(!swept.digests.iter().any(|(id, _)| id == "b"), "its results aren't kept");
+    // With the persistent extraction cache, which keys its extractions by the environment too, it extracts once.
+    let cached = runner.clone().with_cache_in(cache.path()).unwrap();
+    counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 11), "extracted again in the same environment");
+    assert_eq!(reuse(&swept, "b").why, Why::Environment);
+    // An observed projection's extractions are never reused.
+    define("b", "B", "observed");
+    counted_sweep(&cached, &two, Some(&results));
+    let (_, swept) = counted_sweep(&cached, &two, Some(&results));
+    assert_eq!((runs("a"), runs("b")), (8, 17));
+    assert_eq!(reuse(&swept, "b").why, Why::Observed);
+    assert_eq!(
+        super::results::notes(&swept.reuse, Some(&results))[1],
+        "b's extractions are observations, which are never reused, so it was swept again"
+    );
     define("b", "B", "pure");
 
     // Another CLI version's results: everything is extracted again.
@@ -1286,7 +1652,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         ..results.clone()
     };
     let (_, swept) = counted_sweep(&runner, &two, Some(&older));
-    assert_eq!((runs("a"), runs("b")), (11, 11));
+    assert_eq!((runs("a"), runs("b")), (11, 20));
     assert_eq!(
         super::results::notes(&swept.reuse, Some(&older)),
         [format!(
@@ -1301,7 +1667,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     versioned["presentation"] = json!({"versionAttributes": ["version"]});
     std::fs::write(&file, versioned.to_string()).unwrap();
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
-    assert_eq!((runs("a"), runs("b")), (14, 11));
+    assert_eq!((runs("a"), runs("b")), (14, 20));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
     assert_eq!(reuse(&swept, "b").reused, 2);
     define("a", "A", "pure");
@@ -1317,6 +1683,23 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
         (Some("a"), 2)
     );
+    // Merged into earlier results with the same definition, a change that failed now keeps no earlier success, so it
+    // is tried again; the others are kept.
+    let key = |cell: &serde_json::Value| format!("{}..{}", cell["before"].as_str().unwrap(), cell["after"].as_str().unwrap());
+    let index = cells
+        .iter()
+        .position(|cell| cell["projection"] == "a" && results.projections["a"].cells.contains_key(&key(cell)))
+        .unwrap();
+    let mut failed = cells.clone();
+    failed[index]["status"] = json!("failed");
+    let digests: Vec<(String, String)> = results
+        .projections
+        .iter()
+        .map(|(id, kept)| (id.clone(), kept.digest.clone()))
+        .collect();
+    let merged = results.clone().with(super::Results::new(&digests, &failed));
+    assert!(!merged.projections["a"].cells.contains_key(&key(&failed[index])));
+    assert_eq!(merged.projections["b"].cells.len(), 3);
 }
 
 #[test]
@@ -1354,6 +1737,57 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
 }
 
 #[test]
+fn a_sample_takes_peoples_changes_before_bots_and_bots_fill_the_rest() {
+    use super::sample::{Sampling, Touched, pool};
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let git = repository(root);
+    let release = "--author=github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>";
+    // Oldest first: a person's change, a release bot's version bumps either side of another person's, and a
+    // Dependabot pull request a maintainer merged, which is still the bot's.
+    git(&["commit", "-q", "--allow-empty", "-m", "Reshape the schema (#1)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.0"]);
+    git(&["checkout", "-q", "-b", "dependabot/npm_and_yarn/zod-3.24.0"]);
+    let dependabot = "--author=dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>";
+    git(&["commit", "-q", "--allow-empty", dependabot, "-m", "Bump zod from 3.23.0 to 3.24.0"]);
+    git(&["checkout", "-q", "main"]);
+    let merged = "Merge pull request #3 from acme/dependabot/npm_and_yarn/zod-3.24.0";
+    git(&["merge", "-q", "--no-ff", "dependabot/npm_and_yarn/zod-3.24.0", "-m", merged]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Add the routes (#4)"]);
+    git(&["commit", "-q", "--allow-empty", release, "-m", "chore: release v11.36.1"]);
+    let runner = crate::runtime::Runner::new(root.to_path_buf(), false);
+    let pool = pool(&runner, root, 20, None).unwrap();
+    // Newest first: the release, the routes, the merge, the release, the schema.
+    assert_eq!(pool.bots, [true, false, true, true, false]);
+    let every = |id: &str| {
+        let hits = vec![true; pool.commits.len()];
+        (
+            id.to_owned(),
+            Touched {
+                hits,
+                ..Default::default()
+            },
+        )
+    };
+    let touched = std::collections::HashMap::from([every("api")]);
+    let people = [pool.commits[1].clone(), pool.commits[4].clone()];
+    // Evenly spread, two slots took the newest and the oldest, a release among them; now both people's changes.
+    assert_eq!(Sampling::new(&pool, &touched, 2).samples["api"].commits, people);
+    // Bots' changes fill the slots people's leave, spread across theirs, newest first as the pool is.
+    let filled = Sampling::new(&pool, &touched, 4).samples["api"].commits.clone();
+    let expected: Vec<String> = [0, 1, 3, 4].map(|index| pool.commits[index].clone()).to_vec();
+    assert_eq!(filled, expected);
+    // A projection only bots' changes touch still samples theirs.
+    let bots_only = Touched {
+        hits: pool.bots.clone(),
+        ..Default::default()
+    };
+    let touched = std::collections::HashMap::from([("dependencies".to_owned(), bots_only)]);
+    let sampled = Sampling::new(&pool, &touched, 2).samples["dependencies"].commits.clone();
+    assert_eq!(sampled, [pool.commits[0].clone(), pool.commits[3].clone()]);
+}
+
+#[test]
 fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates() {
     use super::sample::{Pool, Sampling, Touch};
     use super::signal::{Signal, tally};
@@ -1362,8 +1796,13 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
         commits: commits.clone(),
         files: vec![Vec::new(); 10],
         held: 10,
+        bots: Vec::new(),
     };
-    let touched = |hits: Vec<bool>| super::sample::Touched { hits, hinted: false };
+    let touched = |hits: Vec<bool>| super::sample::Touched {
+        hits,
+        hinted: false,
+        reachable: Vec::new(),
+    };
     let touched = std::collections::HashMap::from([
         ("busy".to_owned(), touched(vec![true; 10])),
         ("some".to_owned(), touched((0..10).map(|index| index % 3 == 0).collect())),
@@ -1418,7 +1857,43 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
 }
 
 #[test]
-fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
+fn a_projection_none_of_whose_changes_could_be_judged_is_unknown_never_quiet() {
+    use super::sample::Touch;
+    use super::signal::{Signal, advice, note, tally};
+    let touch = |touching: usize, window: usize| Some(Touch { touching, window });
+    let added = json!({"projection": "p", "status": "changed", "presence": "added", "changes": 3});
+    // Its only change touching its files added what it describes: every such change was swept, but none judged.
+    let only_added = tally("p", [&added], touch(1, 20));
+    assert_eq!((only_added.added, only_added.judged, only_added.signal), (1, 0, Signal::Unknown));
+    assert_eq!(
+        note(&only_added).as_deref(),
+        Some(
+            "what it describes isn't on both sides of any of these changes (added on 1), so it isn't judged: --last N or --since sweeps more"
+        )
+    );
+    let row = json!({"projection": "p", "status": "ready"});
+    let said = advice(&[(&row, Some(only_added))]);
+    assert!(
+        !said.contains("Never changed") && !said.contains("None of these singles out"),
+        "{said}"
+    );
+    // Removed, or absent on both sides, the same; and so for a sweep that doesn't sample.
+    for presence in ["removed", "absent"] {
+        let cell = json!({"projection": "p", "status": "unchanged", "presence": presence});
+        assert_eq!(tally("p", [&cell], touch(1, 20)).signal, Signal::Unknown, "{presence}");
+    }
+    assert_eq!(tally("p", [&added, &added, &added, &added], None).signal, Signal::Unknown);
+    // One change it could judge beside it, having swept every one that touches it, is judged however few.
+    let unchanged = json!({"projection": "p", "status": "unchanged"});
+    assert_eq!(tally("p", [&added, &unchanged], touch(2, 20)).signal, Signal::Quiet);
+    // A failure still comes first, and no change touching it at all is still quiet.
+    let failed = json!({"projection": "p", "status": "failed"});
+    assert_eq!(tally("p", [&added, &failed], touch(2, 20)).signal, Signal::Partial);
+    assert_eq!(tally("p", std::iter::empty(), touch(0, 20)).signal, Signal::Quiet);
+}
+
+#[test]
+fn a_projection_reads_its_relevance_hints_else_its_scope_else_its_default_hints_else_anywhere() {
     use super::footprint::{Footprint, footprint};
     let definition = |extractor: serde_json::Value, inputs: serde_json::Value| json!({"id": "x", "extractor": extractor, "inputs": inputs});
     let builtin = |extractor: &str, inputs: serde_json::Value| definition(json!(extractor), inputs);
@@ -1588,13 +2063,47 @@ fn a_projection_reads_its_scope_else_its_relevance_hints_else_anywhere() {
     let mut schema = builtin("rails-schema", json!({"schema": "db/schema.rb"}));
     schema["relevance"] = json!(["db", "app/models/*.rb"]);
     assert_eq!(touching(&schema, &rails), ["db/schema.rb", "app/models/user.rb"]);
-    // Scope still wins over hints.
+    // A definition's own hints steer its sample even with a scope, which bounds what it can read: lobsters'
+    // `user-lifecycle` reads all of `app` and `lib`, but changes with its model and login controller.
+    let mut lifecycle = definition(json!({"command": ["ruby", "extract.rb"]}), json!({}));
+    lifecycle["execution"] = json!({"scope": ["app", "lib"]});
+    lifecycle["relevance"] = json!(["app/models/user.rb", "app/controllers/login_controller.rb"]);
+    let hinted = footprint(&lifecycle);
+    assert!(matches!(hinted, Footprint::Hints(_, Some(ref scope)) if scope == &["app", "lib"]));
+    assert_eq!(
+        touching(&lifecycle, &["app/models/user.rb", "app/models/post.rb", "README.md"]),
+        ["app/models/user.rb"]
+    );
+    // Its sample outside the hints is drawn from the changes its scope can see.
+    assert!(hinted.reachable(&["app/models/post.rb".to_owned()]));
+    assert!(!hinted.reachable(&["README.md".to_owned()]));
+    // A built-in's default hints don't: its scope comes first.
+    schema.as_object_mut().unwrap().remove("relevance");
     schema["execution"] = json!({"scope": ["db/schema.rb"]});
     assert!(matches!(footprint(&schema), Footprint::Scope(_)));
+    // A scope's globs are matched as they name files or directories, a new one included.
+    let mut gradle = definition(json!({"command": ["./extract"]}), json!({}));
+    gradle["execution"] = json!({"scope": ["settings.gradle.kts", "**/build.gradle.kts", "packages/**/tasker/trigger"]});
+    assert_eq!(
+        touching(
+            &gradle,
+            &[
+                "settings.gradle.kts",
+                "feature/new/build.gradle.kts",
+                "feature/new/src/A.kt",
+                "packages/mail/tasker/trigger/run.ts"
+            ]
+        ),
+        [
+            "settings.gradle.kts",
+            "feature/new/build.gradle.kts",
+            "packages/mail/tasker/trigger/run.ts"
+        ]
+    );
     // Hints that all leave the repository still hint, and no change in it touches them.
     let mut beyond = builtin("go-dependencies", json!({}));
     beyond["relevance"] = json!(["../shared/**"]);
-    assert!(matches!(footprint(&beyond), Footprint::Hints(_)));
+    assert!(matches!(footprint(&beyond), Footprint::Hints(..)));
     assert!(touching(&beyond, &["go.mod", "shared/a.go"]).is_empty());
     // What inputs name is matched as they mean it: a literal `[id]` directory, an SDK glob's `[` and `{`.
     let routes = ["src/app/[id]/page.tsx", "src/app/i/page.tsx", "lib/{a}/x.rs"];
@@ -1694,6 +2203,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         commits: commits.clone(),
         files: vec![Vec::new(); 30],
         held: 30,
+        bots: Vec::new(),
     };
     let hits: Vec<bool> = (0..30).map(|index| index % 3 == 0).collect();
     let touched = std::collections::HashMap::from([
@@ -1702,14 +2212,32 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
             Touched {
                 hits: hits.clone(),
                 hinted: true,
+                reachable: Vec::new(),
             },
         ),
-        ("scoped".to_owned(), Touched { hits, hinted: false }),
+        (
+            "scoped".to_owned(),
+            Touched {
+                hits,
+                hinted: false,
+                reachable: Vec::new(),
+            },
+        ),
         (
             "missed".to_owned(),
             Touched {
                 hits: vec![false; 30],
                 hinted: true,
+                reachable: Vec::new(),
+            },
+        ),
+        (
+            // Hinted within a scope only the last change touches besides its hints.
+            "bounded".to_owned(),
+            Touched {
+                hits: vec![false; 30],
+                hinted: true,
+                reachable: (0..30).map(|index| index == 29).collect(),
             },
         ),
     ]);
@@ -1730,6 +2258,8 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
     assert_eq!(sampling.samples["scoped"].commits.len(), 5);
     // Touching no change, a hinted projection still checks its hints on some.
     assert_eq!(sampling.samples["missed"].commits.len(), 1);
+    // Within a scope, only from the changes it can see.
+    assert_eq!(sampling.samples["bounded"].commits, [commits[29].clone()]);
     // The changes outside its hints are one for every ten it sampled, not for every ten it might have: with --last
     // 100, the 10 that touch it take one, and the one that touches none of them still one.
     let wide = Sampling::new(&pool, &touched, 100);
@@ -1805,17 +2335,54 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
     );
-    // Failing on the change outside them, it checked nothing, and says so rather than that it wasn't extracted.
-    let failed = tally(
+    // Failing on the change outside them, its only extraction, it is blocked (aspire, trials#291): never ready and
+    // quiet, its row giving the first error instead of a signal.
+    let only = json!({"projection": "p", "status": "failed", "outsideHints": true,
+        "error": "Extractor typescript-public-api exited with exit status: 1",
+        "reason": "No `typescript` package is installed there. Run your package manager's install"});
+    let failed = tally("p", std::slice::from_ref(&only), Some(Touch { touching: 0, window: 30 }));
+    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Blocked));
+    let row = super::signalled(
+        &json!({"projection": "p", "status": "ready", "sampled": 0, "touching": 0, "outsideHints": 1}),
+        Some(failed),
+        &std::collections::HashMap::new(),
+        std::slice::from_ref(&only),
+    );
+    assert_eq!(row["status"], "blocked");
+    assert_eq!(
+        row["error"],
+        "No `typescript` package is installed there. Run your package manager's install"
+    );
+    assert!(row.get("signal").is_none(), "{row}");
+    assert_eq!((row["sampled"].clone(), row["failedOutsideHints"].clone()), (json!(0), json!(1)));
+    assert_eq!(
+        super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
+        1
+    );
+    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    assert!(
+        advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
+        "{advice}"
+    );
+    // One that ran on any change, outside its hints or not, isn't blocked.
+    let ran = tally(
         "p",
-        &[json!({"projection": "p", "status": "failed", "outsideHints": true})],
+        &[
+            only.clone(),
+            json!({"projection": "p", "status": "unchanged", "outsideHints": true}),
+        ],
         Some(Touch { touching: 0, window: 30 }),
     );
-    assert_eq!((failed.failed, failed.failed_beyond_hints, failed.signal), (0, 1, Signal::Quiet));
-    assert_eq!(
-        super::signal::note(&failed).unwrap(),
-        "none of these 30 changes touched its relevance hints, and it failed on 1 sampled outside them, which checked nothing: nothing to show unless older or other changes touch what it reads (--since sweeps more)"
-    );
+    assert_eq!(ran.signal, Signal::Quiet);
+    let partly = tally("p", &[only, json!({"projection": "p", "status": "unchanged"})], None);
+    assert_ne!(partly.signal, Signal::Blocked);
+    // Nor is one whose failures extracted a revision: comparing failed, or only the other revision's extraction did.
+    let compared = json!({"projection": "p", "status": "failed", "extracted": 2, "error": "Comparison failed"});
+    let parent = json!({"projection": "p", "status": "failed", "extracted": 1, "error": "Extractor x exited"});
+    for cell in [compared, parent] {
+        let failed = tally("p", std::slice::from_ref(&cell), None);
+        assert_eq!((failed.signal, failed.failed_but_extracted), (Signal::Failed, 1), "{cell}");
+    }
     // A span of only changes outside its hints says so.
     let missed = &sampling.samples["missed"];
     assert_eq!((missed.sampled(), missed.touching), (0, 0));
@@ -1966,4 +2533,156 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     // Newest first: only the changes to the AppHost's project touch it.
     assert_eq!(touched["aspire-app-model"].hits, [false, true, false, true]);
     assert!(!touched["aspire-app-model"].hinted, "its scope is exact");
+}
+
+#[test]
+fn an_extraction_is_done_with_after_the_last_cell_reading_it() {
+    // A revision two changes share is read by both, and the second is the last.
+    let uses = super::cache::Uses::new(["shared", "shared", "once"].map(str::to_owned));
+    assert!(!uses.done("shared"));
+    assert!(uses.done("once"));
+    assert!(uses.done("shared"));
+    // A key no cell reads, or one already done with, is never done again.
+    assert!(!uses.done("shared"));
+    assert!(!uses.done("unknown"));
+}
+
+/// A repository whose `changes` commits each have their own tree, defining the pure projection `api`, whose extractor
+/// prints one small extraction; and a runner for it whose persistent cache is under `cache`.
+#[cfg(unix)]
+fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usize) -> crate::runtime::Runner {
+    let git = repository(root);
+    let extraction =
+        r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
+    std::fs::create_dir_all(root.join(".projections")).unwrap();
+    std::fs::write(
+        root.join(".projections/api.json"),
+        json!({"id": "api", "renderer": "graph", "execution": {"determinism": "pure"},
+            "extractor": {"command": ["/bin/sh", "-c", format!("printf '%s' '{extraction}'")]}})
+        .to_string(),
+    )
+    .unwrap();
+    for number in 1..=changes {
+        std::fs::write(root.join("file.txt"), number.to_string()).unwrap();
+        git(&["add", "."]);
+        git(&["commit", "-q", "-m", &format!("Change (#{number})")]);
+    }
+    crate::runtime::Runner::new(root.to_path_buf(), true).with_cache_base(cache)
+}
+
+/// Sweeps `changes` with `api` into `cache`, one revision at a time: how many cells it reported, and the most
+/// extractions the cache held while it reported one.
+#[cfg(unix)]
+fn sweep_api(runner: &crate::runtime::Runner, changes: Vec<Change>, cache: &Cache) -> (usize, usize) {
+    let cells = std::sync::Mutex::new(Vec::new());
+    let held = std::sync::atomic::AtomicUsize::new(0);
+    super::run(
+        runner,
+        super::Request {
+            projections: vec!["api".to_owned()],
+            changes,
+            cache,
+            concurrency: 1,
+            stop_on_timeouts: false,
+            reuse: None,
+            sampling: None,
+        },
+        &|_| {},
+        &|cell| {
+            held.fetch_max(cache.len(), std::sync::atomic::Ordering::SeqCst);
+            cells.lock().unwrap().push(cell.value);
+        },
+    )
+    .unwrap();
+    let cells = cells.into_inner().unwrap();
+    assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
+    (cells.len(), held.into_inner())
+}
+
+#[test]
+#[cfg(unix)]
+fn a_sweep_for_one_command_holds_a_change_s_extractions_not_every_change_s() {
+    const CHANGES: usize = 6;
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), CHANGES);
+    let changes = super::changes(&runner, repository.path(), CHANGES, None).unwrap();
+    assert_eq!(changes.len(), CHANGES);
+
+    // However many changes it sweeps, it holds only the two revisions of the change it reports, then nothing.
+    let cache = Cache::for_one_sweep();
+    assert_eq!(sweep_api(&runner, changes.clone(), &cache), (CHANGES, 2));
+    assert_eq!(cache.len(), 0);
+
+    // A shared cache keeps every revision for the sweeps after it.
+    let shared = Cache::default();
+    assert_eq!(sweep_api(&runner, changes, &shared), (CHANGES, CHANGES + 1));
+    assert_eq!(shared.len(), CHANGES + 1);
+}
+
+#[test]
+fn a_cells_counts_read_entities_then_relationships() {
+    let counts = json!({"entities": {"added": 12, "modified": 1}, "relationships": {"added": 1, "removed": 2}});
+    assert_eq!(
+        super::counts::text(&counts),
+        "12 added, 1 modified, 1 relationship added, 2 relationships removed"
+    );
+    assert_eq!(super::counts::text(&json!({"entities": {}, "relationships": {}})), "no changes");
+}
+
+#[test]
+#[cfg(unix)]
+fn comparing_a_change_again_holds_only_its_comparison() {
+    let (repository, persistent) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let runner = api_repository(repository.path(), persistent.path(), 3);
+    let changes = super::changes(&runner, repository.path(), 3, None).unwrap();
+    // As adopt compares the changes it draws again, one after another: each time, none of their extractions stay.
+    let cache = Cache::for_one_sweep();
+    for change in &changes {
+        super::run::comparison_with(&runner, "api", change, &cache).unwrap();
+        assert_eq!(cache.len(), 0);
+    }
+}
+
+#[test]
+fn what_the_run_borrowed_is_said_once_after_the_reason() {
+    let borrowed = "This commit's lockfiles differ from the working tree's (package-lock.json), and it used the working tree's packages.";
+    let failed = |stderr: &str| {
+        anyhow::Error::from(crate::runtime::ProcessFailure::exited(
+            "node",
+            "node exited with exit status: 1",
+            stderr,
+            false,
+        ))
+        .context(crate::runtime::Circumstance(borrowed.to_owned()))
+    };
+    // A line of stderr chosen as the reason: what the run borrowed follows it.
+    let located = super::run::failure(&failed("Loading\nsrc/a.ts:3: TS2304: Cannot find name 'x'.\n"));
+    assert_eq!(located["reason"], format!("src/a.ts:3: TS2304: Cannot find name 'x'. {borrowed}"));
+    // The runner's own reason, which says it already: once.
+    let plain = super::run::failure(&failed("cannot read the schema\n"));
+    assert_eq!(plain["reason"], plain["error"]);
+    assert_eq!(plain["reason"].as_str().unwrap().matches(borrowed).count(), 1, "{plain}");
+}
+
+#[test]
+fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
+    // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
+    let mut first = first;
+    first
+        .blocked
+        .insert("apps/other".to_owned(), [("nuxt".to_owned(), "Elsewhere".to_owned())].into());
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &first).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
+    // A later sweep that tried one replaces what it says of that one only, in its own project.
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
+    assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
 }

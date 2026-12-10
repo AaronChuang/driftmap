@@ -88,12 +88,13 @@ zero imports) always runs inside a sandbox:
 
 - **In the CLI and on servers** (`projections-rules`, one process per check or
   comparison), it runs in [wasmi](https://github.com/wasmi-labs/wasmi), a
-  WebAssembly interpreter capped at 10¹² fuel units, 256 MiB of memory, and zero
-  imports. Servers should also enforce a process deadline.
+  WebAssembly interpreter capped at 10¹² fuel units, 256 MiB of memory (more for
+  a large input, 24 bytes per input byte up to 4 GiB), and zero imports. Servers
+  should also enforce a process deadline.
 - **In browsers** (the Inspector and self-hosted views), it runs inside a
   dedicated Web Worker using the browser's WebAssembly engine, created for a
   single check or comparison and terminated immediately afterward. It is bounded
-  by a wall-clock deadline (30 s by default) and a 256 MiB memory cap. With zero
+  by a wall-clock deadline (30 s by default) and the same memory cap. With zero
   imports, the module can't touch the network, the DOM, or storage, and the
   Worker shares no memory with the page—it only receives the comparator file and
   the two extractions.
@@ -162,7 +163,7 @@ and only its projection is marked as failing verification.
 Locally, the CLI applies the same digest, commit, and definition checks before
 reusing CI extractions, and marks an extraction as official only when it is
 authenticated as the repository's own CI output. Passing `--ci` downloads only
-from a successful run of this repository's Projections workflow for a push or a
+from a completed run of this repository's Projections workflow for a push or a
 same-repository pull request—never from a fork PR, since a fork runs its own
 workflow files and could upload arbitrary artifacts. Similarly, importing a
 local artifact directory with `--artifact DIR` marks it official only if its

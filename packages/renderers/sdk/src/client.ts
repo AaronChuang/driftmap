@@ -1,4 +1,5 @@
 import {
+  fittingDrawnSize,
   isPropertyPath,
   parseControls,
   parseHostMessage,
@@ -8,6 +9,8 @@ import {
   rendererProtocolVersion,
   type AnchorRect,
   type ControlValue,
+  type DrawnSize,
+  type RendererDetails,
   type HostMessage,
   type InitPayload,
   type RendererControl,
@@ -23,9 +26,12 @@ import {markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
+import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
 import {sendFile} from './client/files.js'
 import {sourceRequests, type SourceRange} from './client/sources.js'
+import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {bundledFontsTimeoutMs} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export type {SourceRange} from './client/sources.js'
@@ -48,6 +54,15 @@ export interface ConnectOptions {
    * same contract.
    */
   rings?: false
+  /**
+   * Acknowledge the last painted progress again once the frame has painted at a new size, for a host that reads the
+   * size each paint was made at (`paintSize`). On by default. A function says, each time, whether to: false while the
+   * renderer holds its acknowledgement, such as while it lays out again for the new size (the kit's paint gate), and
+   * acknowledges itself once it releases it. `false` never does, for a renderer that acknowledges every paint after a
+   * resize itself. Either way, an acknowledgement made while a resize was still to be painted is sent again once it has
+   * been.
+   */
+  acknowledgeResizes?: false | (() => boolean)
 }
 
 /**
@@ -61,7 +76,8 @@ export interface RendererClient {
   /**
    * Acknowledges that the frame for `progress` has been painted. Pass the `init` payload it painted when the
    * acknowledgement is deferred (after a paint, say), so that a paint of a document the host has since replaced isn't
-   * taken for the new one; without it, the latest `init` is assumed.
+   * taken for the new one; without it, the latest `init` is assumed. To a host that reads it (`paintSize`), it reports
+   * the size the frame was last painted at, and acknowledges again once a resize is painted (see `acknowledgeResizes`).
    */
   rendered: (progress: number, init?: InitPayload) => void
   /**
@@ -92,6 +108,20 @@ export interface RendererClient {
    * are dropped, and the list is cut to what fits one message (`rendererLimits.filterIds` and `messageBytes`).
    */
   scope: (context: readonly string[]) => void
+  /**
+   * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
+   * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
+   * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   */
+  drawn: (size: DrawnSize) => void
+  /**
+   * Gives the host the renderer's own presentation of a selected item (`RendererDetails`), which it shows in its details
+   * of the item instead of its raw data. Send it for the selection whenever the selection, the document or the options
+   * change what it says; no sections says the renderer has nothing of its own for the item. Text is cut to its limits
+   * and items past what fits one message dropped (`fittingDetails`). Hosts before it ignore it.
+   */
+  details: (details: RendererDetails) => void
   /** Requests a frame height in CSS pixels. The host clamps it. */
   height: (px: number) => void
   /**
@@ -238,10 +268,16 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   const observers = new Set<ResizeObserver>()
   const round = (value: number) => Math.round(value * 100) / 100
   const clamp = (value: number) => Math.min(rendererLimits.maxHeight, Math.max(0, Math.ceil(value)))
+  const acknowledgements = paintAcknowledgements(view, {
+    post,
+    latestInit: () => messages.get('init'),
+    again: resizesAcknowledged(options.acknowledgeResizes),
+    schedule: callback => afterFrames(callback, view),
+  })
   const client: RendererClient = {
     channel,
     rendered: (progress, init) =>
-      post({type: 'rendered', progress: Math.min(1, Math.max(0, progress)), ...echoedGeneration(messages.get('init'), init)}),
+      acknowledgements.acknowledge({progress: Math.min(1, Math.max(0, progress)), ...echoedGeneration(messages.get('init'), init)}),
     select(id, path) {
       if (path !== undefined && !isPropertyPath(path)) {
         throw new RendererConnectionError('A selection path must be an RFC 6901 JSON pointer')
@@ -267,6 +303,8 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
       post({type: 'summary', items: summary.items})
     },
     scope: context => post({type: 'scope', context: fittingIds(context)}),
+    drawn: size => post({type: 'drawn', ...fittingDrawnSize(size)}),
+    details: given => post({type: 'details', ...fittingDetails(given)}),
     height: px => post({type: 'height', px: clamp(px)}),
     aspect: ratio =>
       post({
@@ -341,6 +379,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     },
     dispose() {
       disposed = true
+      acknowledgements.dispose()
       documents.dispose()
       sources.dispose()
       rings?.release()
@@ -367,8 +406,6 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
 
 /** The token set's own families, which the SDK's `fonts.css` declares (the kit's `base.css` imports it). */
 const bundledFamilies = new Set(['Projector Sans', 'Projector Mono'])
-/** The longest a renderer waits for them before it connects anyway, in fallback faces. */
-const bundledFontsTimeoutMs = 3000
 
 /**
  * Loads the faces of the token set's own families the document declares (`fonts.css`), or `undefined` when it

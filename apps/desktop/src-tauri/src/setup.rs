@@ -14,6 +14,7 @@ use tauri_plugin_shell::ShellExt;
 
 use crate::environment;
 use crate::language::{self, text};
+use crate::written;
 
 /// The variables the extractors' toolchains get besides `PATH` and `SystemRoot`: the home directory, Windows' per-user
 /// and machine-wide folders and temporary directory (where the .NET SDK, NuGet, Go and Gradle keep their state and
@@ -41,12 +42,6 @@ const DEFINITION_DIRECTORIES: [&str; 2] = [".github/projections", ".projections"
 /// The directory Driftmap writes its definitions to, relative to the repository's root.
 const OWN_DIRECTORY: &str = ".projections";
 
-/// The definitions Driftmap writes, by file name.
-const OWN_FILES: [&str; 2] = ["architecture.json", "feature-slices.json"];
-
-/// The file beside them naming the version that wrote them; not JSON, so the CLI doesn't read it as a definition.
-const STAMP: &str = ".driftmap-version";
-
 /// Writes Driftmap's projections when the repository at `root` defines none, or writes them again when another version
 /// of Driftmap wrote them, telling `status` what it is doing. A repository's own definitions are left as they are.
 pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&str)) -> Result<(), String> {
@@ -55,7 +50,7 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
     }
     let directory = root.join(OWN_DIRECTORY);
     let version = app.package_info().version.to_string();
-    if directory.is_dir() && !(written_by_driftmap(&directory) && stamp(&directory).as_deref() != Some(version.as_str())) {
+    if directory.is_dir() && !(written::by_driftmap(&directory) && written::version(&directory).as_deref() != Some(version.as_str())) {
         return Ok(());
     }
     write_definitions(app, root, &version, status).await
@@ -65,7 +60,7 @@ pub async fn ensure_definitions(app: &AppHandle, root: &Path, status: impl Fn(&s
 /// definitions of the repository's own.
 pub async fn rewrite_definitions(app: &AppHandle, root: &Path, status: impl Fn(&str)) -> Result<(), String> {
     if root.join(DEFINITION_DIRECTORIES[0]).is_dir()
-        || (root.join(OWN_DIRECTORY).is_dir() && !written_by_driftmap(&root.join(OWN_DIRECTORY)))
+        || (root.join(OWN_DIRECTORY).is_dir() && !written::by_driftmap(&root.join(OWN_DIRECTORY)))
     {
         return Err(text(
             "這個專案有自己的 projection 定義，Driftmap 不會改動它們。",
@@ -75,31 +70,6 @@ pub async fn rewrite_definitions(app: &AppHandle, root: &Path, status: impl Fn(&
     }
     let version = app.package_info().version.to_string();
     write_definitions(app, root, &version, status).await
-}
-
-/// Whether `directory` holds exactly the definitions Driftmap writes: its two files, each a feature model, and no
-/// other definition.
-fn written_by_driftmap(directory: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(directory) else { return false };
-    let mut names: Vec<String> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".json"))
-        .collect();
-    names.sort();
-    names == OWN_FILES
-        && OWN_FILES.iter().all(|name| {
-            std::fs::read_to_string(directory.join(name))
-                .ok()
-                .and_then(|content| serde_json::from_str::<Value>(&content).ok())
-                .is_some_and(|definition| definition["extractor"] == "feature-model")
-        })
-}
-
-/// The version of Driftmap that wrote the definitions in `directory`; `None` for ones written before it noted that.
-fn stamp(directory: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(directory.join(STAMP)).ok()?;
-    Some(text.trim().to_owned()).filter(|version| !version.is_empty())
 }
 
 /// Finds the repository's projects and writes Driftmap's definitions for them, noting `version` as their writer.
@@ -152,8 +122,7 @@ async fn write_definitions(app: &AppHandle, root: &Path, version: &str, status: 
         let content = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
         std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
     }
-    let path = directory.join(STAMP);
-    std::fs::write(&path, format!("{version}\n")).map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    written::note(&directory, version)?;
     exclude(root, ".projections/")?;
     if !javascript.is_empty() {
         app.dialog()
@@ -460,50 +429,6 @@ fn exclude(root: &Path, pattern: &str) -> Result<(), String> {
 mod tests {
 
     use super::*;
-
-    /// A fresh directory of `files` (name, content) under the system's temporary directory.
-    fn directory_of(name: &str, files: &[(&str, &str)]) -> std::path::PathBuf {
-        let directory = std::env::temp_dir().join(format!("driftmap-setup-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&directory);
-        std::fs::create_dir_all(&directory).unwrap();
-        for (file, content) in files {
-            std::fs::write(directory.join(file), content).unwrap();
-        }
-        directory
-    }
-
-    #[test]
-    fn only_driftmaps_own_two_feature_models_count_as_written_by_it() {
-        let model = r#"{"id": "x", "extractor": "feature-model"}"#;
-        let ours = directory_of(
-            "ours",
-            &[("architecture.json", model), ("feature-slices.json", model), (STAMP, "0.1.2\n")],
-        );
-        assert!(written_by_driftmap(&ours));
-        assert_eq!(stamp(&ours).as_deref(), Some("0.1.2"));
-        let unstamped = directory_of("unstamped", &[("architecture.json", model), ("feature-slices.json", model)]);
-        assert!(written_by_driftmap(&unstamped));
-        assert_eq!(stamp(&unstamped), None);
-        let more = directory_of(
-            "more",
-            &[("architecture.json", model), ("feature-slices.json", model), ("mine.json", model)],
-        );
-        assert!(!written_by_driftmap(&more), "a definition of the repository's own beside them");
-        let other = directory_of(
-            "other",
-            &[
-                ("architecture.json", r#"{"extractor": "dotnet-di"}"#),
-                ("feature-slices.json", model),
-            ],
-        );
-        assert!(
-            !written_by_driftmap(&other),
-            "a file of Driftmap's name the repository changed to another extractor"
-        );
-        for directory in [ours, unstamped, more, other] {
-            let _ = std::fs::remove_dir_all(directory);
-        }
-    }
 
     fn files(paths: &[&str]) -> Vec<String> {
         paths.iter().map(|path| (*path).to_owned()).collect()

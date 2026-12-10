@@ -107,25 +107,25 @@ projections validate /tmp/services.extraction.json
   never overwriting an existing file) and adds the `--bookmarks N` (default 3)
   changes where each moved the most to `.projections-bookmarks.json`. It finds
   them by sweeping `--last N` changes (spread across `--since` when given),
-  defaulting to the latest sweep's changes or the last 20, and writes the
-  sweep's progress to standard error as `explore --sweep` does. It reuses the
-  latest `explore --sweep` results for each pure projection (one whose
+  defaulting to each one's latest finished sweep's, or the last 20, and writes
+  the sweep's progress to standard error as `explore --sweep` does. It reuses
+  the latest `explore --sweep` results for each pure projection (one whose
   extractions depend only on the repository's files) whose definition digest,
   change (the commits before and after) and CLI version still match, sweeping
   only the rest (environmental and observed projections are always swept), and
   notes what it reused on standard error and in `--json` output's `notes`. Each
   `explore --sweep` keeps its results (each cell's status and counts, never the
   extractions; failed cells aren't kept, so they are retried) in the per-user
-  cache as `sweeps/<repository>.results.json`, replacing the last sweep's: at
-  most 100 changes per projection swept, and none over 16 MiB. Deleting it is
-  always safe. It skips a change too large to read and bookmarks the next most
-  changed instead: one that changed more than 200 items, or whose picture would
-  have more steps than a renderer may declare (`rendererLimits.steps`, 1,000) or
-  draw more items than a host can filter (`rendererLimits.filterIds`, 20,000).
-  Each skipped change is reported on standard error and, with `--json`, in
-  `skipped` as `{projection, change, changes, reason, message}`, where `reason`
-  is `changes`, `steps` or `items`. Pass `--dry-run` to preview the files
-  without writing them.
+  cache as `sweeps/<repository>.results.json`, replacing those of the
+  projections it swept: at most 100 changes each, and none over 16 MiB. Deleting
+  it is always safe. It skips a change too large to read and bookmarks the next
+  most changed instead: one that changed more than 200 items, or whose picture
+  would have more steps than a renderer may declare (`rendererLimits.steps`,
+  1,000) or draw more items than a host can filter (`rendererLimits.filterIds`,
+  20,000). Each skipped change is reported on standard error and, with `--json`,
+  in `skipped` as `{projection, change, changes, reason, message}`, where
+  `reason` is `changes`, `steps` or `items`. Pass `--dry-run` to preview the
+  files without writing them.
 - `init [ID]` scaffolds a new projection, adds parts to an existing one, and
   writes or updates the agent skill (`projections/SKILL.md`, placed in whichever
   skills directory already holds it, otherwise whichever of `.agents/skills`,
@@ -135,8 +135,8 @@ projections validate /tmp/services.extraction.json
   [agent skills](../setup/agent-skills.md)), printing where it wrote. A new
   projection gets a starter extractor matching the project's toolchain (Node
   when the root has `package.json`; Python for `pyproject.toml`,
-  `requirements.txt`, `setup.py`, or `Pipfile`; Go for `go.mod`; otherwise pass
-  `--language node|python|go`) and the built-in `graph` renderer. Pass
+  `requirements.txt`, `setup.py`, or `Pipfile`; Go for `go.mod`; Swift for
+  `Package.swift`; else `--language`) and the built-in `graph` renderer. Pass
   `--extractor ID` or `--command ARGV_JSON` to use a built-in extractor or an
   existing command instead, `--renderer NAME` to pick a built-in renderer,
   `--renderer custom` to scaffold a renderer package (TypeScript, Vite, React,
@@ -320,10 +320,10 @@ handle them programmatically:
 }
 ```
 
-The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (which includes
-`stderr`), `INVALID_EXTRACTION`, `INVALID_INPUT`, or `ERROR`. Failed processes
-are identified by filename (or extractor ID for built-ins), never by the
-absolute path they ran from. The Inspector and VS Code extension surface the
+The `code` field is one of `TRUST_REQUIRED`, `EXTRACTOR_FAILED` (with `stderr`),
+`INVALID_EXTRACTION`, `INVALID_INPUT`, `INVALID_DEFINITION`, or `ERROR`. Failed
+processes are identified by filename (or extractor ID for built-ins), never by
+the absolute path they ran from. The Inspector and VS Code extension surface the
 extractor's own error once—picking the key stderr line (an `Extractor <id>:`
 message, the first `Error:`-style line, the last line of a Python traceback, or
 a Rust panic message) without source excerpts—while tucking the full stderr

@@ -9,5 +9,16 @@ Applications without a Projections adapter, discovered the way `dotnet ef` does:
   while building its host. Its catch-all handler must not hide the stop. Its
   Serilog logging is configured from `appsettings.json` without `Serilog:Using`,
   so its sinks are found through the application's dependency context.
+* `TelemetryHost`: minimal hosting on .NET 8 whose packages are newer than the .NET 8 shared
+  framework's copies: OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, and
+  System.Text.Json 11 supplies the `JsonElement` of its explicit `Adapter`, whose
+  `Posted` passes its options to the runtime's System.Net.Http.Json.
+* `RoslynHost`: minimal hosting whose Microsoft.CodeAnalysis 4.8 only the application provides.
+  Its startup registers the syntax walkers of every loaded assembly, so it reads the types of the
+  Projections helper too, which reference Roslyn.
+* `EfCore6Host`: EF Core 6, the oldest version `efcore-schema` supports, through a design-time
+  factory. Its indexes predate `ITableIndex.IsDescending` (EF Core 7).
+* `EfCore5Host`: EF Core 5, which `efcore-schema` doesn't support, through a design-time
+  factory: it fails saying so before its model is read.
 
 Each writes a marker file if its host ever starts; tests assert that none does.

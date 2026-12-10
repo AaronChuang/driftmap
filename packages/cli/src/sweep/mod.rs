@@ -12,25 +12,29 @@
 //! every projection, and at most [`DEFAULT_CONCURRENCY`] extractor processes
 //! run at once.
 //!
-//! Bot changes ([`bots`]) and changes that only move versions ([`versions`]) are swept like
-//! any other; they only count for less, or not at all, when projections are
-//! ranked ([`signal`]). Neither changes an extraction, a comparison or a picture.
+//! Bot changes ([`bots`]) are sampled only after people's ([`humans`]), and
+//! changes that only move versions ([`versions`]) like any other. Swept, both
+//! count for less, or not at all, when projections are ranked ([`signal`]).
+//! Neither changes an extraction, a comparison or a picture.
 
 use crate::runtime::Runner;
 use anyhow::Result;
 use serde_json::{Value, json};
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::{Arc, Mutex},
-};
+use std::{path::Path, sync::Arc};
 
+pub mod blocked;
 pub mod bots;
+mod cache;
+mod constants;
+pub mod counts;
 pub mod footprint;
+mod humans;
 mod lines;
 mod log;
+pub mod needs;
 pub mod presence;
 mod range;
+mod ranges;
 mod reason;
 pub mod results;
 mod reuse;
@@ -47,12 +51,13 @@ pub use lines::{Lines, signalled};
 use log::{LOG_FORMAT, parse_log};
 pub use titles::{history_note, merge_title};
 
+pub use cache::Cache;
 pub use range::{Adopting, Range, adopt_changes, record, recorded};
 use reason::context;
 pub use reason::failure_reason;
 pub use results::Results;
 pub use reuse::Swept;
-pub use run::run;
+pub use run::{comparison, run};
 pub use timeouts::{keep_row, warn_timed_out};
 pub use window::{Window, shallow_note, shallow_window_note, since, spread, window_note};
 
@@ -62,8 +67,6 @@ pub const DEFAULT_LAST: usize = 20;
 pub const MAX_LAST: usize = 100;
 /// Extractor processes running at once, by default.
 pub const DEFAULT_CONCURRENCY: usize = 2;
-/// Cached extractions kept at most; the oldest are dropped first.
-const MAX_CACHED: usize = 2000;
 /// Consecutive revisions a projection's extraction may time out on before a
 /// sweep that stops on timeouts skips its remaining revisions.
 pub const CONSECUTIVE_TIMEOUTS: usize = 3;
@@ -146,46 +149,6 @@ pub fn projections(runner: &Runner, candidates: &[Value]) -> Result<Vec<String>>
         .collect())
 }
 
-/// Extractions by definition digest and Git tree, shared by sweeps.
-#[derive(Default)]
-pub struct Cache {
-    entries: Mutex<Entries>,
-}
-
-#[derive(Default)]
-struct Entries {
-    values: HashMap<String, Arc<Value>>,
-    /// Keys, oldest first.
-    order: std::collections::VecDeque<String>,
-}
-
-impl Cache {
-    fn get(&self, key: &str) -> Option<Arc<Value>> {
-        self.entries
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .values
-            .get(key)
-            .cloned()
-    }
-
-    fn insert(&self, key: String, value: Arc<Value>) {
-        self.insert_bounded(key, value, MAX_CACHED);
-    }
-
-    fn insert_bounded(&self, key: String, value: Arc<Value>, limit: usize) {
-        let mut entries = self.entries.lock().unwrap_or_else(|error| error.into_inner());
-        if entries.values.insert(key.clone(), value).is_none() {
-            entries.order.push_back(key);
-        }
-        while entries.order.len() > limit {
-            if let Some(oldest) = entries.order.pop_front() {
-                entries.values.remove(&oldest);
-            }
-        }
-    }
-}
-
 /// A sweep's request.
 pub struct Request<'a> {
     /// Projections the working tree defines (trials included).
@@ -201,6 +164,12 @@ pub struct Request<'a> {
     pub reuse: Option<&'a Results>,
     /// Each projection's own sample of `changes`; without one, a projection sweeps every change.
     pub sampling: Option<&'a sample::Sampling>,
+}
+
+/// A cell's key among a sweep's comparisons: `projection|before|after`.
+pub fn cell_key(cell: &Value) -> String {
+    let text = |key: &str| cell[key].as_str().unwrap_or_default();
+    format!("{}|{}|{}", text("projection"), text("before"), text("after"))
 }
 
 /// A finished cell: one projection on one change.
@@ -232,6 +201,7 @@ pub fn text(changes: &[Change], rows: &[Value], cells: &[Value], window: Option<
             let outcome = match row["status"].as_str() {
                 Some("failed") => "failed",
                 Some("timedOut") => "timed out",
+                Some(blocked::STATUS) => blocked::STATUS,
                 _ => "skipped",
             };
             text.push_str(&format!("  {id}: {outcome}. {}\n", row["error"].as_str().unwrap_or_default()));
@@ -281,6 +251,16 @@ pub fn every_cell_failed(cells: &[Value]) -> bool {
 /// A ready projection's lines: the changes it changed on, its signal and why it first failed.
 fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Change], cells: &[Value]) {
     let id = row["projection"].as_str().unwrap_or_default();
+    if tally.signal == signal::Signal::Blocked {
+        text.push_str(&blocked::text(id, tally, cells));
+        text.extend(needs::failed_text(row).map(|needs| format!("    {needs}\n")));
+        return;
+    }
+    if tally.failed > 0
+        && let Some(needs) = needs::failed_text(row)
+    {
+        text.push_str(&format!("    {needs}\n"));
+    }
     // Said when changes touching what it reads were fewer than the window's; else the window's note says it all.
     let sampled = sample::sampled_text(row)
         .filter(|_| tally.touch.is_some_and(|touch| touch.touching < touch.window))
@@ -297,10 +277,9 @@ fn row_text(text: &mut String, row: &Value, tally: &signal::Tally, changes: &[Ch
             let cell = mine.iter().find(|cell| cell["after"] == change.after.as_str())?;
             (cell["status"] == "changed" && cell["versionOnly"] != true && !presence::outside(cell)).then(|| {
                 format!(
-                    "{} ({} change{}, {} step{}{})",
+                    "{} ({}; {} step{}{})",
                     change.label(),
-                    cell["changes"],
-                    if cell["changes"] == 1 { "" } else { "s" },
+                    counts::text(&cell["counts"]),
                     cell["steps"],
                     if cell["steps"] == 1 { "" } else { "s" },
                     if change.bot { ", bot update" } else { "" }

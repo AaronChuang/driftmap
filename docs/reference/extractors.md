@@ -25,6 +25,7 @@ timeout that applies.
 | [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`go-public-api`](#go-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-public-api`](#swift-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`python-public-api`](#python-public-api) | `api/v0` | `api` | No (`none`) |
 | [`cargo-dependencies`](#cargo-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`swift-package-dependencies`](#swift-package-dependencies) | `graph/v0` | `dependencies` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`xcode-modules`](#xcode-modules) | `graph/v0` | `dependencies` | No (`none`) |
@@ -60,6 +61,7 @@ timeout that applies.
 | [`rails-routes`](#rails-routes) | `api/v0` | `api` | No (`none`) |
 | [`ecto-schema`](#ecto-schema) | `database/v0` | `database` | No (`none`) |
 | [`phoenix-routes`](#phoenix-routes) | `api/v0` | `api` | No (`none`) |
+| [`go-orm-schema`](#go-orm-schema) | `database/v0` | `database` | No (`none`) |
 | [`openapi-spec`](#openapi-spec) | `api/v0` | `api` | No (`none`) |
 | [`renderer-scenarios`](#renderer-scenarios) | `graph/v0` | `gallery` | No (`none`) |
 | [`scip-file-references`](#scip-file-references) | `graph/v0` | `graph` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -143,6 +145,11 @@ A definition to start from:
 {
   "extractor": "typescript-public-api",
   "id": "typescript-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "TypeScript public API"
 }
@@ -187,6 +194,11 @@ A definition to start from:
   "inputs": {
     "toolchain": "nightly"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Rust public API"
 }
@@ -199,7 +211,7 @@ A definition to start from:
 - Schema: `api/v0`
 - Default renderer: `api`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 4 minutes (`execution.timeoutMs` 240000)
+- Default timeout: 10 minutes (`execution.timeoutMs` 600000)
 
 | Input | Meaning |
 |---|---|
@@ -225,6 +237,11 @@ A definition to start from:
   },
   "extractor": "go-public-api",
   "id": "go-public-api",
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": "Go public API"
 }
@@ -255,6 +272,32 @@ A definition to start from:
   "id": "swift-public-api",
   "renderer": "api",
   "title": "Swift public API"
+}
+```
+
+## `python-public-api`
+
+**Python public API.** A Python package's public modules, functions, classes and constants, parsed without importing it. See [its page](../builtins/extractors/python-public-api.md).
+
+- Schema: `api/v0`
+- Default renderer: `api`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `packages` | Import names of the packages to read (`acme`, `acme.client`); default those pyproject.toml publishes. |
+| `python` | Python 3.9+ interpreter that parses the sources with its standard library, by name on PATH or absolute path; default python3, python or py -3. |
+| `root` | The project's directory, holding pyproject.toml, relative to the repository; default the root. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "python-public-api",
+  "id": "python-public-api",
+  "renderer": "api",
+  "title": "Python public API"
 }
 ```
 
@@ -372,7 +415,7 @@ A definition to start from:
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
-- Default timeout: 3 minutes (`execution.timeoutMs` 180000)
+- Default timeout: 7 minutes (`execution.timeoutMs` 420000)
 
 | Input | Meaning |
 |---|---|
@@ -438,7 +481,7 @@ A definition to start from:
 
 ## `bundler-dependencies`
 
-**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares. See [its page](../builtins/extractors/bundler-dependencies.md).
+**Bundler dependencies.** The gems a Gemfile.lock locks, what each depends on and which the Gemfile declares; for a gem that tracks no lockfile, what its gemspec declares. See [its page](../builtins/extractors/bundler-dependencies.md).
 
 - Schema: `graph/v0`
 - Default renderer: `dependencies`
@@ -447,7 +490,8 @@ A definition to start from:
 
 | Input | Meaning |
 |---|---|
-| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists. |
+| `gemspec` | Repository-relative .gemspec file, read when the lockfile isn't tracked; default the one .gemspec file beside the lockfile. |
+| `lockfile` | Repository-relative Gemfile.lock or gems.locked; default Gemfile.lock, or gems.locked when only it exists, beside the gemspec when one is named. |
 
 A definition to start from:
 
@@ -788,6 +832,11 @@ A definition to start from:
   "inputs": {
     "project": "src/App/App.csproj"
   },
+  "presentation": {
+    "versionAttributes": [
+      "value"
+    ]
+  },
   "renderer": "api",
   "title": ".NET public API"
 }
@@ -1101,8 +1150,8 @@ A definition to start from:
 | `detail` | Granularity: package (default, packages used per source file) or type (types drawn inside each package). |
 | `packages` | Array of package prefixes to include; default every package in the tables. |
 | `projects` | Map of build project names (DependenciesInUse's projectName) to module directories when a name differs from its directory. |
-| `root` | Project-relative directory where OpenRewrite ran (the tables' sourceFile paths are relative to it); default the project's own directory. |
-| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs. |
+| `root` | Project-relative directory the tables' sourceFile paths are relative to; default the repository's root, which OpenRewrite's plugins and Moderne write them relative to. |
+| `tables` | Directory (or array of directories and .csv files) with exported data tables; default the one directory with files named after the tables, or the newest of several timestamped runs in the same directory; directories elsewhere fail. |
 
 A definition to start from:
 
@@ -1398,6 +1447,31 @@ A definition to start from:
   "id": "phoenix-routes",
   "renderer": "api",
   "title": "Phoenix routes"
+}
+```
+
+## `go-orm-schema`
+
+**Go ORM schema.** Tables, columns, keys and indexes of the xorm and GORM models a Go application registers, read from their struct tags. See [its page](../builtins/extractors/go-orm-schema.md).
+
+- Schema: `database/v0`
+- Default renderer: `database`
+- Needs `--trust`: No (`none`)
+- Default timeout: 30 seconds (`execution.timeoutMs` 30000)
+
+| Input | Meaning |
+|---|---|
+| `inferForeignKeys` | Set false to draw only the foreign keys GORM associations declare, without those inferred from <table>_id column names; default true. |
+| `paths` | Directories or files of Go source to read models from; otherwise every .go file but tests, vendor and testdata. |
+
+A definition to start from:
+
+```json
+{
+  "extractor": "go-orm-schema",
+  "id": "go-orm-schema",
+  "renderer": "database",
+  "title": "Go ORM schema"
 }
 ```
 

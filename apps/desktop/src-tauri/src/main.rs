@@ -7,6 +7,7 @@ mod language;
 mod recent;
 mod setup;
 mod viewer;
+mod written;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

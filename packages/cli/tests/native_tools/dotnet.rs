@@ -76,6 +76,10 @@ fn native_dotnet_host_and_design_time_conventions() {
         "GenericHost/GenericHost.csproj",
         "WebHost/WebHost.csproj",
         "MinimalHost/MinimalHost.csproj",
+        "TelemetryHost/TelemetryHost.csproj",
+        "RoslynHost/RoslynHost.csproj",
+        "EfCore6Host/EfCore6Host.csproj",
+        "EfCore5Host/EfCore5Host.csproj",
     ];
     let packages = prime_nuget_packages(&dotnet, &scratch.0, root, &projects);
     if let Ok(version) = std::env::var("PROJECTIONS_DOTNET_SDK_VERSION") {
@@ -92,9 +96,13 @@ fn native_dotnet_host_and_design_time_conventions() {
             values.insert(name.to_owned(), value);
         }
     }
-    let host = runner.clone().with_variables(values);
+    let host = runner.clone().with_variables(values.clone());
+    // Telemetry runs the helper on the oldest installed runtime it supports (CI's .NET 8), so the packages that
+    // TelemetryHost carries are newer than the runtime's copies whichever later runtimes are installed.
+    values.insert("DOTNET_ROLL_FORWARD".to_owned(), "Major".to_owned());
+    let oldest = runner.clone().with_variables(values);
     // Only the project: no assembly, factory or adapter.
-    let collect = |id: &str, project: &str, options: Value| {
+    let collect_with = |runner: &Runner, id: &str, project: &str, options: Value| {
         let mut inputs = json!({"project":project,"dotnet":dotnet});
         for (key, value) in options.as_object().unwrap() {
             inputs[key] = value.clone();
@@ -104,8 +112,9 @@ fn native_dotnet_host_and_design_time_conventions() {
             inputs,
             json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD"]}),
         );
-        extractors::collect(root, &d, &host)
+        extractors::collect(root, &d, runner)
     };
+    let collect = |id: &str, project: &str, options: Value| collect_with(&host, id, project, options);
     let services = |state: &Value| {
         items(state, "entities")
             .iter()
@@ -198,6 +207,10 @@ fn native_dotnet_host_and_design_time_conventions() {
     );
     let schema = collect("efcore-schema", "MinimalHost/MinimalHost.csproj", json!({})).unwrap();
     assert_eq!(tables(&schema), ["items"]);
+    // EF Core 7 and later report each index column's sort order.
+    let index = items(&schema, "entities").iter().find(|entity| entity["kind"] == "index").unwrap();
+    assert_eq!(index["data"]["columns"], json!(["Name", "Id"]));
+    assert_eq!(index["data"]["descending"], json!([false, true]));
     // A column's databaseType is its EF Core store type.
     for column in schema["entities"]
         .as_array()
@@ -209,6 +222,77 @@ fn native_dotnet_host_and_design_time_conventions() {
         assert_eq!(column["data"]["databaseType"], column["data"]["type"], "{column}");
     }
     never_started("MinimalHost");
+
+    // OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, newer than the runtime's: the application's
+    // own copy loads, as it does when the application runs, and its host events still stop it.
+    let telemetry = |id: &str, options: Value| collect_with(&oldest, id, "TelemetryHost/TelemetryHost.csproj", options);
+    let traced = services(&telemetry("dotnet-di", json!({})).unwrap());
+    for service in ["TelemetryHost.IGreeter", "OpenTelemetry.Trace.TracerProvider"] {
+        assert!(traced.contains(service), "{service} in {traced:?}");
+    }
+    assert_eq!(tables(&telemetry("efcore-schema", json!({})).unwrap()), ["spans"]);
+    never_started("TelemetryHost");
+    // An explicit adapter's JsonElement is the application's System.Text.Json 11: the request reaches it.
+    let adapted = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Adapter","factoryMethod":"Services","greeter":"registered"}),
+    )
+    .unwrap();
+    assert_eq!(services(&adapted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The runtime's System.Net.Http.Json binds the application's System.Text.Json 11, which it depends on, so the
+    // adapter's JsonSerializerOptions reach its JsonContent.Create.
+    let posted = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Adapter","factoryMethod":"Posted","greeter":"registered"}),
+    )
+    .unwrap();
+    assert_eq!(services(&posted), ["TelemetryHost.IGreeter".to_owned()].into());
+    // The helper writes its failure's summary after the stack trace, so the summary survives a long trace, and the
+    // error leads with it.
+    let failed = telemetry(
+        "dotnet-di",
+        json!({"factoryType":"TelemetryHost.Missing","factoryMethod":"Services"}),
+    )
+    .unwrap_err();
+    let failed = format!("{failed:#}");
+    let summary = failed.find("System.TypeLoadException").unwrap_or_else(|| panic!("{failed}"));
+    let trace = failed.find("   at ").unwrap_or_else(|| panic!("{failed}"));
+    assert!(summary < trace, "{failed}");
+
+    // Microsoft.CodeAnalysis is only the application's. Its startup reads the types of every loaded assembly, the
+    // helper's among them, whose Roslyn references the application's copy satisfies.
+    let roslyn = services(&collect("dotnet-di", "RoslynHost/RoslynHost.csproj", json!({})).unwrap());
+    for service in ["RoslynHost.IAnalyzer", "RoslynHost.Counter"] {
+        assert!(roslyn.contains(service), "{service} in {roslyn:?}");
+    }
+    assert_eq!(
+        tables(&collect("efcore-schema", "RoslynHost/RoslynHost.csproj", json!({})).unwrap()),
+        ["snippets"]
+    );
+    never_started("RoslynHost");
+
+    // EF Core 6, the oldest supported version, has no ITableIndex.IsDescending (EF Core 7): its indexes, always
+    // ascending, read with the null descending EF Core 7 reports for all-ascending indexes.
+    let ef6 = collect("efcore-schema", "EfCore6Host/EfCore6Host.csproj", json!({})).unwrap();
+    assert_eq!(tables(&ef6), ["orders"]);
+    let mut indexes = items(&ef6, "entities")
+        .iter()
+        .filter(|entity| entity["kind"] == "index")
+        .map(|index| json!([index["data"]["columns"], index["data"]["unique"], index["data"]["descending"]]))
+        .collect::<Vec<_>>();
+    indexes.sort_by_key(|index| index.to_string());
+    assert_eq!(indexes, [json!([["Number"], true, null]), json!([["PlacedAt"], false, null])]);
+    never_started("EfCore6Host");
+
+    // EF Core 5 is unsupported: said so before its model is read, not in EF Core's own words about it.
+    let error = collect("efcore-schema", "EfCore5Host/EfCore5Host.csproj", json!({})).unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.contains("EF Core 6 or newer with a relational provider is required; this application uses EF Core 5."),
+        "{error}"
+    );
+    assert!(!error.contains("hasn't been initialized"), "{error}");
+    never_started("EfCore5Host");
 
     // An explicit factory still overrides the conventions.
     let error = collect(
@@ -707,6 +791,30 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         (0, 0),
         "reordering registrations keeps their identity"
     );
+    let audit = collect("dotnet-di", json!({"factoryMethod":"Services","variant":"audit"})).unwrap();
+    let insertion = compare(&di, &audit);
+    let relationships = |status: &str| -> Vec<String> {
+        insertion["changes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|change| change["collection"] == "relationships" && change["status"] == status)
+            .map(|change| change["id"].as_str().unwrap_or("").to_owned())
+            .collect()
+    };
+    assert_eq!(
+        relationships("modified"),
+        Vec::<String>::new(),
+        "a parameter inserted before the others changes no other dependency"
+    );
+    assert!(
+        relationships("added")
+            .iter()
+            .any(|id| id.starts_with("edge:dependsOn:") && id.contains("Fixture.IAudit")),
+        "the inserted parameter is one added dependency: {:?}",
+        relationships("added")
+    );
+    assert!(modified_entities(&insertion, &audit).is_empty());
     let asynchronous = collect("dotnet-di", json!({"factoryMethod":"AsyncServices"})).unwrap();
     assert_eq!(canonical(&di), canonical(&asynchronous));
     let parameterless = collect("dotnet-di", json!({"factoryMethod":"ParameterlessServices"})).unwrap();

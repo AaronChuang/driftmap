@@ -90,6 +90,7 @@ function evaluate(rules: CiRules, facts: RepoFacts, files: readonly ClassifiedFi
     docsOnly,
     paths: files.map(file => file.path),
     mutants: facts.mutants,
+    coverageWatch: facts.coverageWatch,
     touched,
     reached: reach(facts.units, touched, tested),
   }
@@ -120,6 +121,7 @@ function narrowed(facts: RepoFacts, rules: CiRules, files: readonly ClassifiedFi
       kept: kept.map(name),
       others: [...members].filter(unit => !kept.includes(unit)).map(name),
       projects: suite.narrow.projects ?? {},
+      full: suite.narrow.full ?? [],
     }
   }
   return undefined

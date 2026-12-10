@@ -57,6 +57,17 @@ export type {ControlValue} from './protocol/controls/values.js'
 export {annotationTones, legendShapes} from './protocol/messages.js'
 export {parsePace} from './protocol/capabilities.js'
 export {parseRendererMessage} from './protocol/renderer-messages.js'
+export {drawnRemedy, drawnSinceSdk, fittingDrawnSize, isDrawnSize} from './protocol/drawn-message.js'
+export {parseDetails} from './protocol/details.js'
+export type {
+  DetailsChange,
+  DetailsField,
+  DetailsItem,
+  DetailsLine,
+  DetailsPassage,
+  DetailsSection,
+  RendererDetails,
+} from './protocol/details.js'
 export {parseHostMessage} from './protocol/host-messages.js'
 export {isComparisonReview} from './protocol/init-fields.js'
 export type {
@@ -74,8 +85,10 @@ export type {
   RendererPace,
   FilterPayload,
   AnchorRect,
+  FrameSize,
   ScrollPosition,
   RendererMessage,
+  DrawnSize,
   RendererDocument,
   RendererSource,
   FileChunk,

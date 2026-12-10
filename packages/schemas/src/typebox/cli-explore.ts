@@ -12,9 +12,9 @@ export const CandidateNeedSchema = define(
   'cli/explore',
   'need',
   Closed({
-    kind: Type.Enum(['configuration', 'install', 'build', 'environment'], {
+    kind: Type.Enum(['configuration', 'install', 'build', 'environment', 'network'], {
       description:
-        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file).',
+        'What it needs: `configuration` (inputs or execution to set), `install` (a program on this machine), `build` or `environment` (a prepare step in the environment file), `network` (network access while it extracts, without which it fails).',
     }),
     message: Type.String(),
     blocking: Type.Optional(
@@ -79,6 +79,12 @@ export const CandidateSchema = define(
               {description: 'The packages one candidate shows in one picture.'},
             ),
           ),
+          reason: Type.Optional(
+            Type.String({
+              description:
+                'Why the extractor applies, when explore checked more than a file matching: `python-public-api`’s `a library: pyproject.toml declares a [project] and publishes the package …`.',
+            }),
+          ),
         },
         {description: 'Why it was proposed: the detection pattern that matched, how many files and the first few.'},
       ),
@@ -90,13 +96,31 @@ export const CandidateSchema = define(
   ),
 )
 
+/**
+ * A project explore found but didn't propose, `cli/explore#/$defs/notProposed`, so none is dropped silently: a Rust
+ * workspace's library crates past the 50 it proposes, for one.
+ */
+export const NotProposedSchema = define(
+  'cli/explore',
+  'notProposed',
+  Closed(
+    {
+      projection: Type.String({description: 'The ID its candidate would have had.'}),
+      extractor: Type.String(),
+      project: Type.String({description: 'Its directory, relative to the project.'}),
+      reason: Type.String({description: 'Why it was left out, and how to add it.'}),
+    },
+    {description: 'A project explore found but didn’t propose.'},
+  ),
+)
+
 /** The JSON Schema of `projections.explore`, what `projections explore --list --json` prints. */
 export const CliExploreSchema = define(
   'cli/explore',
   undefined,
   Document(
     'projections.explore',
-    {candidates: Type.Array(CandidateSchema)},
+    {candidates: Type.Array(CandidateSchema), notProposed: Type.Optional(Type.Array(NotProposedSchema))},
     {description: 'The built-in projections that apply to the repository (`projections explore --list --json`).'},
   ),
 )
@@ -122,10 +146,17 @@ export const SweepChangeSchema = define(
 )
 
 /**
- * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, or `timedOut`:
- * its extraction timed out on 3 consecutive revisions, so the sweep skipped the rest.
+ * Whether a projection could be swept: `ready`, skipped because it needs `--trust`, failed to prepare, `timedOut`: its
+ * extraction timed out on 3 consecutive revisions, so the sweep skipped the rest, or `blocked`: every extraction the
+ * sweep made of it failed, those of changes outside its relevance hints included, so it can't run here as defined; its
+ * `error` is the first, and it has no `signal`. A candidate with a need explore reports as unmet (an install, or one it
+ * marks `blocking`) is `blocked` without being swept, with those `needs`, unless named with `-p`.
  */
-export const SweepProjectionStatusSchema = define('cli/sweep', 'projectionStatus', Type.Enum(['ready', 'trust', 'failed', 'timedOut']))
+export const SweepProjectionStatusSchema = define(
+  'cli/sweep',
+  'projectionStatus',
+  Type.Enum(['ready', 'trust', 'failed', 'timedOut', 'blocked']),
+)
 
 /**
  * The JSON Schema of one swept projection, `cli/sweep#/$defs/projection`: its status and, once ready, its tally over
@@ -139,7 +170,19 @@ export const SweepProjectionSchema = define(
       projection: Type.String({description: 'The projection, as given: a failed row keeps an ID that names no definition.'}),
       status: SweepProjectionStatusSchema,
       requiresTrust: Type.Optional(Type.Boolean()),
-      error: Type.Optional(Type.String({description: 'Why it was skipped or failed.'})),
+      error: Type.Optional(
+        Type.String({
+          description:
+            'Why it was skipped or failed; for a `blocked` projection, the first error of its extractions, or, when it has `needs`, what it needs before it can run.',
+        }),
+      ),
+      needs: Type.Optional(
+        Type.Array(CandidateNeedSchema, {
+          description:
+            'The needs explore reported for a candidate. For a `blocked` one not swept (it has no tally), the unmet ones, each message saying what meets it; name it with `-p` to sweep it anyway. ' +
+            'For one swept, all of them, which a failure may come from: its `error` says so when every extraction failed.',
+        }),
+      ),
       prepares: Type.Optional(
         Type.Array(Type.String(), {
           description:
@@ -151,7 +194,7 @@ export const SweepProjectionSchema = define(
           description:
             'How useful its changes look, for a ready projection: `rare` (changed on few of them, weighed by how often changes touch it: likely the structural ones), `steady` (more often than a rare one, less often than a noisy one), `noisy` (changed on nearly all of them), ' +
             '`quiet` (never changed apart from versions or bot changes, or no change touched it), ' +
-            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few), ' +
+            '`unknown` (not judged: fewer than 4 judged changes, because what it describes was added, removed or absent on most of them, see `presence`, or it was swept on fewer than 4; one swept on every change touching its files, in a window of at least 4, is judged however few, as long as at least one could be judged: one whose only changes added what it describes is `unknown`), ' +
             '`partial` or `failed` when it failed on some or all of them. A projection that failed before any change (`status` `failed`) is `failed`.',
         }),
       ),
@@ -196,7 +239,7 @@ export const SweepProjectionSchema = define(
       sampled: Type.Optional(
         annotated(Count, {
           description:
-            'The changes it sampled from those `touching` it, spread across them: all of them when fewer than `--last`, none when no change touched it.',
+            "The changes it sampled from those `touching` it: people's first, spread across them, and bots' only in the slots left (all of them when fewer than `--last`), none when no change touched it.",
         }),
       ),
       outsideHints: Type.Optional(
@@ -235,14 +278,30 @@ export const SweepCellSchema = define(
       before: Type.String(),
       after: Type.String(),
       status: SweepCellStatusSchema,
-      changes: Type.Optional(Count),
+      changes: Type.Optional(
+        annotated(Count, {
+          description:
+            'Its changes as its picture counts them: those `counts` holds, of entities and relationships, a relationship that only places an item inside another counted with that item rather than on its own.',
+        }),
+      ),
       steps: Type.Optional(Count),
-      counts: Type.Optional(Dictionary(Count, {description: 'Changes by status (`added`, `removed`, `modified`, …).'})),
+      counts: Type.Optional(
+        Closed(
+          {
+            entities: Dictionary(Count, {description: 'Entity changes by status (`added`, `removed`, `modified`, `unchanged`).'}),
+            relationships: Dictionary(Count, {
+              description:
+                'Relationship changes by status, apart from containment: a change to a relationship that only places an entity inside another counts with that entity (with its own change, else as it `modified`, having moved).',
+            }),
+          },
+          {description: 'Its `changes` by collection and status; a status with none is left out.'},
+        ),
+      ),
       items: Type.Optional(annotated(Count, {description: "The items the comparison's picture draws: those of either side, each once."})),
       versionOnly: Type.Optional(
         Type.Literal(true, {
           description:
-            "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency or action bump, or a lockfile update that only moved transitive packages).",
+            "Changed, but only the versions in its definition's `presentation.versionAttributes` moved (a dependency's patch or minor bump, an action bump, a lockfile update that only moved transitive packages, or a public API constant that only holds a release version). A direct dependency's major upgrade is never version-only.",
         }),
       ),
       bot: Type.Optional(Type.Literal(true, {description: 'A bot made the change, so it counts a quarter as much when ranking.'})),
@@ -262,6 +321,12 @@ export const SweepCellSchema = define(
         }),
       ),
       error: Type.Optional(Type.String()),
+      extracted: Type.Optional(
+        annotated(Type.Integer({minimum: 0, maximum: 2}), {
+          description:
+            'For a failed cell, how many of its two revisions extracted: 2 when only comparing them failed. A projection whose every extraction failed (none of its cells extracted either revision) is `blocked`.',
+        }),
+      ),
       reason: Type.Optional(
         Type.String({
           description:
@@ -316,6 +381,7 @@ export const CliSweepSchema = define(
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       projections: Type.Array(SweepProjectionSchema),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notProposed: Type.Optional(Type.Array(NotProposedSchema)),
       cells: Type.Array(SweepCellSchema),
       notes: Type.Array(SweepNoteSchema),
     },
@@ -343,6 +409,7 @@ export const SweepStartLineSchema = define(
       ),
       botChanges: annotated(Count, {description: 'How many of the changes a bot made.'}),
       notSwept: Type.Optional(Type.Array(SweepNotSweptSchema)),
+      notProposed: Type.Optional(Type.Array(NotProposedSchema)),
       notes: Type.Array(SweepNoteSchema),
     },
     {description: 'The first line: the changes the sweep tries, the candidates it leaves out and its notes.'},
@@ -406,6 +473,25 @@ export const AdoptNoteSchema = define(
   }),
 )
 
+/** What a change's picture draws, as its renderer reported it when adopt drew it (the renderer message `drawn`). */
+export const AdoptDrawnSchema = define(
+  'cli/adopt',
+  'drawn',
+  Closed(
+    {
+      items: annotated(Count, {
+        description:
+          'What the picture lays out to be read on its own (each card, row, group or band once, a fold counting as one), after its folds and the Changes scope.',
+      }),
+      changes: annotated(Count, {description: 'Of `items`, those drawn as a change.'}),
+    },
+    {
+      description:
+        'What the picture draws, as its renderer reported it when adopt drew the change to measure it. Absent when it was judged by its changed items instead: it changed few enough, its renderer does not say, or nothing could draw it.',
+    },
+  ),
+)
+
 /** A change adopt passed over for a bookmark because its picture is too large to read, and which bound it exceeds. */
 export const AdoptSkipSchema = define(
   'cli/adopt',
@@ -414,9 +500,10 @@ export const AdoptSkipSchema = define(
     projection: Identifier,
     change: SweepChangeSchema,
     changes: Count,
+    drawn: Type.Optional(AdoptDrawnSchema),
     reason: Type.Enum(['changes', 'steps', 'items'], {
       description:
-        'Which bound it exceeds: more changed items than adopt bookmarks, more steps than `rendererLimits.steps`, or more drawn items than `rendererLimits.filterIds`.',
+        'Which bound it exceeds: more changes than a readable picture draws (those its picture draws, `drawn`, else the items its comparison changed), more steps than `rendererLimits.steps`, or more items than `rendererLimits.filterIds`.',
     }),
     message: Type.String(),
   }),
@@ -442,7 +529,9 @@ export const CliAdoptSchema = define(
       digest: annotated(Sha256Digest, {description: "The files' contents before, which a write must still find."}),
       written: Type.Boolean({description: '`false` for `--dry-run`.'}),
       adopted: Type.Array(Identifier),
-      bookmarked: Type.Array(Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema})),
+      bookmarked: Type.Array(
+        Closed({id: Identifier, projection: Identifier, change: SweepChangeSchema, drawn: Type.Optional(AdoptDrawnSchema)}),
+      ),
       skipped: Type.Array(AdoptSkipSchema, {description: 'Changes too large to read, which adopt did not bookmark.'}),
       notes: Type.Array(AdoptNoteSchema),
     },

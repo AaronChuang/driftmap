@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.3.6/docs/agents/install.md.
+1. Check the CLI: `projections --version`. If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.4.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -223,17 +223,21 @@ adopt.
    (never, or only on bot changes), `unknown` (fewer than four judged
    changes, such as when what it describes is absent from most of them:
    sweep more with `--last N`; one swept on every change that touches its
-   files, in a window of at least four, is judged however few), `partial`
+   files, in a window of at least four, is judged however few, as long as
+   one of them could be: one whose only change added what it describes is
+   `unknown`, never `quiet`), `partial`
    (failed on some changes, so not judged) or `failed` (failed on every
    change); any failure is counted (`failed 13/20`).
    A cell with `presence` (`added`, `removed` or `absent`) is a change that
    added or removed what the projection describes, or lacked it on both sides:
    it isn't judged, whoever made it, and the row's `presence` counts them. Of
-   the rest, a cell marked `versionOnly` changed only versions (a dependency or
-   action bump, or a lockfile update that only moved transitive packages) and
-   doesn't count as a change. Only a projection whose definition lists its
-   version attributes in `presentation.versionAttributes` can be version-only;
-   explore fills it in for the built-in dependency and GitHub Actions
+   the rest, a cell marked `versionOnly` changed only versions (a dependency's
+   patch or minor bump, an action bump, a lockfile update that only moved
+   transitive packages, or a public API constant that only holds a release
+   version) and doesn't count as a change; a direct dependency's major upgrade
+   always counts. Only a projection whose definition lists its version
+   attributes in `presentation.versionAttributes` can be version-only; explore
+   fills it in for the built-in dependency, GitHub Actions and public API
    projections. A custom projection whose versions are what it shows leaves it
    out and always counts them. A change marked `bot` (Renovate, Dependabot, a
    release bot; `botChanges` counts them) counts a quarter as much. Both affect
@@ -247,7 +251,8 @@ adopt.
    count (`touched`); `--all` sweeps them all. A candidate with
    `basis.packages` shows those TypeScript packages in one picture.
 3. **Report.** Tell the person, per projection, on which pull requests it
-   changed and how (`#12: 3 added, 1 removed`). Recommend projections that show
+   changed and how (`#12: 3 added, 1 removed`, from the cell's `counts` of
+   `entities` and `relationships`). Recommend projections that show
    something characteristic of this codebase (see "Aim for recognition" above)
    and changed on pull requests that mattered (`rare` and `steady`), not just
    the ones that change least. Note that `noisy` projections are likely noise
@@ -305,8 +310,10 @@ projections init <id> --extractor workspace-dependencies --renderer custom
 ```
 
 The starter extractor uses this repository's toolchain (Node for
-`package.json`, Python, or Go; `--language` chooses; `--command` uses an
-existing program in any language). The starter extractor, which lists the
+`package.json`, Python, Go, or Swift for `Package.swift`; `--language` chooses;
+`--command` uses an existing program in any language). Swift has no extractor
+SDK: its starter decodes the request and encodes the extraction itself, with
+Foundation. The starter extractor, which lists the
 top-level directories, is a placeholder: rewrite it in place into the
 projection's real extractor rather than adding another projection beside it.
 Files go under `.github/projections/`:
@@ -460,8 +467,9 @@ installed dependencies from `repository.checkout`, read-only. **Never read the
 repository relative to the working directory or the extractor's own
 location:** that is the definition's revision on both sides of a comparison,
 which then shows no change. Declare the extractor's own files in
-`extractor.sources`; `projections check` warns when it reads anything else
-there.
+`extractor.sources` (`init --command` declares its program and any path it names
+in `.github/projections/<id>/`; add helpers it imports from elsewhere);
+`projections check` warns when it reads anything else there.
 
 In a Go repository, if you compile a probe against the examined revision's
 packages to query its registry instead of parsing source, keep the probe outside
@@ -877,8 +885,11 @@ them in the kit's shell, along with that module's `options` (`nouns`, `facts`,
   between steps. `const timeline = createStagedTimeline(model, schedule)`
   gives, for an entity row's `id`: `presence(id, progress)` (opacity 0-1),
   `local(id, progress)` (progress through its own step; pass it to
-  `current(row, local)` for the version to draw) and `rowPresence(id,
-  progress)` (`{size, opacity}` for list slots). These take entity IDs only.
+  `current(row, local)` for the version to draw, or, for a row drawn without
+  a fade, such as an item of a list in a card, to `present(row, local)`,
+  which gives nothing before an added row arrives or after a removed one
+  leaves) and `rowPresence(id, progress)` (`{size, opacity}` for list
+  slots). These take entity IDs only.
   For relationships, `timeline.at(progress)` gives `{from, to, mix}`: the two
   stages the frame lies between; `timeline.relationships(timeline.stages[k])`
   lists those present in stage `k` as `{row, from, to}` (entity row IDs).

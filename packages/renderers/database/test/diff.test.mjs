@@ -22,6 +22,9 @@ import {schemaMetrics} from '../node_modules/.cache/test/schema.js'
 import {keyColumnsShown} from '../node_modules/.cache/test/vocabulary.js'
 import {tablesStart} from '../node_modules/.cache/test/diff-start.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
+import {listChangeLines, listChangeText} from '../node_modules/.cache/test/list-change.js'
+import {wrapText} from '../node_modules/.cache/test/wrap.js'
+import {platformIndex} from './fixtures.mjs'
 import {databaseContext} from '../node_modules/.cache/test/scope.js'
 
 const noop = () => undefined
@@ -101,6 +104,13 @@ test('column changes are stated only where the data supports them', async () => 
     {key: 'field-check', word: 'Check changed', before: 'null', after: 'x > 0'},
   ])
   assert.deepEqual(columnChanges({id: 'c', status: 'added', after: column({type: 'Int'})}), [])
+  // A field only one version has is added or removed, with its one value: never a change from or to `null`.
+  assert.deepEqual(columnChanges(change(column({type: 'Int'}), column({type: 'Int', default: 0}))), [
+    {key: 'field-default', word: 'Default added', after: '0'},
+  ])
+  assert.deepEqual(columnChanges(change(column({type: 'Int', check: 'x > 0'}), column({type: 'Int'}))), [
+    {key: 'field-check', word: 'Check removed', before: 'x > 0'},
+  ])
   // Values that read alike though they differ are told apart as JSON.
   assert.deepEqual(columnChanges(change(column({type: 'String', default: null}), column({type: 'String', default: 'null'}))), [
     {key: 'field-default', word: 'Default changed', before: 'null', after: '"null"'},
@@ -239,6 +249,14 @@ test('the diff marks changes in place, in words, and leaves the summary to the h
   // Not in diff mode: no summary or change lines.
   const animated = render(model, false)
   for (const mark of ['database-spanning', 'database-change-line', 'data-diff']) assert.ok(!animated.includes(mark), mark)
+})
+
+test("a key marker says its change to assistive technology from emphasis 0.05, the kit's announce threshold", async () => {
+  // The dropped table's primary key: its marker's text names the key and, once its emphasis is announced, the change.
+  const model = await modelOf('cleanup')
+  const said = highlighting => render(model, true, highlighting).includes('<span class="sr-only">Primary key, Removed</span>')
+  assert.equal(said(0.05), true)
+  assert.equal(said(0.049), false)
 })
 
 test("an index's sort order is drawn with its columns, and a change to it said", async () => {
@@ -495,18 +513,68 @@ function largeSchema(count) {
   return {protocolVersion: 0, schema: 'database/v0', entities, relationships}
 }
 
-test('a large schema stacked at phone width opens on its first table, not on the gutter its links run in', () => {
-  // 157 tables at a 390 px phone's width: the links' lanes make a gutter wider than the view, left of every table.
+test('a large schema at phone width wraps its ranks rather than stacking beside a gutter of lanes, and opens on its first table', () => {
+  // 157 tables at a 390 px phone's width: stacked, the links' lanes would make a gutter wider than the view, left of
+  // every table, and wider than the tables themselves.
   const available = 366
   const {frame} = createDatabaseDiff(extractionModel(largeSchema(157)), {available})
-  assert.equal(frame.mode, 'stack')
+  assert.equal(frame.mode, 'columns')
   const boxes = frame.tables.map(table => table.box)
+  assert.ok(new Set(boxes.map(box => box.x)).size > 1, 'the ranks are columns side by side')
   const first = boxes.reduce((best, box) => (box.y < best.y || (box.y === best.y && box.x < best.x) ? box : best))
-  // Opened at the text floor, the schema is drawn larger than it fits: at its top left, no table is in view.
+  // Opened at the text floor, the schema is drawn larger than it fits: the view starts on its first table, whole.
   const view = {scale: 0.75, width: available, height: 676}
-  assert.ok(first.x * view.scale > view.width, `the gutter is ${first.x} wide`)
   const start = tablesStart(null, boxes, {x: 0, y: 0, width: frame.width, height: frame.height})(view)
   assert.ok(first.x * view.scale >= start.left, 'the first table starts in view')
   assert.ok((first.x + first.width) * view.scale <= start.left + view.width, 'the first table is whole in view')
   assert.ok(first.y * view.scale >= start.top && first.y * view.scale < start.top + view.height)
+})
+
+test("an index's columns change reads as its column list, the gained column marked in it", () => {
+  const index = widened => platformIndex({widened}).entities.find(entity => entity.kind === 'index')
+  const [line] = keyChanges(change(index(false), index(true)))
+  assert.deepEqual(line.list, {before: [{text: 'sort_path'}], after: [{text: 'sort_path'}, {text: 'id', change: 'added'}]})
+  assert.equal(listChangeText(line.list).text, '(sort_path)\u00a0→ (sort_path, +id)')
+  // The row shows the new list whole, but not how it changed: the line always draws the list change.
+  assert.equal(
+    rowShows(line, value => value === 'sort_path, id'),
+    false,
+  )
+  // Split across lines, each part keeps its item and mark, and a sign stays with its item.
+  const {fragments} = listChangeText(line.list)
+  const drawn = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_path, +id)'])
+  assert.deepEqual(
+    drawn.map(parts => parts.map(part => part.text).join('')),
+    ['(sort_path)\u00a0→ ', '(sort_path, +id)'],
+  )
+  assert.deepEqual(
+    drawn[1].filter(part => part.change).map(part => [part.role, part.text]),
+    [
+      ['sign', '+'],
+      ['item', 'id'],
+    ],
+  ) // Cut short by the layout, the last line keeps its ellipsis after the part it shows.
+  const cutLines = listChangeLines(fragments, ['(sort_path)\u00a0→ ', '(sort_…'])
+  assert.deepEqual(
+    cutLines[1].map(part => part.text),
+    ['(', 'sort_', '…'],
+  )
+})
+
+test("an expression index's gained item keeps its sign on its own line, however the list wraps", () => {
+  const expression = listChangeText({before: [{text: 'id'}], after: [{text: 'id'}, {text: '(lower(email))', change: 'added'}]})
+  for (const room of [80, 96, 120, 160]) {
+    const drawn = listChangeLines(
+      expression.fragments,
+      wrapText(expression.text, room, text => text.length * 8),
+    )
+    // A sign never ends a line: the item it marks follows it, so the addition is marked by more than hue.
+    for (const line of drawn) assert.notEqual(line.at(-1)?.role, 'sign', `${room}`)
+    const signed = drawn.flat().filter(part => part.change)
+    assert.deepEqual(
+      signed.slice(0, 2).map(part => part.role),
+      ['sign', 'item'],
+      `${room}`,
+    )
+  }
 })

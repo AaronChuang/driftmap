@@ -45,6 +45,17 @@ fn git(root: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
+/// Whether Python 3, which `python-public-api` parses with, is on PATH under one of the launchers it tries.
+fn python_toolchain() -> bool {
+    [&["python3"][..], &["python"], &["py", "-3"]].iter().any(|launcher| {
+        Command::new(launcher[0])
+            .args(&launcher[1..])
+            .args(["-c", "import sys; sys.exit(sys.version_info < (3, 9))"])
+            .output()
+            .is_ok_and(|output| output.status.success())
+    })
+}
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 fn node_toolchain() -> bool {
@@ -106,6 +117,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     copy(&fixtures("rails-routes").join("storefront/config"), &root.join("rails/config"));
     copy(&fixtures("ecto-schema").join("storefront/v2"), &root.join("phoenix"));
     copy(&fixtures("phoenix-routes").join("storefront/v2/lib"), &root.join("phoenix/lib"));
+    copy(&fixtures("go-orm-schema").join("forge/v2"), &root.join("go-orm"));
     copy(&fixtures("openapi-spec").join("petstore/after"), &root.join("openapi"));
     copy(&fixtures("scip-file-references").join("scip-typescript"), &root.join("scip"));
     copy(&fixtures("tetragon-policies").join("library/repo/policies"), &root.join("tetragon"));
@@ -177,6 +189,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"paths": ["phoenix/lib"], "migrations": "phoenix/priv/repo/migrations"}),
         ),
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
+        ("go-orm-schema", json!({"paths": ["go-orm"]})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
         (
@@ -210,6 +223,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "command-output",
             json!({"commands": [{"id": "greeting", "label": "Greeting", "command": ["/bin/sh", "-c", "printf 'hello\\n'"]}]}),
         ));
+    }
+    if python_toolchain() {
+        copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
+        cases.push(("python-public-api", json!({"root": "python-api"})));
+    } else {
+        eprintln!("python-public-api is not compared: it needs Python 3.9 or newer on PATH");
     }
     if node_toolchain() {
         let opensource = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -281,6 +300,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "typescript-code-model"].contains(id))
+        .filter(|id| python_toolchain() || *id != "python-public-api")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

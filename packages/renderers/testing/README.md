@@ -87,6 +87,11 @@ Build the bundle before the tests. The checks:
   Skipped when it sends none.
 - `phone-overflow`: At 390 px the document never scrolls sideways (at progress
   0, 0.5 and 1).
+- `stage-overflow`: At 1280 px (a desktop window) and 748 px (a gallery's stage
+  beside its list of examples) the document never scrolls sideways, in the diff
+  and at progress 0, 0.5 and 1 (a renderer without an animation in its held
+  Before and After panes). A view wider than its frame opens fitted or pans in
+  its own scrolling region. `stageWidths` in the check options sets the widths.
 - `selection`: Clicking an entity reports it; the host's selection is shown and
   can be cleared. An entity element that is its own action
   (`data-projections-action`, such as a fold) is passed by.
@@ -109,6 +114,10 @@ Build the bundle before the tests. The checks:
   chip or tag), all the way round, and the band behind its status words share
   one change hue: never a tinted band on a neutral edge, or a stripe beside the
   edge for one.
+- `card-insets` and `extraction-status`: In a single extraction (a comparison
+  scenario's After alone), at full and phone width, every kit card holds its
+  content as far from its bottom edge as from its top (within 2 px), and nothing
+  marked `data-change-footer` (status room) takes space.
 - `quiet-endpoints`: In animated mode, at both endpoints, with the default
   highlighting, no entity shows status text.
 - `content-top`: The renderer draws no header of its own (the host owns title,
@@ -252,6 +261,14 @@ Build the bundle before the tests. The checks:
   `data-projections-route-crosses`, and this check reports it. Checked in the
   diff and at the end of the animation; skipped for a renderer that routes no
   links.
+- `link-craft`: Every routed link runs straight for at least 8 px into its
+  arrowhead, and keeps clear of the boundaries round cards
+  (`data-projections-surface="group"`): it crosses an outline only to enter or
+  leave, at least 8 px behind its arrowhead and 12 px from a corner, never runs
+  along an outline, never crosses a boundary's heading and never passes through
+  a boundary that holds neither of its ends. Lengths are in the route's drawing
+  units. Checked in the diff and at the end of the animation; skipped for a
+  renderer that routes no links.
 - `touching`: No two boxed values in a unit (chips, pills and tags: a box about
   a line tall around text, with an edge on all four sides or a rounded fill) sit
   less than 1.5 px apart or overlap. The two pills of a value change and word
@@ -345,7 +362,8 @@ Checks follow the comparison modes the renderer declares
 static comparison, with no endpoints), `pane-marks` with `side-by-side` or
 `swipe`, and the `diff-*` checks only with `diff`. `affordances`, `rings`,
 `legend`, `summary` and `selection` present a comparison in the renderer's
-default (first) mode; `phone-overflow` checks every declared mode.
+default (first) mode; `phone-overflow` and `stage-overflow` check every declared
+mode.
 
 Entities are elements with `data-entity-id`; emphasis is measured by comparing
 painted styles, so the checks need no knowledge of your class names. A check

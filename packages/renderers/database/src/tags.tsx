@@ -8,6 +8,7 @@ import {
   describeChange,
   easeWithin,
   fieldLines,
+  fieldLineWords,
   isChanged,
   isMassFold,
 } from '@githubnext/projections-renderer-kit'
@@ -15,8 +16,8 @@ import {StatusTab, ValueChange, type RendererProps, useSelectControl} from '@git
 import type {DatabaseTransition} from './transition.js'
 import type {FrameTag, SchemaFrame} from './frame.js'
 import {isOpenFold, useFoldAttributes} from './mass-folds.js'
-
-export const tagLimit = 500
+import {tagLimit, resizeHysteresis, tagValueLimit} from './constants.js'
+export {tagLimit} from './constants.js'
 
 const unchanged = {status: 'unchanged'} as const
 
@@ -28,12 +29,6 @@ interface TagSlot {
   y: number
   width: number
 }
-
-/** A pill wider than this never grows its line: the frame scrolls rather than squeezing it. */
-const resizeHysteresis = 16
-
-/** Most characters each value of a tag's change shows in the diff; the details have it whole. */
-const tagValueLimit = 24
 
 /**
  * What changed in a modified tag, under its name in the diff: each changed field by name, its old value struck
@@ -59,7 +54,7 @@ function TagChange({change}: {change: EntityChange<Entity> | undefined}) {
 /** What changed in a modified tag, in words, for its accessible name: `, version 1.6 to 1.7`. */
 function changedWords(change: EntityChange<Entity>): string {
   const lines = isChanged(change) ? fieldLines(change) : []
-  return lines.map(line => `, ${line.key} ${line.before} to ${line.after}`).join('')
+  return lines.map(line => `, ${fieldLineWords(line)}`).join('')
 }
 
 /** Every tag of either revision, in the order a single revision lists them, with every name it has. */
@@ -81,6 +76,15 @@ function allTags(transition: Pick<DatabaseTransition, 'tagStages'>, changes: Rea
     )
     .slice(0, tagLimit)
     .map(([id, labels]) => ({id, labels}))
+}
+
+/**
+ * The IDs of the tags the list draws (`allTags`): at most `tagLimit` of every revision's, chosen once for the whole
+ * comparison, so a tag past the cap has no slot at any point however many of those before it leave.
+ */
+export function admittedTagIds(transition: Pick<DatabaseTransition, 'tags' | 'tagStages'>): ReadonlySet<string> {
+  const changes = new Map(transition.tags.map(change => [change.id, change]))
+  return new Set(allTags(transition, changes).map(tag => tag.id))
 }
 
 type Tag = ReturnType<typeof allTags>[number]

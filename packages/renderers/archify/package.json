@@ -1,6 +1,6 @@
 {
   "name": "@githubnext/projections-renderer-archify",
-  "version": "0.3.6",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "license": "MIT AND Apache-2.0",
@@ -17,9 +17,9 @@
     "renderer": "dist"
   },
   "dependencies": {
-    "@githubnext/projections-renderer-kit": "0.3.6",
-    "@githubnext/projections-renderer-sdk": "0.3.6",
-    "@githubnext/projections-schemas": "0.3.6",
+    "@githubnext/projections-renderer-kit": "0.4.0",
+    "@githubnext/projections-renderer-sdk": "0.4.0",
+    "@githubnext/projections-schemas": "0.4.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

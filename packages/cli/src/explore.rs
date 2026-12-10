@@ -22,6 +22,7 @@ mod efcore;
 mod elixir;
 mod evidence;
 mod go;
+mod go_orm;
 mod hints;
 mod ids;
 mod jpa;
@@ -29,10 +30,12 @@ mod lockfiles;
 mod named;
 mod needs;
 mod nestjs;
+pub mod not_proposed;
 mod nuget;
 mod openapi;
 mod prisma;
 mod python;
+mod python_api;
 mod rust;
 mod scip;
 mod spring;
@@ -140,6 +143,19 @@ pub fn candidates(runner: &Runner, root: &Path) -> Result<Vec<Value>> {
 /// [`candidates`], with those explore offers only when asked for when `ids` names them: `django-schema`, which runs
 /// the project, where `django-migrations` reads its migrations.
 pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
+    explored(runner, root, ids).map(|explored| explored.candidates)
+}
+
+/// What explore found: its candidates, and the projects it found but didn't propose, each with the reason, so none is
+/// dropped silently: `{projection, extractor, project, reason}`, as a Rust workspace's library crates past its safety
+/// cap are.
+pub struct Explored {
+    pub candidates: Vec<Value>,
+    pub not_proposed: Vec<Value>,
+}
+
+/// [`requested`], with what explore found but didn't propose.
+pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored> {
     let every = files(runner, root)?;
     let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
@@ -165,6 +181,11 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
     let authored: Vec<&Value> = definitions.iter().collect();
     // What each revision a sweep or comparison reads installs, rather than what the working tree has installed.
     let committed = committed::Committed::head(runner, root);
+    let listing = Listing {
+        files: &files,
+        subjects: &subjects,
+        every: &every,
+    };
     let mut specific = Vec::new();
     let mut general = Vec::new();
     for descriptor in extractors::catalog()["extractors"].as_array().into_iter().flatten() {
@@ -193,6 +214,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         let matched = efcore::contexts(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = jpa::entities(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = elixir::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
+        let matched = go_orm::sources(descriptor["id"].as_str().unwrap_or_default(), root, matched);
         let matched = spring::applications(descriptor["id"].as_str().unwrap_or_default(), root, detectable, matched);
         let Some((pattern, _)) = matched.first() else {
             continue;
@@ -228,6 +250,7 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
             .or_else(|| prisma::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| spring::candidates(descriptor, root, &files, &matched, &authored))
             .or_else(|| python::candidates(descriptor, &matched, &authored))
+            .or_else(|| python_api::candidates(root, descriptor, &matched, &files, &authored))
         {
             specific.extend(found);
             continue;
@@ -242,22 +265,14 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         rust::locate_workspace(&mut definition, id, root, &files);
         rust::document_as_docs_rs(&mut definition, id, root);
         aspire::scope(&mut definition, id, root, &files, &matched);
+        elixir::relevance(&mut definition, id, &matched);
         let adopted = authored.iter().find(|item| item["extractor"] == id || item["id"] == id).copied();
-        let mut needs = nestjs::prepare(&mut definition, id, root, &files, &matched, &committed, adopted);
+        let mut needs = nestjs::prepare(&mut definition, id, root, &listing, &matched, &committed, adopted);
         // Inputs only the project's own files can name, in place of the template's placeholders, or the
         // configuration the proposal needs when they can't.
         let configuration = [
             spring::prepare(&mut definition, id, root, &files, &matched),
-            django::prepare(
-                &mut definition,
-                id,
-                root,
-                &django::Listing {
-                    files: &files,
-                    subjects: &subjects,
-                    every: &every,
-                },
-            ),
+            django::prepare(&mut definition, id, root, &listing),
             jpa::prepare(&mut definition, id, root, &files),
             terraform::prepare(&mut definition, id, root, &files),
             azure::prepare(&mut definition, id, root, &matched),
@@ -285,25 +300,29 @@ pub fn requested(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Val
         }
     }
     specific.extend(general);
-    django::named(
-        &mut specific,
-        ids,
-        root,
-        &django::Listing {
-            files: &files,
-            subjects: &subjects,
-            every: &every,
-        },
-    );
+    let (mut specific, not_proposed) = not_proposed::split(specific);
+    django::named(&mut specific, ids, root, &listing);
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
     named::recount(&mut specific, &definitions);
     django::prefer_migrations(&mut specific, ids, &subjects);
-    needs::toolchains(root, &mut specific);
+    needs::find(root, &mut specific);
     steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     hints::hint(&mut specific);
-    Ok(specific)
+    Ok(Explored {
+        candidates: specific,
+        not_proposed,
+    })
+}
+
+/// The project's files, as explore lists them: outside ignored directories and those `.gitattributes` marks
+/// (`files`); outside ignored directories and vendored ones, generated ones included (`subjects`); and every one
+/// (`every`). Each is sorted.
+pub(super) struct Listing<'a> {
+    pub(super) files: &'a [String],
+    pub(super) subjects: &'a [String],
+    pub(super) every: &'a [String],
 }
 
 fn candidate(descriptor: &Value, id: &str, basis: Value, adopted: Option<&str>, definition: Value) -> Value {
@@ -424,6 +443,7 @@ pub fn text(candidates: &[Value]) -> String {
                 .as_array()
                 .map(|packages| format!("{} packages in one picture", packages.len())),
         );
+        notes.extend(candidate["basis"]["reason"].as_str().map(str::to_owned));
         notes.extend(openapi::same_api_note(candidate));
         notes.extend(needs::trust_note(candidate));
         notes.extend(timeouts::note(candidate));
@@ -434,6 +454,7 @@ pub fn text(candidates: &[Value]) -> String {
                     Some("install") => "an install",
                     Some("build") => "a build",
                     Some("environment") => "an environment",
+                    Some("network") => "the network",
                     _ => "configuration",
                 },
                 need["message"].as_str().unwrap_or_default()

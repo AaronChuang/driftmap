@@ -48,6 +48,8 @@ export interface CheckOptions {
   maxEntities?: number
   /** Width of the phone viewport, in CSS pixels. */
   phoneWidth?: number
+  /** The wider frames `stage-overflow` measures, in CSS pixels (`stageOverflowWidths` by default). */
+  stageWidths?: readonly number[]
   /**
    * The renderer options the driver presents the subject with (a definition's `presentation.rendererOptions`), for
    * checks that depend on what they ask the renderer to draw: a `relationships` option naming one relationship kind
@@ -57,6 +59,13 @@ export interface CheckOptions {
   rendererOptions?: RendererOptions
   /** Called as each check finishes. */
   onResult?: (result: CheckResult) => void
+  /** Called as each check starts, so a caller can say which one is running. */
+  onStart?: (id: CheckId) => void
+  /**
+   * Called once the subject's first load, which reads the renderer's comparison modes before any check, has finished,
+   * with how long it took: one render on this machine, which a caller can size its time for the checks by.
+   */
+  onLoaded?: (durationMs: number) => void
 }
 
 /** Each built-in check's short title, as the Inspector and test reports name it. */
@@ -71,13 +80,17 @@ export const checkTitles: Record<CheckId, string> = {
   rings: "Rings on the item's own edge",
   legend: 'Legend drawn by the host',
   summary: 'Summary counts and facts match the documents',
+  'drawn-reported': 'Says what it draws with every paint',
   'phone-overflow': 'No horizontal overflow at phone width',
+  'stage-overflow': 'No horizontal overflow at desktop and gallery widths',
   selection: 'Selection round trip',
   'read-only': 'Nothing to select or hover in a read-only view',
   identifiers: 'Identifiers in a monospace font',
   'stable-layout': 'No layout shift from change status',
   'status-text': 'Change status as text',
   'quiet-endpoints': 'No status text at the endpoints',
+  'extraction-status': 'No status room in an extraction',
+  'card-insets': "A card's content inset equally top and bottom",
   'content-top': 'Content starts at the top of the frame',
   'stage-insets': 'Cards inset equally on all four sides',
   'opens-fitted': 'Opens fitted, or at the readable text floor',
@@ -97,6 +110,7 @@ export const checkTitles: Record<CheckId, string> = {
   'subject-icons': 'Subject icons beside their words, never in rows',
   'label-lines': "Names on their value's first line",
   'link-routes': 'Links routed around cards',
+  'link-craft': 'Links clear of boundaries, with room for their arrowheads',
   touching: 'Nothing touches',
   'repeated-headers': "Cells don't repeat their headings",
   'status-bands': 'Card status in a footer band',
@@ -121,16 +135,20 @@ export const checkDescriptions: Record<CheckId, string> = {
   'diff-neutral':
     "In diff mode, entities no change touches, including those that varied only within tolerance, are painted exactly as in an unchanged comparison of the after revision. Text marked as describing the view around an item (`data-projections-context`) isn't compared.",
   'diff-clipping':
-    "In diff mode, at full and phone width, no element cuts off its own content (overflow hidden or clip with more content than fits), no ancestor's overflow cuts part of a glyph (a box trimmed to its capitals and baseline that hides its overflow cuts its descenders), no line of text runs past the side of the box holding it (a line number wider than its gutter), no box that cuts its text with an ellipsis draws it before its start, where it hides it (an inherited negative text-indent), and no item's text is drawn past its top or bottom over another item (a row that keeps a fixed height while its text wraps).",
+    "In diff mode, at full and phone width, no element cuts off its own content (overflow hidden or clip with more content than fits), no ancestor's overflow cuts part of a glyph (a box trimmed to its capitals and baseline that hides its overflow cuts its descenders), no line of text runs past the side of the box holding it (a line number wider than its gutter), no box that cuts its text with an ellipsis draws it before its start, where it hides it (an inherited negative text-indent), no item's text is drawn past its top or bottom over another item (a row that keeps a fixed height while its text wraps), and, at full width, nothing pinned in a scroll box (`position: sticky`) covers text (a table's Change column over a cell).",
   affordances:
     'Hover, selection and keyboard focus draw inside their unit; nested parts are tinted, never outlined; an SVG element never takes an outline, and keyboard focus always changes what is painted.',
   rings:
     "Hover, selection and keyboard focus ring each unit as styling on its own element (an outline inside an HTML unit, the stroke of an SVG unit's data-projections-edge shape), and the unit owns the item's visible edge: no wrapper around it, no edge outside its box, no positioned descendant over its ring, no second edge, no ring of the renderer's own. Each failure names the fix. Checked in the default mode and the diff.",
   legend:
     'The renderer draws no legend in its frame; the legend it sends the host describes the whole document, so it is the same at every progress.',
+  'drawn-reported':
+    "Before it acknowledges painting a document, the renderer says what it draws (the renderer message `drawn`): the cards, rows, groups and bands it lays out after its folds and the Changes scope, and how many of them it draws as changes. Hosts and tools judge whether a picture can be read by it, never by counting what is on the page. Whether what it reports matches its picture is the renderer's to test: a view that aggregates (a chart of line kinds over languages) can rightly draw no change for a comparison that has some. Kit renderers report the kit's cards, tables, groups and folds; a renderer reports what it lays out otherwise with the kit's `useDrawnPart`, or the SDK's `client.drawn`.",
   summary:
     "When the renderer sends a summary for the host's summary bar, each count figure's count (and, in a comparison, its added, removed and modified counts) is the documents' own for its kind: the extraction's items, or the after revision's and the comparison's changes. A fact figure's count is the renderer's, but every item ID it filters to exists, one extraction's facts have no changes, and what a fact counts as added or modified is part of its count. The summary describes the whole document, so it is the same at every progress.",
   'phone-overflow': 'At phone width the renderer document never scrolls sideways.',
+  'stage-overflow':
+    "At a desktop window's width (1280px) and a gallery stage's beside its list of examples (748px), the renderer document never scrolls sideways: in the diff, and at the start, middle and end of the animation (a renderer without one, in its held Before and After panes). A view wider than its frame opens fitted or pans inside its own scrolling region, as the kit's stage zoom does.",
   selection:
     "Clicking an entity reports it to the host; clicking it again, or the renderer's background, clears the selection; and the host's selection (and clearing it) is shown. An entity element that is its own action (data-projections-action, such as a fold) is passed by.",
   'read-only':
@@ -139,6 +157,10 @@ export const checkDescriptions: Record<CheckId, string> = {
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
     'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
+  'card-insets':
+    'In a single extraction, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge, less any room a row of cards stretched it by. Nothing blank sits at its foot; the kit keeps both at --pk-card-inset-block.',
+  'extraction-status':
+    "A single extraction, as a host shows a projection's current state, reserves no room for change status: nothing marked as status room (data-change-footer: the kit's card footer band, status cell or glyph) takes space, at full and phone width. Nothing has a status there, so reserved room is only a blank strip at the foot of each card. The kit's EntityCard and Group reserve it only in a comparison; DataTable takes comparing.",
   'quiet-endpoints':
     "In animated mode, at both endpoints, with the host's default highlighting, no entity shows status text: no status word (Added, Removed, Modified, Renamed or Moved) in a part that states status (data-change-status, or the kit's badges, status lines and tabs), nor elsewhere in its text unless a name it draws holds the word: its own ID, label or data (a route /Movies/Added), its parts', or those of the items it relates (a relationship row drawn with its target's name, \"enqueues Send Recipient Removed Email\").",
   'pane-marks':
@@ -178,7 +200,9 @@ export const checkDescriptions: Record<CheckId, string> = {
   'centred-pixels':
     "A painted box centred in a bar, chip or button (an icon, a pill, a mark) sits at equal, whole-pixel gaps either side: a half pixel either side, or a pixel more on one side, is drawn unevenly once snapped to device pixels. A box centres on whole pixels in whole, even room: the kit's `pk-label` gives a label a whole line box, and icons are even squares. Measured on every painted HTML box centred in its nearest painted ancestor at most 48px across that way (at equal gaps, or a pixel apart in a table cell), with at most 16px either side; a collapsed table rule counts half to each cell. Checked at full width in the diff (or the extraction).",
   'text-breaks':
-    "A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details. Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers and the kit's `ValueList` items, separators included, as the browser wraps them (the kit's `BreakableText`; a separator alone on a line breaks before it). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
+    'A line breaks only between words: after a space or one of `, . _ / - :`, before a capital starting a word in a camelCase name (`order|Service`), or before a `(`, `[` or `<` opening arguments, an index or a generic (`categorize|(transactions)`); never inside a word or just inside a bracket. A word longer than its line is cut with an ellipsis, whole in the tooltip or details.' +
+    "Read on each pair of lines of an SVG value marked data-projections-wrap (as the kit's `wrapText` cards are) and on HTML identifiers and the kit's `ValueList` items, separators included, as the browser wraps them (the kit's `BreakableText`). " +
+    "A separator alone on a line breaks before it, and one on its value's last line sits straight after it, not more than its font size away (as one after a box as wide as the line is). Checked in the extraction or the diff at full and phone width, and at both ends of a progress mode.",
   'kind-lines':
     "A card's kind label (marked data-projections-kind, as the kit's cards mark theirs) is the more important of it and its note (data-projections-kind-note): when the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end, never its start (`…dency`). Checked where `text-breaks` is.",
   'subject-icons':
@@ -187,6 +211,16 @@ export const checkDescriptions: Record<CheckId, string> = {
     "A name in a description list (a `dt`, as the kit's `Field` and `Fact` draw theirs) drawn beside its value (the `dd` after it) is on the value's first line: where the value wraps, its name lines up with where it starts, never with a later line, which would read as the value of the row above. Compared by the middle of their first characters, within half a character's height; a value drawn under its name is passed by. Checked where `text-breaks` is.",
   'link-routes':
     'Every link a renderer routes between cards (marked data-projections-route, as the kit\'s graph canvas marks every relationship it draws) goes around the cards in its way. When no route around them exists, the renderer draws the one that overlaps them least and marks it data-projections-route="crossing", naming the cards in data-projections-route-crosses, and this check reports it. Checked at full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
+  'link-craft':
+    'Every link a renderer routes between cards (data-projections-route) runs straight for at least 8px into its ' +
+    'arrowhead, so it never bends right behind the head, and keeps clear of the boundaries round cards ' +
+    '(data-projections-surface="group", as the kit\'s graph canvas marks its modules and composed renderers mark the ' +
+    'boundaries they draw): it crosses an outline only to enter or leave the boundary, at least 8px behind its ' +
+    'arrowhead (so the head has room inside) and at least 12px from a corner; never runs along an outline (more than ' +
+    '12px within 8px of it); never crosses text the boundary draws of its own, such as its heading; and never passes ' +
+    "through a boundary that holds neither of its ends. The kit's routes keep these by construction (`arrowHeadLeadIn`, " +
+    "`boundaryGutter`, `boundaryPadding` and `routeBoxEdge`'s `boundaries`). Measured in the route's drawing units, at " +
+    'full width in the diff and at the end of the animation; skipped for a renderer that routes no links.',
   touching:
     "No two boxed values in a unit (chips, pills, tags: a box about a line tall around text, edged on all four sides or a rounded fill) face each other with less than 1.5px between them, or overlap, and none sits less than 1.5px inside the frame of the unit holding it (a card edged on all four sides, or filled and rounded): inset chips from a card's border. Keep the kit's spacing between chips. A pair of value-change pills and word highlights in a change's hue may abut. Checked at full width and at phone width in the diff (or the extraction).",
   'repeated-headers':

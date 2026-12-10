@@ -6,9 +6,14 @@ use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use super::choice::{self, Rank};
 use super::entries::{self, Export};
+use super::imports::Need;
 use super::tsconfig::{self, Tsconfig};
-use super::versions;
+use projections_extractor_catalog::candidacy::typescript_public_api::{
+    self as manifest,
+    types_versions::{TypesVersions, Version},
+};
 
 /// What a package's proposal reads (`inputs`), what it still needs, how many sources its tsconfig includes, its entry
 /// points' sources, and, when it needs nothing, each subpath's sources (`subpaths`), which name it among several
@@ -21,6 +26,8 @@ pub(super) struct Plan {
     pub entries: Vec<String>,
     /// Each subpath and its source, when it needs nothing.
     pub subpaths: Vec<(String, String)>,
+    /// The repository's other packages its tsconfig's program needs built first.
+    pub builds: Vec<Need>,
 }
 
 /// The package a plan is for.
@@ -30,9 +37,19 @@ pub(super) struct Package<'a> {
     pub exports: &'a [Export],
     /// Whether it exports data or styles (`./package.json`), which the extractor would read by itself.
     pub skipped: bool,
-    /// Its `typesVersions` tables in order, and the compiler version their ranges are read against.
-    pub tables: versions::Tables,
-    pub version: [u32; 3],
+    /// What its `typesVersions` maps subpaths to, and the compiler version their ranges are read against.
+    pub types_versions: TypesVersions,
+    pub version: Version,
+}
+
+/// What choosing a package's tsconfig reads beyond the files detection lists.
+pub(super) struct Program<'a> {
+    /// Every file Git lists, those in directories detection skips by name (`vendor`, `test`) too: the compiler
+    /// resolves the package's imports to them as to any other.
+    pub listed: &'a BTreeSet<&'a str>,
+    /// The repository's other packages the package, read with a tsconfig, needs built first for the bare specifiers
+    /// its program imports ([`super::imports::needed`]).
+    pub builds: &'a dyn Fn(&Tsconfig, &[String]) -> Vec<Need>,
 }
 
 /// Where an export's source was found.
@@ -50,34 +67,6 @@ struct Expansion {
     subpaths: Vec<(String, String)>,
     alone: bool,
     pattern: String,
-}
-
-/// The tsconfig files a package in `directory` may be read with: those beside its manifest, and those they reference
-/// within the package.
-fn tsconfigs(project: &Path, files: &[String], directory: &str) -> Vec<Tsconfig> {
-    let beside: Vec<Tsconfig> = files
-        .iter()
-        .filter(|file| tsconfig::parent(file) == directory)
-        .filter(|file| {
-            let name = file.rsplit('/').next().unwrap_or(file);
-            name.starts_with("tsconfig") && name.ends_with(".json")
-        })
-        .filter_map(|file| Tsconfig::read(project, file))
-        .collect();
-    let within = |path: &String| directory.is_empty() || path.starts_with(&format!("{directory}/"));
-    let referenced: BTreeSet<&String> = beside
-        .iter()
-        .flat_map(|config| &config.references)
-        .filter(|path| within(path) && !beside.iter().any(|config| &config.path == *path))
-        .collect();
-    let referenced: Vec<Tsconfig> = referenced.into_iter().filter_map(|path| Tsconfig::read(project, path)).collect();
-    beside.into_iter().chain(referenced).collect()
-}
-
-/// Whether a file is a test, which a tsconfig for the package's API needn't include.
-fn test(file: &str) -> bool {
-    let name = file.rsplit('/').next().unwrap_or(file);
-    name.contains(".test.") || name.contains(".spec.")
 }
 
 /// A target's source, with whether the extractor finds it by itself: a committed file the tsconfig includes that the
@@ -127,7 +116,9 @@ fn sources(config: &Tsconfig, covered: &[&String], listed: &BTreeSet<&str>, pack
                 .map(|(target, _)| target.clone()),
         };
     }
-    if let Some(file) = versions::targets(package.manifest, &package.tables, &export.subpath, package.version)
+    if let Some(file) = package
+        .types_versions
+        .targets(&export.subpath, package.version)
         .iter()
         .filter_map(|target| tsconfig::join(package.directory, target))
         .find_map(|target| resolve(config, covered, listed, &target).map(|(file, _)| file))
@@ -236,7 +227,7 @@ fn broader(config: &Tsconfig, covered: &[&String], found: &[Sources], expanded: 
     }
     let shared = tsconfig::common_directory(&sources);
     let within = |file: &str| shared.is_empty() || file.starts_with(&format!("{shared}/"));
-    covered.iter().any(|file| test(file) || !within(file)) || config.includes_directory(&entries::TOOLING)
+    covered.iter().any(|file| choice::test(file) || !within(file)) || config.includes_directory(&manifest::rules().patterns.tooling)
 }
 
 /// A configuration need, in words.
@@ -244,41 +235,64 @@ fn need(message: String) -> Value {
     json!({"kind": "configuration", "message": message})
 }
 
-/// The tsconfig a package's proposal reads (the one covering the most entry points, then including the fewest
-/// tests, then `tsconfig.json`), and its entry points when the extractor wouldn't find them in its program by itself.
-pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package) -> Option<Plan> {
+/// The tsconfig a package's proposal reads, as [`choice`] chooses it, and its entry points when the extractor wouldn't
+/// find them in its program by itself; `program` is what the compiler resolves its imports among.
+pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, package: &Package, program: &Program) -> Option<Plan> {
     let name = package.manifest["name"].as_str().unwrap_or_default();
     let (fixed, patterns): (Vec<&Export>, Vec<&Export>) = package
         .exports
         .iter()
         .filter(|export| export.wildcard() || !super::bundle::undeclared(project, name, export, MODULE_SYNTAX.as_ref()))
         .partition(|export| !export.wildcard());
-    let (_, config, found, mut expanded, covered) = tsconfigs(project, files, package.directory)
+    let graph = super::imports::Graph::new(project, program.listed, package.directory);
+    let imports = |file: &str| graph.imports(file);
+    let evaluate = |config: Tsconfig| {
+        let covered = config.covers(files);
+        let found: Vec<Sources> = fixed
+            .iter()
+            .map(|export| sources(&config, &covered, listed, package, export))
+            .collect();
+        let expanded: Vec<Expansion> = patterns
+            .iter()
+            .map(|export| expansion(project, &config, &covered, listed, export))
+            .collect();
+        let reached = found
+            .iter()
+            .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
+            .count()
+            + expanded
+                .iter()
+                .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
+                .count();
+        let entry_sources = found.iter().flat_map(|sources| &sources.files).chain(
+            expanded
+                .iter()
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        );
+        let checked = choice::program(&config, &imports, program.listed, entry_sources);
+        let unresolved = checked.unresolved.len();
+        let builds = (program.builds)(&config, &checked.bare);
+        (
+            Rank::of(&config, &covered, reached, unresolved, builds.len()),
+            config,
+            (found, expanded, covered, builds),
+        )
+    };
+    let mut ranked: Vec<_> = choice::candidates(project, files, package.directory)
         .into_iter()
-        .filter(|config| !config.solution())
-        .map(|config| {
-            let covered = config.covers(files);
-            let found: Vec<Sources> = fixed
+        .map(evaluate)
+        .collect();
+    let known: Vec<&str> = ranked.iter().map(|(_, config, _)| config.path.as_str()).collect();
+    let entry_sources = ranked.iter().flat_map(|(_, _, (found, expanded, _, _))| {
+        found.iter().flat_map(|sources| &sources.files).chain(
+            expanded
                 .iter()
-                .map(|export| sources(&config, &covered, listed, package, export))
-                .collect();
-            let expanded: Vec<Expansion> = patterns
-                .iter()
-                .map(|export| expansion(project, &config, &covered, listed, export))
-                .collect();
-            let reached = found
-                .iter()
-                .filter(|sources| sources.files.iter().any(|file| covered.contains(&file)))
-                .count()
-                + expanded
-                    .iter()
-                    .filter(|expansion| expansion.subpaths.iter().any(|(_, file)| covered.contains(&file)))
-                    .count();
-            let tests = covered.iter().filter(|file| test(file)).count();
-            let named = config.path.rsplit('/').next() == Some("tsconfig.json");
-            ((reached, std::cmp::Reverse(tests), named), config, found, expanded, covered)
-        })
-        .max_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.path.cmp(&a.1.path)))?;
+                .flat_map(|expansion| expansion.subpaths.iter().map(|(_, file)| file)),
+        )
+    });
+    let nearest = choice::nearest_to(project, listed, package.directory, entry_sources, &known);
+    ranked.extend(nearest.into_iter().map(evaluate));
+    let (config, (found, mut expanded, covered, builds)) = choice::best(ranked)?;
     let mut inputs = json!({"tsconfig": config.path});
     let mut needs = Vec::new();
     // A skipped data export (`./package.json`) is one more the extractor would try to read by itself, and a tsconfig
@@ -450,6 +464,7 @@ pub(super) fn plan(project: &Path, files: &[String], listed: &BTreeSet<&str>, pa
         sources: config.program_size(files),
         entries,
         subpaths,
+        builds,
     })
 }
 

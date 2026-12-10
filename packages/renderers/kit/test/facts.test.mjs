@@ -74,7 +74,10 @@ test("each value's font is the caller's to choose: words by default, code with f
   // A relationship's label and a card's subtitle, too.
   const item = props => html(createElement(RelationshipItem, {id: 'r', selected: false, onSelect: () => undefined, ...props}, 'auth:api'))
   assert.doesNotMatch(item({}), identifier)
-  assert.match(item({font: 'code'}), /<span class="pk-label" data-projections-identifier="">auth:api<\/span>/u)
+  assert.match(
+    item({font: 'code'}),
+    /<span class="pk-label" data-projections-identifier=""><span class="pk-breakable">auth:<span class="pk-wbr"><\/span>api<\/span><\/span>/u,
+  )
   const card = props =>
     html(
       createElement(EntityCard, {
@@ -89,7 +92,7 @@ test("each value's font is the caller's to choose: words by default, code with f
   assert.match(card({}), /<span class="pk-entity-card-subtitle pk-type-meta">GET \/api\/embeds<\/span>/u)
   assert.match(
     card({subtitleFont: 'code'}),
-    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier="">GET \/api\/embeds<\/span>/u,
+    /<span class="pk-entity-card-subtitle pk-type-meta" data-projections-identifier=""><span class="pk-breakable">GET <span class="pk-wbr"><\/span>\/<span class="pk-wbr"><\/span>api\/<span class="pk-wbr"><\/span>embeds<\/span><\/span>/u,
   )
 })
 
@@ -120,7 +123,7 @@ test('a value list is text: changed items marked inline with their sign, none bo
   assert.doesNotMatch(markup, /pk-chip|pk-change-pill/u)
   assert.match(
     markup,
-    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span>node@v5<\/span><\/span><\/ins>/u,
+    /<ins class="pk-value-mark" data-change="added" data-projections-changed-value=""><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span><span data-projections-identifier=""><span class="pk-breakable">setup-<span class="pk-wbr"><\/span><span class="pk-unbreakable" title="setup-node@v5"><span class="pk-unbreakable-text">node@v5<\/span><span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span><\/span><\/span><\/span><\/ins>/u,
   )
   assert.match(markup, /<del class="pk-value-mark" data-change="removed">/u)
   assert.equal(plain(markup), 'checkout@v5,Added: +setup-node@v5,Removed: −cache@v3,Modified: was upload@v3→, now upload@v4')
@@ -374,4 +377,63 @@ test('an empty value list item keeps its separator', () => {
     }),
   )
   assert.equal(plain(markup), ',b')
+})
+
+test("a list's separator is marked as context, so checks comparing an item across revisions leave it out", () => {
+  const markup = html(
+    createElement(ValueList, {
+      label: 'x',
+      items: [
+        {key: 'a', label: 'a', entityId: 'a'},
+        {key: 'b', label: 'b'},
+      ],
+      onSelect: () => undefined,
+    }),
+  )
+  assert.match(markup, /<span class="pk-value-separator" aria-hidden="true" data-projections-context="">,<\/span>/u)
+})
+
+test('an unpainted item says its change in its sign and words, with no change of its own to nest in its container', () => {
+  const list = html(
+    createElement(ValueList, {
+      label: 'Graders',
+      items: [
+        {key: 'a', label: 'judge-asks-first', change: 'added', paint: false},
+        {key: 'b', label: 'no-push', change: 'removed', paint: false},
+        {key: 'c', label: 'confirms', was: 'asks', change: 'modified', paint: false},
+        {key: 'd', label: 'replies', change: 'added'},
+      ],
+    }),
+  )
+  // Unpainted marks carry no `data-change`, so the card around them keeps its own mark and fill (nesting.css).
+  const unpainted = list.split('</li>').slice(0, 3).join('</li>')
+  assert.doesNotMatch(unpainted, /data-change=/u)
+  assert.equal(unpainted.match(/data-paint="false"/gu)?.length, 4, 'two marks, and both sides of the modified value')
+  // The sign, the strike and the words remain.
+  assert.match(
+    unpainted,
+    /<ins class="pk-value-mark" data-paint="false"[^>]*><span class="sr-only">Added: <\/span><span class="pk-value-sign" aria-hidden="true">\+<\/span>/u,
+  )
+  assert.match(unpainted, /<del class="pk-value-mark" data-paint="false"/u)
+  // A painted item beside them is marked as before.
+  assert.match(list, /<ins class="pk-value-mark" data-change="added"/u)
+})
+
+test('an unpainted chip that changed says its old and new values in words, with no pills in their hues', () => {
+  const chips = html(
+    createElement(ValueList, {
+      label: 'Graders',
+      display: 'chips',
+      items: [
+        {key: 'x', label: 'new', was: 'old', change: 'modified', paint: false},
+        {key: 'y', label: 'kept', was: 'held', change: 'modified'},
+      ],
+    }),
+  )
+  const [unpainted, painted] = chips.split('</li>')
+  assert.doesNotMatch(unpainted, /data-change=|pk-change-pill/u)
+  assert.match(unpainted, /<del class="pk-value-mark" data-paint="false"[^>]*><span class="sr-only">was <\/span>.*old.*<\/del>/u)
+  assert.match(unpainted, /<ins class="pk-value-mark" data-paint="false"[^>]*>.*new.*<\/ins>/u)
+  // A painted chip beside it keeps its pills.
+  assert.match(painted, /<del class="pk-change-pill" data-change="removed"/u)
 })

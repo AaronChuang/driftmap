@@ -1,4 +1,5 @@
 // The messages between a host and a renderer. Their parsers are `renderer-messages.ts` and `host-messages.ts`.
+import type {RendererDetails} from './details.js'
 import type {Comparison, ComparisonReview, Extraction} from '@githubnext/projections-schemas'
 import type {ThemeTokenName} from '../tokens.js'
 import type {Envelope, RendererProjection, RendererEnvironment} from './frame.js'
@@ -154,9 +155,10 @@ export type HostMessage =
   /**
    * The documents to present. `generation` numbers each `init` a host sends, and the renderer's `rendered` echoes the
    * latest it received, so a host tells an acknowledgement of an earlier document from one of this. Optional: hosts
-   * that send none get none back.
+   * that send none get none back. `paintSize` is set by hosts that read the size each paint was made at: the renderer's
+   * `rendered` then carries its frame's `size`, which hosts before it would refuse.
    */
-  | ({type: 'init'; generation?: number} & InitPayload)
+  | ({type: 'init'; generation?: number; paintSize?: true} & InitPayload)
   | ({type: 'progress'} & ProgressPayload)
   /** The selected item, and optionally a property of it (`path`, an RFC 6901 pointer into the item). */
   | {type: 'select'; id: string | null; path?: string}
@@ -323,6 +325,14 @@ export interface FilterPayload {
   scope?: string[] | null
 }
 
+/** The size of a renderer's frame, its document's viewport (`innerWidth` by `innerHeight`), in CSS px. */
+export interface FrameSize {
+  /** Never negative; at most `rendererLimits.maxCoordinate`. */
+  width: number
+  /** Never negative; at most `rendererLimits.maxCoordinate`. */
+  height: number
+}
+
 /** A rectangle in the renderer document's viewport, in CSS px. */
 export interface AnchorRect {
   /** Left edge, relative to the viewport's left; within ±`rendererLimits.maxCoordinate`. */
@@ -351,6 +361,27 @@ export interface ScrollPosition {
 }
 
 /**
+ * How much of a comparison a renderer's picture draws, for the document, `filter` and options the host last sent it:
+ * what a person takes in to read it, after the renderer's own folds and summaries and the Changes scope, rather than
+ * how many items the comparison holds. A dependency graph that folds a lockfile's three hundred moved transitive
+ * packages into the cards that pull them in draws those cards, not three hundred.
+ */
+export interface DrawnSize {
+  /**
+   * What the picture lays out to be read on its own: each card, row, group or band once, a fold or summary that stands
+   * for many items counting as one, and nothing it leaves out (folded away, outside the Changes scope or past the
+   * renderer's own limits). Relationships drawn between them aren't counted: they are read with what they join.
+   */
+  items: number
+  /**
+   * Of `items`, those drawn as a change: in an added, removed or modified style, presenting changes folded into them
+   * (a fold of removed tables, a card that says `3 changes below`), or joined by a changed relationship the picture
+   * draws, which is read at the items it joins. At most `items`.
+   */
+  changes: number
+}
+
+/**
  * Every message a renderer sends its host, without its envelope (`RendererEnvelope`), as `parseRendererMessage`
  * accepts it. Renderers post them through `RendererClient`, which clamps and validates them; the host drops any that
  * fail validation or exceed `rendererLimits`.
@@ -360,9 +391,10 @@ export type RendererMessage =
   | {type: 'ready'; capabilities: RendererCapabilities}
   /**
    * The frame for `progress` (0 to 1) has been painted, with the `generation` of the latest `init` the renderer had
-   * received when it said so (none when that `init` had none).
+   * received when it said so (none when that `init` had none), and the frame's `size` when it was painted (only to a
+   * host whose `init` set `paintSize`). A host that captures the frame waits for a paint at the size the frame has.
    */
-  | {type: 'rendered'; progress: number; generation?: number}
+  | {type: 'rendered'; progress: number; generation?: number; size?: FrameSize}
   /** The person selected an item, or a property of it (`path`), or cleared the selection (`null`). */
   | {type: 'select'; id: string | null; path?: string}
   /** The frame height the renderer wants, in CSS px; the host clamps it to `rendererLimits.minHeight`–`maxHeight`. */
@@ -381,6 +413,11 @@ export type RendererMessage =
   | {type: 'steps'; ends: number[]; slots?: number}
   /** Asks the host to open a repository file, optionally at a 1-based `line`; the host decides whether to. */
   | {type: 'open'; path: string; line?: number}
+  /**
+   * The renderer's own presentation of a selected item (`RendererDetails`), which hosts show in their details of it
+   * instead of its raw data. Hosts before it (Projections 0.3.6 and earlier) drop it as an unknown message.
+   */
+  | ({type: 'details'} & RendererDetails)
   /** A rendering failure, which the host shows beside its own views. */
   | {type: 'error'; message: string}
   /** The entity under the pointer, or `null` when the pointer leaves entities. */
@@ -419,6 +456,16 @@ export type RendererMessage =
    * renderers send it.
    */
   | {type: 'scope'; context: string[]}
+  /**
+   * How much the renderer draws now (`DrawnSize`), for whatever judges whether its picture can be read, such as
+   * `projections adopt` choosing the changes to bookmark. It is sent before the paint acknowledgement (`rendered`) of
+   * what it measures, so a host reading it once a paint is acknowledged reads that paint's. Replaces any earlier one;
+   * a new document clears it. Required: a renderer sends it for every document before that document's first
+   * `rendered`, and one that doesn't breaks the contract, which hosts show as a renderer diagnostic and tools answer by
+   * falling back to the comparison's own counts. Kit renderers send it for the kit's components. Hosts before it
+   * (Projections 0.3.6 and earlier) drop it as an unknown message.
+   */
+  | ({type: 'drawn'} & DrawnSize)
   /**
    * Asks the host for the document of the built-in renderer `renderer` (a name such as `graph`), to run in a frame of
    * the renderer's own, nested in its document. The host answers with `document`. It supplies only built-in renderers,

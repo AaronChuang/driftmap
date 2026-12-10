@@ -14,7 +14,9 @@ use std::path::Path;
 use super::committed::Committed;
 use super::{EXAMPLES, candidate, slug};
 
+mod builds;
 mod bundle;
+mod choice;
 mod entries;
 mod generated;
 mod group;
@@ -22,15 +24,20 @@ mod imports;
 mod install;
 mod plan;
 pub(super) mod prepare;
+mod reader;
+mod runtime;
 
 pub(super) use prepare::steps as prepare_steps;
 pub(super) mod tsconfig;
-mod versions;
 
+pub(super) use builds::unbuilt_package;
 use group::{Proposed, group};
+pub(super) use imports::Reader;
 use imports::{placeholder_module, unbuilt, workspace_packages};
 pub(super) use install::{install_command, installed};
-use plan::{Package, plan, timeout};
+use plan::{Package, Program, plan, timeout};
+use projections_extractor_catalog::candidacy::typescript_public_api::types_versions::{TypesVersions, Version};
+pub(super) use runtime::Mode;
 
 pub(super) const EXTRACTOR: &str = "typescript-public-api";
 
@@ -83,6 +90,7 @@ fn packages(
 ) -> (Vec<Proposed>, usize) {
     let project = crate::project::directory(root);
     let listed: BTreeSet<&str> = files.iter().map(String::as_str).collect();
+    let tracked_listed: BTreeSet<&str> = tracked.iter().map(String::as_str).collect();
     let mut seen = std::collections::BTreeSet::new();
     let manifests: Vec<&String> = files
         .iter()
@@ -122,7 +130,7 @@ fn packages(
                 manifest: &value,
                 exports: &exports,
                 skipped,
-                tables: versions::Tables::of(text.as_bytes()),
+                types_versions: TypesVersions::of(text.as_bytes()),
                 version: version(&project, directory),
             };
             // A pattern export names its directory itself, so the files under it are the package's even where detection
@@ -136,7 +144,14 @@ fn packages(
                     std::borrow::Cow::Owned(listed.iter().copied().chain(named.iter().map(String::as_str)).collect()),
                 )
             };
-            let plan = plan(&project, &planned, &planned_listed, &package)?;
+            let builds = |config: &tsconfig::Tsconfig, imported: &[String]| {
+                imports::needed(&project, &tracked_listed, &workspace, &value, config, imported, Reader::Compiler)
+            };
+            let program = Program {
+                listed: &tracked_listed,
+                builds: &builds,
+            };
+            let plan = plan(&project, &planned, &planned_listed, &package, &program)?;
             // Entry points that only say they are modules (`export {}`, for a package imported by deep paths) give
             // the extractor nothing to read, however long it takes.
             if !plan.entries.is_empty() && plan.entries.iter().all(|file| placeholder_module(&project, file)) {
@@ -162,15 +177,7 @@ fn packages(
             let mut proposal = candidate(descriptor, &id, basis, adopted, definition);
             let mut needs: Vec<Value> = plan.needs;
             needs.extend(installed(&project, directory, committed));
-            needs.extend(unbuilt(
-                &project,
-                &planned,
-                tracked,
-                &workspace,
-                directory,
-                &value,
-                tsconfig.as_str(),
-            ));
+            needs.extend(unbuilt(plan.builds, tsconfig.as_str()));
             needs.extend(generated::ungenerated(&project, tracked, directory, &value, &plan.entries));
             proposal["needs"] = json!(needs);
             Some(Proposed {
@@ -251,7 +258,7 @@ fn adopted<'a>(authored: &[&'a Value]) -> Option<&'a str> {
 }
 
 /// The version of the TypeScript compiler API the extractor would load for `directory`, else the oldest it supports.
-fn version(project: &Path, directory: &str) -> [u32; 3] {
+fn version(project: &Path, directory: &str) -> Version {
     let installed = |name: &str| {
         let manifest = package(project, directory, name)?;
         let mut parts = manifest["version"].as_str()?.split(['.', '-']).map(|part| part.parse::<u32>().ok());
