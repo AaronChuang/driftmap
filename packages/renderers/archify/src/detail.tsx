@@ -25,6 +25,8 @@ export interface DetailLinks {
   place?: (() => void) | undefined
   /** Opens an entry's sequence diagram. */
   entry: (id: string) => void
+  /** Opens the sequence diagram from a member, for one that calls something and isn't drawn from already. */
+  sequence?: ((member: string) => (() => void) | undefined) | undefined
   /** The tables its properties map to, each opening the ERD on it. */
   tables?: {id: string; label: string; open: () => void}[] | undefined
 }
@@ -190,7 +192,9 @@ export function TypeDetail({
         )}
       </section>
 
-      {shown ? <MemberSource member={shown} comparing={comparing} requestSource={requestSource} /> : null}
+      {shown ? (
+        <MemberSource member={shown} comparing={comparing} requestSource={requestSource} sequence={links.sequence?.(shown.id)} />
+      ) : null}
     </aside>
   )
 }
@@ -222,7 +226,18 @@ interface Text {
 }
 
 /** The member's declaration read from the host, as a line diff when the versions differ, and where it is. */
-function MemberSource({member, comparing, requestSource}: {member: Member; comparing: boolean; requestSource: RequestSource}) {
+function MemberSource({
+  member,
+  comparing,
+  requestSource,
+  sequence,
+}: {
+  member: Member
+  comparing: boolean
+  requestSource: RequestSource
+  /** Opens the sequence diagram from the member, where it calls something. */
+  sequence?: (() => void) | undefined
+}) {
   const sides = useMemo(() => sidesOf(member, comparing), [member, comparing])
   const [text, setText] = useState<Text | null>(null)
   useEffect(() => {
@@ -266,6 +281,11 @@ function MemberSource({member, comparing, requestSource}: {member: Member; compa
               : t('（前後差異）', ' (before and after)')
           : ''}
       </p>
+      {sequence ? (
+        <button type="button" className="ad-inline" onClick={sequence}>
+          {t('從這裡畫循序圖', 'Draw the sequence from here')}
+        </button>
+      ) : null}
       {where ? (
         <p className="ad-source-path" title={`${where.path}:${where.from}`}>
           {where.path}:{where.from}

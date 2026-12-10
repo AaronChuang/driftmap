@@ -81,6 +81,20 @@ test('a flow draws its calls between types in order, through implementations, wi
   assert.ok(diagram.messages.every((each, index) => index === 0 || each.y > diagram.messages[index - 1].y))
 })
 
+test('a flow can start from any method, not only an entry', () => {
+  const model = buildSequenceModel(entities, relationships, true)
+  assert.ok(!model.entries.some(each => each.id === 'ctl.check'))
+  const {diagram} = sequenceDiagram(model, 'ctl.check', {comparing: true})
+  const name = Object.fromEntries(diagram.participants.map(each => [each.id, each.label]))
+  assert.deepEqual(
+    diagram.messages.map(each => [name[each.from], name[each.to], each.label]),
+    [
+      ['AuthController', 'DirectoryProvisioningServiceStore', 'Put()'],
+      ['DirectoryProvisioningServiceStore', '外部服務', 'GET https://verify'],
+    ],
+  )
+})
+
 test('a flow stops at its limit and says so', () => {
   const model = buildSequenceModel(entities, relationships, false)
   assert.equal(sequenceDiagram(model, 'page.init', {limit: 2}).truncated, true)

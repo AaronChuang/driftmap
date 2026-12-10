@@ -909,3 +909,19 @@
   font: inherit;
   cursor: pointer;
 }
+/* The method the sequence diagram starts from, above the entries. */
+.ad-started {
+  display: grid;
+  justify-items: start;
+  gap: var(--projections-space-1);
+  padding-block-end: var(--projections-space-2);
+  margin-block-end: var(--projections-space-2);
+  border-block-end: 1px solid var(--border);
+}
+.ad-started .ad-inline {
+  margin-inline-start: 0;
+}
+.ad-source > .ad-inline {
+  justify-self: start;
+  margin: 0 0 var(--projections-space-1);
+}

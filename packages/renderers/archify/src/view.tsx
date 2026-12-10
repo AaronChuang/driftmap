@@ -601,6 +601,14 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     )
   }, [flows, changedEntries, entryScope, entryQuery])
   const entry = (entryChosen && flows.byId.has(entryChosen) ? entryChosen : listedEntries[0]?.id) ?? null
+  // A method the reader started the sequence diagram from rather than an entry, named by its type.
+  const startedFrom =
+    entry && !flows.entries.some(each => each.id === entry)
+      ? {
+          name: `${labelOf.get(flows.owner.get(entry) ?? '') ?? ''}.${labelOf.get(entry) ?? entry}`,
+          changed: flows.byId.get(entry)?.status !== 'unchanged',
+        }
+      : undefined
   const sequenceDrawn = useMemo(() => {
     if (tab !== 'sequence' || !entry) return undefined
     const shows = (key: string, role: Role) => overrides.get(key) ?? showsActors(key, role)
@@ -799,6 +807,13 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
           setTab('sequence')
           setEntryChosen(id)
         },
+        sequence: member =>
+          (flows.steps.has(member) || flows.dispatches.has(member)) && !(tab === 'sequence' && entry === member)
+            ? () => {
+                setTab('sequence')
+                setEntryChosen(member)
+              }
+            : undefined,
         tables: [...(database.tablesOfType.get(pickedType.id) ?? [])].flatMap(id => {
           const table = database.tables.get(id)
           return table && !(tab === 'erd' && erdFocus === id) ? [{id, label: table.label, open: () => showTable(id)}] : []
@@ -879,7 +894,8 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     const diagram = diagrams.find(each => each.tab === where.tab)?.label ?? ''
     const entryName = (id: string | null) => {
       const found = id ? flows.entries.find(each => each.id === id) : undefined
-      return found ? `${found.ownerLabel}.${found.label}` : undefined
+      if (found) return `${found.ownerLabel}.${found.label}`
+      return id && labelOf.has(id) ? `${labelOf.get(flows.owner.get(id) ?? '') ?? ''}.${labelOf.get(id)}` : undefined
     }
     const name =
       where.tab === 'class'
@@ -1062,6 +1078,24 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
                 query={entryQuery}
                 setQuery={setEntryQuery}
               />
+              {startedFrom ? (
+                <div className="ad-started">
+                  <p className="ad-detail-sub">{t('從這個方法開始', 'Started from this method')}</p>
+                  <button
+                    type="button"
+                    className="ad-type"
+                    aria-pressed="true"
+                    data-change={comparing && startedFrom.changed ? 'modified' : undefined}
+                  >
+                    <span className="ad-type-name" title={startedFrom.name}>
+                      <Name text={startedFrom.name} />
+                    </span>
+                  </button>
+                  <button type="button" className="ad-inline" onClick={() => setEntryChosen(null)}>
+                    {t('回到入口清單', 'Back to the entries')}
+                  </button>
+                </div>
+              ) : null}
               {listedEntries.length ? (
                 <ul>
                   {listedEntries.map(each => (
@@ -1372,7 +1406,10 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
           ) : null}
           {tab === 'sequence' && sequenceDrawn && !('rendered' in sequenceDrawn) ? (
             <p className="ad-none">
-              {t('這個入口沒有呼叫其他型別、外部服務或資料庫。', 'This entry calls no other type, outside service or database.')}
+              {t(
+                '從這裡出發沒有呼叫其他型別、外部服務或資料庫。',
+                'Nothing from here calls another type, an outside service or the database.',
+              )}
               {sequenceDrawn.reached.some(each => !each.shown) ? (
                 <button
                   type="button"

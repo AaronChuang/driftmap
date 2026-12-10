@@ -71,6 +71,12 @@ participant and across entries: an unchecked one is noted the same way, and its
 own calls are drawn from the participant that called it. The entry's type and
 the web actions its requests reach are always drawn.
 
+A flow can also start from any method that calls something, not only an entry: a
+member's code in the detail offers "從這裡畫循序圖", for code no framework marks
+as an entry (a scheduled job, a message handler) or to follow a changed method
+down without starting from a web action. The method is shown above the entries
+until the reader returns to them.
+
 ## Architecture diagram
 
 The projects, the namespaces of one project (a TypeScript project's folders), or
