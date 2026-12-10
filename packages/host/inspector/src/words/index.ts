@@ -1,7 +1,7 @@
 // The viewer in the language its page was given: Traditional Chinese where the page's locale is Chinese (a desktop
 // app's choice on `globalThis.driftmapLocale`, else the browser's), English otherwise. Projections' own components
 // stay as they are; their texts are put in Chinese on the page as they appear.
-import {nouns, phrases} from './table.js'
+import {desktopPhrases, nouns, phrases} from './table.js'
 
 /** Whether the page speaks Chinese. */
 export function speaksChinese(): boolean {
@@ -9,6 +9,9 @@ export function speaksChinese(): boolean {
   const locale = typeof chosen === 'string' && chosen ? chosen : typeof navigator === 'undefined' ? 'en' : navigator.language
   return locale.toLowerCase().startsWith('zh')
 }
+
+/** Whether the page is the desktop app's, which names its language on `globalThis.driftmapLocale`. */
+const onDesktop = (): boolean => typeof Reflect.get(globalThis, 'driftmapLocale') === 'string'
 
 /** `count` and its noun, `3 calls`, as the summary bar writes it. */
 const counted = /^([\d,.]+) ([a-z][a-z ]*)$/u
@@ -22,6 +25,8 @@ const patterns: readonly (readonly [RegExp, (name: string) => string])[] = [
 
 /** `english` in the page's language. */
 export function say(english: string): string {
+  const desktop = onDesktop() ? desktopPhrases[english] : undefined
+  if (desktop) return speaksChinese() ? desktop.zh : desktop.en
   if (!speaksChinese()) return english
   const phrase = phrases[english]
   if (phrase !== undefined) return phrase
@@ -61,11 +66,12 @@ function translateNode(node: Node): void {
 }
 
 /**
- * Puts the texts under `root` in Chinese when the page speaks it, now and as they change. Renderers' frames are
+ * Puts the texts under `root` in Chinese when the page speaks it, and the desktop app's own wording in its page, now
+ * and as they change. Renderers' frames are
  * pages of their own, told the locale instead. Returns the function that stops.
  */
 export function translatePage(root: Node): () => void {
-  if (!speaksChinese()) return () => undefined
+  if (!speaksChinese() && !onDesktop()) return () => undefined
   translateNode(root)
   const observer = new MutationObserver(records => {
     for (const record of records) {

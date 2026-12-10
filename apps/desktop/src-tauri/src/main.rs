@@ -20,6 +20,10 @@ use crate::language::{Language, text};
 /// The start page's URL, to return to it from a viewer.
 struct StartPage(Url);
 
+/// The repository the viewer shows, if one is open.
+#[derive(Default)]
+struct Shown(std::sync::Mutex<Option<PathBuf>>);
+
 /// The query parameter that tells a viewer page the language to speak; it keeps it for the pages after.
 const LOCALE_PARAMETER: &str = "driftmap-locale";
 
@@ -35,7 +39,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
         .manage(viewer::Viewer::default())
-        .invoke_handler(tauri::generate_handler![choose_repository, open_repository, recent_repositories, save_file, current_language])
+        .manage(Shown::default())
+        .invoke_handler(tauri::generate_handler![
+            choose_repository,
+            open_repository,
+            recent_repositories,
+            save_file,
+            current_language
+        ])
         .setup(|app| {
             language::load(app.handle());
             let handle = app.handle().clone();
@@ -63,6 +74,10 @@ fn main() {
                 tauri::async_runtime::spawn(async move { report(&app, choose(&app).await) });
             }
             "start" => show_start(app),
+            "rewrite" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { report(&app, rewrite(&app).await) });
+            }
             "language-zh" => choose_language(app, Language::Chinese),
             "language-en" => choose_language(app, Language::English),
             _ => {}
@@ -78,11 +93,20 @@ fn main() {
 
 /// The app's menus, in the language now.
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let open = MenuItemBuilder::with_id("open", text("開啟專案…", "Open Repository…")).accelerator("CmdOrCtrl+O").build(app)?;
-    let start = MenuItemBuilder::with_id("start", text("起始頁", "Start Page")).accelerator("CmdOrCtrl+Shift+O").build(app)?;
+    let open = MenuItemBuilder::with_id("open", text("開啟專案…", "Open Repository…"))
+        .accelerator("CmdOrCtrl+O")
+        .build(app)?;
+    let start = MenuItemBuilder::with_id("start", text("起始頁", "Start Page"))
+        .accelerator("CmdOrCtrl+Shift+O")
+        .build(app)?;
+    let rewrite = MenuItemBuilder::with_id("rewrite", text("重新產生這個專案的設定…", "Set Up This Repository Again…")).build(app)?;
     let chinese = language::chinese();
-    let zh = CheckMenuItemBuilder::with_id("language-zh", "繁體中文").checked(chinese).build(app)?;
-    let en = CheckMenuItemBuilder::with_id("language-en", "English").checked(!chinese).build(app)?;
+    let zh = CheckMenuItemBuilder::with_id("language-zh", "繁體中文")
+        .checked(chinese)
+        .build(app)?;
+    let en = CheckMenuItemBuilder::with_id("language-en", "English")
+        .checked(!chinese)
+        .build(app)?;
     let application = SubmenuBuilder::new(app, "Driftmap")
         .about(None)
         .separator()
@@ -91,6 +115,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let file = SubmenuBuilder::new(app, text("檔案", "File"))
         .item(&open)
         .item(&start)
+        .item(&rewrite)
         .separator()
         .close_window_with_text(text("關閉視窗", "Close Window"))
         .build()?;
@@ -145,6 +170,7 @@ fn current_language() -> &'static str {
 /// Stops the viewer and shows the start page.
 fn show_start(app: &AppHandle) {
     app.state::<viewer::Viewer>().stop();
+    app.state::<Shown>().0.lock().expect("shown lock").take();
     if let (Some(window), Some(page)) = (app.get_webview_window("main"), app.try_state::<StartPage>()) {
         let _ = window.navigate(page.0.clone());
         let _ = window.set_title("Driftmap");
@@ -167,7 +193,9 @@ async fn open_repository(app: AppHandle, path: String) -> Result<(), String> {
 #[tauri::command]
 async fn save_file(app: AppHandle, name: String, data: String) -> Result<Option<String>, String> {
     use base64::Engine as _;
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|error| error.to_string())?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|error| error.to_string())?;
     let mut dialog = app.dialog().file().set_file_name(&name);
     if let Ok(downloads) = app.path().download_dir() {
         dialog = dialog.set_directory(downloads);
@@ -193,7 +221,12 @@ fn recent_repositories(app: AppHandle) -> Vec<String> {
 }
 
 async fn choose(app: &AppHandle) -> Result<(), String> {
-    let Some(folder) = app.dialog().file().set_title(text("開啟專案", "Open a repository")).blocking_pick_folder() else {
+    let Some(folder) = app
+        .dialog()
+        .file()
+        .set_title(text("開啟專案", "Open a repository"))
+        .blocking_pick_folder()
+    else {
         return Ok(());
     };
     let folder = folder.into_path().map_err(|error| error.to_string())?;
@@ -213,12 +246,49 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
     status(app, text("正在啟動檢視器…", "Starting the viewer…"));
     let projection = setup::review_projection(&root);
     let url = app.state::<viewer::Viewer>().start(app, &root, projection.as_deref()).await?;
+    *app.state::<Shown>().0.lock().expect("shown lock") = Some(root.clone());
     let url = Url::parse(&url).map_err(|error| format!("The viewer gave an invalid address {url}: {error}"))?;
     let window = app.get_webview_window("main").ok_or("The main window is missing")?;
     window.navigate(localized(url)).map_err(|error| error.to_string())?;
-    let name = root.file_name().map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());
+    let name = root
+        .file_name()
+        .map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());
     let _ = window.set_title(&format!("{name} — Driftmap"));
     Ok(())
+}
+
+/// Finds the shown repository's projects again and writes Driftmap's definitions for them anew, then opens it again: the
+/// fix for definitions an earlier setup got wrong, once the person agrees.
+async fn rewrite(app: &AppHandle) -> Result<(), String> {
+    let Some(root) = app.state::<Shown>().0.lock().expect("shown lock").clone() else {
+        return Err(text("請先開啟一個專案。", "Open a repository first.").into());
+    };
+    let agreed = app
+        .dialog()
+        .message(if language::chinese() {
+            format!(
+                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，然後重新開啟。之前抽取的結果仍會沿用，沒有改動的部分不必重抽。",
+                root.display()
+            )
+        } else {
+            format!(
+                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, and opens the repository again. Earlier extractions are still reused where nothing changed.",
+                root.display()
+            )
+        })
+        .title(text("重新產生這個專案的設定？", "Set up this repository again?"))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            text("重新產生", "Set Up Again").into(),
+            text("取消", "Cancel").into(),
+        ))
+        .blocking_show();
+    if !agreed {
+        return Ok(());
+    }
+    // On the start page, which shows what the setup is doing.
+    show_start(app);
+    setup::rewrite_definitions(app, &root, |text| status(app, text)).await?;
+    open(app, &root).await
 }
 
 /// The top of the Git repository holding `folder`.
@@ -324,6 +394,9 @@ mod tests {
             safe_directory_command(stderr).as_deref(),
             Some("git config --global --add safe.directory '%(prefix)///wsl.localhost/Ubuntu/home/dev/shop'")
         );
-        assert_eq!(safe_directory_command("fatal: not a git repository (or any of the parent directories): .git\n"), None);
+        assert_eq!(
+            safe_directory_command("fatal: not a git repository (or any of the parent directories): .git\n"),
+            None
+        );
     }
 }

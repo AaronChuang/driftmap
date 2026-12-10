@@ -1,6 +1,40 @@
 // The viewer's words in Traditional Chinese, by their English: Projections' own (the status line, the stage's
 // messages, the summary bar) and Driftmap's additions. Anything not here stays in English.
 
+/**
+ * The status texts that send the reader to an agent, as the desktop app says them instead: there the person drives the
+ * viewer themselves, and the app gives it trust when they open the repository.
+ */
+export const desktopPhrases: Readonly<Record<string, {zh: string; en: string}>> = {
+  'Waiting for the agent…': {zh: '準備中…', en: 'Getting ready…'},
+  "The renderer didn't rebuild: this is its last build. The agent has the details.": {
+    zh: 'Renderer 沒有重新建置，這是上一次的版本。',
+    en: "The renderer didn't rebuild: this is its last build.",
+  },
+  "The renderer didn't build. The agent has the details.": {
+    zh: 'Renderer 建置失敗，請重新開啟專案再試一次。',
+    en: "The renderer didn't build. Open the repository again to retry.",
+  },
+  "The extractor didn't run. The agent has the details.": {
+    zh: '抽取失敗，可點「顯示失敗原因」查看原因。',
+    en: 'The extraction failed: Show what failed says why.',
+  },
+  'Something went wrong. The agent has the details.': {
+    zh: '發生錯誤，請重新開啟專案再試一次。',
+    en: 'Something went wrong. Open the repository again to retry.',
+  },
+  "The renderer can't rebuild without trust. Ask the agent to restart the viewer with trust.": {
+    zh: 'Renderer 沒有信任就無法重新建置，請重新開啟專案並選擇信任。',
+    en: "The renderer can't rebuild without trust. Open the repository again and trust it.",
+  },
+  "This projection runs code from the repository, so the viewer needs trust to show it. Ask the agent to review the projection's code and restart the viewer with trust; this page reconnects on its own.":
+    {
+      zh: '這個 projection 會執行專案裡的程式碼，需要信任才能顯示。請重新開啟專案並選擇信任。',
+      en: 'This projection runs code from the repository, so it needs trust to show. Open the repository again and trust it.',
+    },
+  "These can't be compared. The agent has the details.": {zh: '這兩邊無法比較。', en: "These can't be compared."},
+}
+
 /** Whole texts, as the viewer shows them. */
 export const phrases: Readonly<Record<string, string>> = {
   // The status line and the stage.

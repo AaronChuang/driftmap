@@ -39,7 +39,11 @@ impl Language {
 
 /// The language now.
 pub fn current() -> Language {
-    if CHINESE.load(Ordering::Relaxed) { Language::Chinese } else { Language::English }
+    if CHINESE.load(Ordering::Relaxed) {
+        Language::Chinese
+    } else {
+        Language::English
+    }
 }
 
 /// `chinese` or `english`, by the language now.
