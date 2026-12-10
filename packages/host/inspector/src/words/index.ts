@@ -6,7 +6,8 @@ import {desktopPhrases, nouns, phrases} from './table.js'
 /** Whether the page speaks Chinese. */
 export function speaksChinese(): boolean {
   const chosen: unknown = Reflect.get(globalThis, 'driftmapLocale')
-  const locale = typeof chosen === 'string' && chosen ? chosen : typeof navigator === 'undefined' ? 'en' : navigator.language
+  const browser = typeof navigator === 'undefined' ? 'en' : navigator.language
+  const locale = typeof chosen === 'string' && chosen ? chosen : browser
   return locale.toLowerCase().startsWith('zh')
 }
 

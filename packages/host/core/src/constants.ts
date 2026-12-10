@@ -19,6 +19,13 @@ export const insetStep = 1.03
 /** A more spacious plan is chosen again only once the bar is this much wider than that plan needs, so it doesn't flicker. */
 export const toolbarHysteresis = 24
 
+// frame/files.ts
+
+/** Files from renderers a page assembles at once; one more drops the oldest, which has stalled. */
+export const rendererFilesArriving = 4
+/** How long a downloaded file's object URL is kept, in milliseconds: long enough for the browser to start saving it. */
+export const downloadUrlLifetimeMs = 60_000
+
 // frame/lifecycle.ts
 
 /**

@@ -1,12 +1,12 @@
 // How renderer frames on a page save the files renderers ask for (`file-chunk`): by default, as a download.
 import type {RendererMessage} from '@githubnext/projections-renderer-sdk/protocol'
+import {downloadUrlLifetimeMs, rendererFilesArriving} from '../constants.js'
 
 /** Saves a file a renderer asked for. */
 export type RendererFileSaver = (name: string, file: Blob) => void
 
 /** Files whose parts are still arriving, by key. A page keeps a few at a time; a stalled one gives way. */
 const arriving = new Map<string, {name: string; parts: (string | undefined)[]; count: number}>()
-const MAX_ARRIVING = 4
 
 let pageSaver: RendererFileSaver | undefined
 
@@ -31,7 +31,7 @@ function saverOf(): RendererFileSaver {
 export function receiveFileChunk(message: Extract<RendererMessage, {type: 'file-chunk'}>): void {
   let file = arriving.get(message.key)
   if (!file) {
-    if (arriving.size >= MAX_ARRIVING) {
+    if (arriving.size >= rendererFilesArriving) {
       const oldest = arriving.keys().next()
       if (!oldest.done) arriving.delete(oldest.value)
     }
@@ -59,5 +59,5 @@ function download(name: string, file: Blob): void {
   link.remove()
   setTimeout(() => {
     URL.revokeObjectURL(url)
-  }, 60_000)
+  }, downloadUrlLifetimeMs)
 }

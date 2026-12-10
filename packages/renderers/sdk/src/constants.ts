@@ -4,6 +4,15 @@
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
 
+// client/files.ts
+
+/** How long a renderer pauses between bursts of a file's parts, in milliseconds: a second, the host's rate window. */
+export const fileBurstPauseMs = 1000
+/** Bytes turned into characters at a time when encoding a file, few enough to pass as arguments to one call. */
+export const fileEncodeBlock = 0x8000
+/** The radix a file's key writes its timestamp in: base 36, digits and letters. */
+export const fileKeyRadix = 36
+
 // client/details.ts
 
 /**

@@ -806,11 +806,6 @@
       "count": 1
     }
   },
-  "packages/host/core/src/frame/files.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
   "packages/host/core/src/frame/lifecycle.ts": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -1365,11 +1360,6 @@
       "count": 2
     }
   },
-  "packages/host/inspector/src/app/extraction-progress.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 7
-    }
-  },
   "packages/host/inspector/src/app/extraction-state.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
@@ -1762,14 +1752,6 @@
       "count": 1
     }
   },
-  "packages/host/inspector/src/viewer/compare.tsx": {
-    "constants/no-bare-numbers": {
-      "count": 8
-    },
-    "no-nested-ternary": {
-      "count": 4
-    }
-  },
   "packages/host/inspector/src/viewer/lifecycle.ts": {
     "constants/no-bare-numbers": {
       "count": 1
@@ -1800,11 +1782,6 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/host/inspector/src/words/index.ts": {
     "no-nested-ternary": {
       "count": 1
     }
@@ -4969,11 +4946,6 @@
   "packages/renderers/sdk/src/client.ts": {
     "constants/no-bare-numbers": {
       "count": 5
-    }
-  },
-  "packages/renderers/sdk/src/client/files.ts": {
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/renderers/sdk/src/client/host-messages.ts": {

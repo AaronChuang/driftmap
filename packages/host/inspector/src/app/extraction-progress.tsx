@@ -1,29 +1,30 @@
 import {useState, useSyncExternalStore} from 'react'
+import {msPerSecond, secondsPerMinute} from '../constants.js'
 import type {InspectorJobProgress} from '../types.js'
 
 /** A part's subject as people name it: a project's or program's folder or file name, or a database context's name. */
 function subjectName(subject: string): string {
   const parts = subject.split('/').filter(Boolean)
   const file = parts.at(-1) ?? subject
-  if (/^tsconfig.*\.json$/u.test(file)) return parts.at(-2) ?? file
+  if (/^tsconfig.*\.json$/u.test(file)) return parts[parts.length - 2] ?? file
   return file.replace(/\.(?:csproj|fsproj|vbproj)$/u, '')
 }
 
 /** Ticks once a second while a component reads the clock. */
 const subscribeClock = (tick: () => void): (() => void) => {
-  const timer = setInterval(tick, 1000)
+  const timer = setInterval(tick, msPerSecond)
   return () => {
     clearInterval(timer)
   }
 }
 
 /** The time, in whole seconds. */
-const clockSeconds = (): number => Math.floor(Date.now() / 1000)
+const clockSeconds = (): number => Math.floor(Date.now() / msPerSecond)
 
 /** How long `ms` milliseconds is, as m:ss. */
 function duration(ms: number): string {
-  const seconds = Math.max(0, Math.floor(ms / 1000))
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  const seconds = Math.max(0, Math.floor(ms / msPerSecond))
+  return `${Math.floor(seconds / secondsPerMinute)}:${String(seconds % secondsPerMinute).padStart(2, '0')}`
 }
 
 type Part = NonNullable<InspectorJobProgress['parts']>[number]
@@ -68,7 +69,7 @@ function PartRow({part, running, since, now}: {part: Part; running: boolean; sin
  */
 export function ExtractionProgress({progress}: {progress: InspectorJobProgress | undefined}) {
   const [start] = useState(() => Date.now())
-  const now = useSyncExternalStore(subscribeClock, clockSeconds) * 1000
+  const now = useSyncExternalStore(subscribeClock, clockSeconds) * msPerSecond
   // When the running part started, as this page saw it: reset whenever the step moves on.
   const [current, setCurrent] = useState(() => ({step: progress?.step, since: Date.now()}))
   if (current.step !== progress?.step) setCurrent({step: progress?.step, since: now})
