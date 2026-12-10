@@ -344,9 +344,12 @@ guide, though a renderer may have good reason to break them.
   (`timestamp with time zone`), a command (`bundle exec rails server`) or an
   expression (`name in (api, web)`) is not prose. A document's own text, quoted
   as written (`pre`, or text that keeps its spaces, as a text diff's lines do),
-  is left out. Set code in monospace (`Code`, `Identifier`,
-  `Text variant="code"`, or a component's `font="code"`), and labels, prose,
-  counts and descriptions in the UI font.
+  is left out, as is text whose font its renderer declared (a kit component's
+  `font`, marked `data-projections-font`). Set code in monospace (`Code`,
+  `Identifier`, `Text variant="code"`, or a component's `font="code"`), and
+  labels, prose, counts and descriptions in the UI font. The rule is the SDK's
+  `codeIn` and `readsAsProse`. A definition naming a built-in renderer skips
+  `code-font` (`ownCraftChecks`); the built-in's harness runs it instead.
 
 The styling checks (`palette`, `type-scale`, `spacing`) measure the diff and,
 with a progress mode, progress 0.5, at full and phone width (`palette` in light
