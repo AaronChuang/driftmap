@@ -17,9 +17,15 @@ allow:
   - path: packages/extractors/typescript-support/src/codemodel.ts
     rule: posix-path-module
     reason: The tsconfig input is a repository path, '/'-separated on every platform; startDirectory resolves the result natively.
-  - path: packages/extractors/typescript-support/src/codemodel/model.ts
+  - path: packages/extractors/typescript-support/src/codemodel/angular-entry.ts
     rule: posix-path-module
-    reason: Model.file slashes each source file into a repository path, which it names and joins with a component's templateUrl, '/'-separated on every platform; readSource reads repository paths.
+    reason: Joins a component's repository path (Model.file slashes it) with its templateUrl, '/'-separated on every platform; readSource reads repository paths.
+  - path: packages/extractors/typescript-support/src/codemodel/declare.ts
+    rule: posix-path-module
+    reason: Names a module type from its repository path (Model.file slashes it), '/'-separated on every platform.
+  - path: packages/extractors/typescript-support/src/codemodel/vue-entry.ts
+    rule: posix-path-module
+    reason: Joins a TypeScript program's file name, which the compiler keeps '/'-separated on every platform, with an import specifier, and looks the result up in the program's own file names.
   - path: packages/renderers/archify/src/archify/shims/path.js
     rule: posix-path-module
     reason: Stands in for node:path in the browser bundle, where Archify's layout code only joins '/'-separated virtual paths and never sees a native one.
