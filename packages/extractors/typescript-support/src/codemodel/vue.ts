@@ -15,9 +15,9 @@ export function isVueScript(fileName: string): boolean {
  * so positions in the script are positions in the component's file.
  */
 export function vueScript(text: string): string {
-  const kept = new Array<boolean>(text.length).fill(false)
+  const kept = Array.from({length: text.length}, () => false)
   for (const match of text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/giu)) {
-    const start = (match.index ?? 0) + match[0].indexOf('>') + 1
+    const start = match.index + match[0].indexOf('>') + 1
     for (let at = start; at < start + (match[1]?.length ?? 0); at++) kept[at] = true
   }
   // By UTF-16 unit, as match positions count, so every position stays where it was.
@@ -80,7 +80,7 @@ export function pascal(tag: string): string {
 
 function tags(template: string): {name: string; written: string; attributes: string}[] {
   const withoutComments = template.replaceAll(/<!--[\s\S]*?-->/gu, '')
-  return [...withoutComments.matchAll(/<([A-Za-z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/gu)].map(match => ({
+  return [...withoutComments.matchAll(/<([A-Za-z][\w:-]*)((?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)?)>/gu)].map(match => ({
     name: (match[1] ?? '').toLowerCase(),
     written: match[1] ?? '',
     attributes: match[2] ?? '',

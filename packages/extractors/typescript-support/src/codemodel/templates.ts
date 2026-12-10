@@ -15,7 +15,7 @@ export interface Binding {
 export function eventBindings(template: string): Binding[] {
   const bindings: Binding[] = []
   const withoutComments = template.replaceAll(/<!--[\s\S]*?-->/gu, '')
-  for (const tag of withoutComments.matchAll(/<([a-z][\w:-]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/giu)) {
+  for (const tag of withoutComments.matchAll(/<([a-z][\w:-]*)((?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)?)>/giu)) {
     const [, element = '', attributes = ''] = tag
     for (const attribute of attributes.matchAll(/(?:\[?\(([\w.:-]+)\)\]?|\bon-([\w.:-]+))\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
       // `[(ngModel)]` is a two-way property binding, not an event a person triggers.

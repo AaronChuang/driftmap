@@ -1,0 +1,83 @@
+// Where a Vue component starts flows: its setup, which runs the script's top-level code and renders the own components
+// its template names, and the functions its template's events call.
+import path from 'node:path'
+import ts from 'typescript'
+import {native} from '../typescript/model.js'
+import {Flow} from './flow.js'
+import {VUE_HOOKS} from './frameworks.js'
+import type {Model} from './model.js'
+import {holdsFunction, memberName, moduleMembers, setupId} from './syntax.js'
+import {addTrigger, type Triggers} from './triggers.js'
+import {pascal, VIRTUAL, vueBindings, vueHandlerCalls, vueTags, vueTemplate} from './vue.js'
+
+/** The Vue lifecycle hooks and watchers a statement registers. */
+function vueHooks(statement: ts.Statement, triggers: Set<string>): void {
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && VUE_HOOKS.has(node.expression.text)) {
+      triggers.add(node.expression.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(statement)
+}
+
+/**
+ * A Vue component: its setup runs its script's top-level code (registering lifecycle hooks and watchers, calling
+ * composables) and renders the own components its template names; its template's events call its functions.
+ */
+export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.TypeChecker): void {
+  const moduleId = model.typeId(source)
+  if (!moduleId) return
+  const setup = setupId(moduleId)
+  const flow = new Flow(model, checker, setup, [])
+  const triggers = new Set(['setup'])
+  for (const statement of source.statements) {
+    if (ts.isFunctionDeclaration(statement) || ts.isImportDeclaration(statement)) continue
+    if (ts.isVariableStatement(statement) && statement.declarationList.declarations.every(holdsFunction)) continue
+    flow.walk(statement)
+    vueHooks(statement, triggers)
+  }
+  const text = model.project.texts.get(native(source.fileName).slice(0, -VIRTUAL.length)) ?? ''
+  const template = vueTemplate(text)
+  const imported = importedComponents(model, source)
+  for (const tag of vueTags(template)) {
+    const child = imported.get(tag.includes('-') ? pascal(tag) : tag)
+    if (child && child !== setup) flow.callsTo(child)
+  }
+  model.builder.mark(setup, {entry: 'ui', triggers: [...triggers].toSorted()})
+  const handlers: Triggers = new Map()
+  for (const binding of vueBindings(template)) {
+    for (const name of vueHandlerCalls(binding.handler)) addTrigger(handlers, name, `(@${binding.event}) <${binding.element}>`)
+  }
+  for (const member of moduleMembers(source)) {
+    const name = memberName(member)
+    const found = name === undefined ? undefined : handlers.get(name)
+    if (!found || !(ts.isFunctionDeclaration(member) || holdsFunction(member))) continue
+    model.builder.mark(model.memberId(member), {entry: 'ui', triggers: [...found].toSorted()})
+  }
+}
+
+/** The own Vue components a script imports, by the name it imports each as, to each one's setup. */
+function importedComponents(model: Model, source: ts.SourceFile): Map<string, string> {
+  const result = new Map<string, string>()
+  const program = model.project.programs.find(candidate => candidate.getSourceFile(source.fileName))
+  const host: ts.ModuleResolutionHost = {
+    fileExists: file => model.project.texts.has(native(file)),
+    readFile: file => model.project.texts.get(native(file)),
+  }
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue
+    const specifier = statement.moduleSpecifier.text
+    if (!specifier.endsWith('.vue')) continue
+    const resolved = program
+      ? ts.resolveModuleName(specifier, source.fileName, program.getCompilerOptions(), host).resolvedModule?.resolvedFileName
+      : undefined
+    const target = resolved ?? path.posix.join(path.posix.dirname(source.fileName), `${specifier}${VIRTUAL}`)
+    if (!model.own.has(target)) continue
+    const names = [statement.importClause?.name?.text]
+    const bindings = statement.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings)) names.push(...bindings.elements.map(element => element.name.text))
+    for (const name of names) if (name) result.set(name, setupId(`ts:T:${model.fileOf(target)}`))
+  }
+  return result
+}
