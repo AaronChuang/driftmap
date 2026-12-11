@@ -94,6 +94,19 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         &root.join("go/go.mod"),
     );
     copy(&fixtures("mix-dependencies").join("phoenix-app/v2"), &root.join("mix"));
+    for file in [
+        "composer.json",
+        "composer.lock",
+        "packages/billing/composer.json",
+        "packages/catalog/composer.json",
+        "packages/search/composer.json",
+        "packages/support/composer.json",
+    ] {
+        copy(
+            &fixtures("composer-dependencies").join(format!("storefront/v2/{file}.fixture")),
+            &root.join("composer").join(file),
+        );
+    }
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -168,6 +181,7 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
+        ("composer-dependencies", json!({"root": "composer"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
@@ -240,8 +254,15 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ] {
             copy(&opensource.join(file), &root.join("api").join(file));
         }
-        // The project's own TypeScript and the schemas' TypeBox, installed in the working checkout.
-        for package in ["node_modules/typescript", "node_modules/typebox"] {
+        // The compiler and project dependencies, installed from this workspace's lockfile.
+        for package in [
+            "node_modules/typescript",
+            "node_modules/typebox",
+            "node_modules/effect",
+            "node_modules/@standard-schema/spec",
+            "node_modules/fast-check",
+            "node_modules/pure-rand",
+        ] {
             copy(&opensource.join(package), &root.join(package));
         }
         cases.push((
@@ -249,9 +270,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"tsconfig": "api/packages/schemas/tsconfig.json", "entrypoints": {".": "api/packages/schemas/src/index.ts"}}),
         ));
         cases.push(("typescript-code-model", json!({"tsconfig": "api/packages/schemas/tsconfig.json"})));
+        copy(&extractors().join("typescript-support/test/fixtures/effect"), &root.join("effects"));
+        cases.push(("effect-di", json!({"tsconfig": "effects/tsconfig.json"})));
     } else {
         eprintln!(
-            "typescript-public-api and typescript-code-model are not compared: they need Node.js and the built Node helper (npm run build)"
+            "typescript-public-api, typescript-code-model and effect-di are not compared: they need Node.js and the built Node helper (npm run build)"
         );
     }
     cases
@@ -299,7 +322,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || !["typescript-public-api", "typescript-code-model"].contains(id))
+        .filter(|id| node_toolchain() || !["typescript-public-api", "typescript-code-model", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

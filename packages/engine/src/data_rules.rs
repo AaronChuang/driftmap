@@ -144,6 +144,7 @@ pub const DATA_RULES: &[DataRule] = &[
             field("type", Text, true),
             field("databaseType", NullableString, false),
             field("nullable", Boolean, false),
+            field("list", Boolean, false),
             field("primaryKey", Boolean, false),
         ],
     },
@@ -204,6 +205,13 @@ pub const DATA_RULES: &[DataRule] = &[
         collection: "entities",
         kinds: Some(&["implementation"]),
         fields: &[field("type", String, false)],
+    },
+    DataRule {
+        schema: "architecture/v0",
+        vocabulary: Some("dependency-injection/v0"),
+        collection: "relationships",
+        kinds: Some(&["registration"]),
+        fields: &[field("ordinal", Number, false)],
     },
     DataRule {
         schema: "architecture/v0",
