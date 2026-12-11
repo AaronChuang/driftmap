@@ -173,3 +173,51 @@ test('in a comparison what changed is kept first, however quiet', () => {
   assert.ok(labels(true).includes('Caller13'))
   assert.ok(!labels(false).includes('Caller13'), 'without a comparison the quietest is folded into the rest')
 })
+
+test('a component whose lines are all quieter than the drawn ones still keeps its strongest line', () => {
+  // Eight types all call each other twice, many more lines than are drawn; one more type calls one of them once.
+  const busy = Array.from({length: 8}, (_, index) => index)
+  const crowded = buildArchitectureModel(
+    [
+      ...busy.flatMap(index => [
+        row(`B${index}`, 'type', `Busy${index}`, {project: web, namespace: 'Web.Busy'}),
+        row(`b${index}.run`, 'member', 'Run'),
+      ]),
+      row('Q', 'type', 'Quiet', {project: web, namespace: 'Web.Busy'}),
+      row('q.run', 'member', 'Run'),
+    ],
+    [
+      ...busy.map(index => link(`c${index}`, 'contains', `B${index}`, `b${index}.run`)),
+      link('cq', 'contains', 'Q', 'q.run'),
+      ...busy.flatMap(from =>
+        busy
+          .filter(to => to !== from)
+          .flatMap(to => [0, 1].map(call => link(`k${from}-${to}-${call}`, 'calls', `b${from}.run`, `b${to}.run`, {order: call}))),
+      ),
+      link('kq', 'calls', 'q.run', 'b0.run', {order: 0}),
+    ],
+  )
+  const {diagram, thinned} = architectureDiagram(crowded, {level: 'namespace', project: web, namespace: 'Web.Busy'})
+  const quiet = diagram.components.find(each => each.label === 'Quiet')?.id
+  assert.ok(thinned > 0, 'some lines are left out')
+  assert.ok(
+    diagram.connections.some(each => each.from === quiet || each.to === quiet),
+    'the quiet type keeps its one line',
+  )
+  const busy3 = diagram.components.find(each => each.label === 'Busy3')
+  assert.match(busy3?.sublabel ?? '', /另 \d+ 條線未畫/u, 'a box says how many of its lines are left out')
+
+  // Focusing a type draws all fourteen of its lines and moves no box.
+  const scope = {level: 'namespace', project: web, namespace: 'Web.Busy'}
+  assert.deepEqual(architectureDiagram(crowded, scope).diagram.connections, diagram.connections, 'no focus draws what was drawn')
+  const key = architectureDiagram(crowded, scope).keys.get(busy3?.id ?? '')
+  const onBusy3 = architectureDiagram(crowded, scope, {focus: key})
+  const ends = onBusy3.diagram.connections.filter(each => each.from === busy3?.id || each.to === busy3?.id)
+  assert.equal(ends.length, 14)
+  assert.equal(onBusy3.focused, busy3?.id)
+  assert.deepEqual(
+    onBusy3.diagram.components.map(each => each.pos),
+    diagram.components.map(each => each.pos),
+  )
+  assert.doesNotMatch(onBusy3.diagram.components.find(each => each.id === busy3?.id)?.sublabel ?? '', /未畫/u)
+})

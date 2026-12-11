@@ -64,3 +64,21 @@ export function activityOf(pairs: Iterable<Pair>): Map<string, number> {
   }
   return activity
 }
+
+/**
+ * The lines drawn, at most `limit`, from `lines` in the order they are preferred: the ones `first` picks (what a
+ * comparison changed); then each line that reaches a component no line drawn so far reaches, so every component that
+ * has a line keeps its strongest; then the rest. Drawn in the order given.
+ */
+export function chooseLines(lines: readonly Pair[], limit: number, first: (line: Pair) => boolean = () => false): Pair[] {
+  const chosen = new Set<Pair>()
+  const reached = new Set<string>()
+  const take = (line: Pair) => {
+    chosen.add(line)
+    reached.add(line.from).add(line.to)
+  }
+  for (const line of lines) if (chosen.size < limit && first(line)) take(line)
+  for (const line of lines) if (chosen.size < limit && !(reached.has(line.from) && reached.has(line.to))) take(line)
+  for (const line of lines) if (chosen.size < limit) take(line)
+  return lines.filter(line => chosen.has(line))
+}

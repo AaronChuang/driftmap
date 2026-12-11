@@ -1,5 +1,5 @@
 // The architecture diagram's tab: where it is drilled into, what that holds, and its diagram.
-import {useMemo} from 'react'
+import {useMemo, useState} from 'react'
 import {renderArchitectureDiagram} from './archify/render.js'
 import {architectureDiagram, childrenOf, trailOf, type ArchitectureModel, type Drill, type Scope} from './architecture.js'
 import {architectureLines, Legend} from './legend.js'
@@ -26,22 +26,30 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
       }),
     [children, state.children, changed],
   )
+  // The component whose every line is drawn, while the reader stays at the scope it was picked in.
+  const [focus, setFocus] = useState<{scope: Scope; key: string}>()
+  const focused = focus?.scope === scope ? focus.key : undefined
   const drawn = useMemo(() => {
     if (tab !== 'architecture') return undefined
-    const first = architectureDiagram(structure, scope, {comparing})
+    const first = architectureDiagram(structure, scope, {comparing, focus: focused})
     let last = first
     const made = renderArchitectureDiagram(spacing => {
-      last = spacing === 1 ? first : architectureDiagram(structure, scope, {comparing, spacing})
+      last = spacing === 1 ? first : architectureDiagram(structure, scope, {comparing, spacing, focus: focused})
       return last.diagram
     })
     return {...last, ...made}
-  }, [tab, structure, scope, comparing])
+  }, [tab, structure, scope, comparing, focused])
+  /** Draws every line of the component on `card`, putting the last one's back to its count; `null` draws none. */
+  const focusOn = (card: string | null) => {
+    const key = card === null ? undefined : drawn?.keys.get(card)
+    setFocus(key === undefined ? undefined : {scope, key})
+  }
   // The type cards, by card.
   const types = useMemo(
     () => new Map(drawn ? [...drawn.drill].flatMap(([card, drill]) => ('type' in drill ? [[card, drill.type] as const] : [])) : []),
     [drawn],
   )
-  return {children, changed, listed, drawn, types}
+  return {children, changed, listed, drawn, types, focusOn}
 }
 
 export type ArchitectureTab = ReturnType<typeof useArchitectureTab>
@@ -145,8 +153,11 @@ export function ArchitecturePane({
       back={back}
       rendered={drawn.rendered}
       edges={drawn.diagram.connections}
-      select={cards.select(tab.types)}
-      onPick={cards.pick(tab.types)}
+      select={drawn.focused ?? cards.select(tab.types)}
+      onPick={card => {
+        cards.pick(tab.types)(card)
+        tab.focusOn(card)
+      }}
       nameOf={card => drillName(drawn.drill.get(card), cards)}
       controls={
         <>
@@ -164,7 +175,10 @@ export function ArchitecturePane({
           />
         </>
       }
-      hint={t('點元件可以往下一層，或到類別圖查看', 'Click a component to go a level down, or view it in the class diagram')}
+      hint={t(
+        '點元件畫出它的所有線，也可以往下一層或到類別圖查看',
+        'Click a component to draw all its lines, go a level down, or view it in the class diagram',
+      )}
       legend={
         <Legend
           lines={architectureLines}

@@ -2,16 +2,18 @@
 // types of one namespace, each with what it calls outside it, the database and outside services, and how often.
 import {boxWidth, place, type Placed} from './architecture-layout.js'
 import type {ArchitectureModel, Drill, Scope} from './architecture-model.js'
-import {activityOf, addPair, changedPair, innerComponents, pairsOf, total, type Pair} from './architecture-pairs.js'
+import {activityOf, addPair, changedPair, chooseLines, innerComponents, pairsOf, total, type Pair} from './architecture-pairs.js'
 import {
   bandOf,
   connectionOf,
   elsewhereComponent,
+  hiddenEnds,
   elsewhereKey,
   restComponent,
   restKey,
   scopeTitle,
   sublabelOf,
+  withHidden,
 } from './architecture-parts.js'
 import {describe, isInner} from './architecture-scope.js'
 import {innerLimit, lineLimit, outerLimit} from './constants.js'
@@ -50,6 +52,10 @@ export interface DrawnArchitecture {
   rest: number
   /** How many of the quietest lines are left out to keep the diagram readable. */
   thinned: number
+  /** Each box's component key, by its ID. */
+  keys: Map<string, string>
+  /** The ID of the box whose every line is drawn, when one is. */
+  focused?: string | undefined
 }
 
 /**
@@ -57,9 +63,15 @@ export interface DrawnArchitecture {
  * rest as one), the outer projects, namespaces, database and outside services they reach or are reached from (six, the
  * rest as one), and a line for each pair labelled with how many calls it carries (a request across languages
  * `HTTP · n`) and in a comparison how many of them were added and removed (24 lines). Components and lines are kept
- * by what a comparison changed first, then by how much they call and are called.
+ * by what a comparison changed first, then by how much they call and are called; every component with a line keeps
+ * its strongest one, so none looks unused because its lines were the quietest. Each box says how many of its lines are
+ * left out. `focus`, a component's key, draws all of that component's lines too, without moving any box.
  */
-export function architectureDiagram(model: ArchitectureModel, scope: Scope, {comparing = false, spacing = 1} = {}): DrawnArchitecture {
+export function architectureDiagram(
+  model: ArchitectureModel,
+  scope: Scope,
+  {comparing = false, spacing = 1, focus}: {comparing?: boolean; spacing?: number; focus?: string | undefined} = {},
+): DrawnArchitecture {
   const components = innerComponents(model, scope)
   const pairs = pairsOf(model, scope)
   const activity = activityOf(pairs.values())
@@ -100,17 +112,29 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
   const ids = new Map(shown.map((each, index) => [each.key, `c${index}`]))
   const id = (key: string) => ids.get(key) ?? key
   const every = [...merged.values()].filter(each => ids.has(each.from) && ids.has(each.to))
-  const connections = every
-    .toSorted(
+  const connections = chooseLines(
+    every.toSorted(
       (a, b) =>
         Number(comparing && changedPair(b)) - Number(comparing && changedPair(a)) || Number(b.http) - Number(a.http) || total(b) - total(a),
-    )
-    .slice(0, lineLimit)
+    ),
+    lineLimit,
+    each => comparing && changedPair(each),
+  )
+  // The boxes stand where the chosen lines put them, as wide as their most lines left out, so a focus moves none.
+  const leftOut = hiddenEnds(every, new Set(connections))
   const placed = place(
-    shown.map(each => ({id: id(each.key), width: boxWidth(each), band: bandOf(scope, each.key, connections)})),
+    shown.map(each => ({
+      id: id(each.key),
+      width: boxWidth({...each, ...withHidden(sublabelOf(each), leftOut.get(each.key) ?? 0)}),
+      band: bandOf(scope, each.key, connections),
+    })),
     connections.map(each => ({from: id(each.from), to: id(each.to)})),
     spacing,
   )
+  const focused = focus !== undefined && ids.has(focus) ? focus : undefined
+  const drawn =
+    focused === undefined ? connections : every.filter(each => connections.includes(each) || each.from === focused || each.to === focused)
+  const hidden = hiddenEnds(every, new Set(drawn))
   const title = scopeTitle(scope)
   const innerIds = shown.filter(each => each.inner).map(each => id(each.key))
   return {
@@ -122,18 +146,20 @@ export function architectureDiagram(model: ArchitectureModel, scope: Scope, {com
         id: id(each.key),
         type: each.type,
         label: each.label,
-        ...sublabelOf(each),
+        ...withHidden(sublabelOf(each), hidden.get(each.key) ?? 0),
         ...(comparing && each.changed ? {change: 'modified'} : {}),
         ...(placed.get(id(each.key)) ?? unplaced),
       })),
       ...(scope.level !== 'projects' && innerIds.length && innerIds.length < shown.length
         ? {boundaries: [{kind: 'region' as const, label: title, wraps: innerIds}]}
         : {}),
-      connections: connections.map(each => connectionOf(each, comparing, id)),
+      connections: drawn.map(each => connectionOf(each, comparing, id)),
       cards: [],
     },
     drill: new Map(shown.flatMap(each => (each.drill ? [[id(each.key), each.drill] as const] : []))),
     rest: rest.length,
-    thinned: every.length - connections.length,
+    thinned: every.length - drawn.length,
+    keys: new Map(shown.map(each => [id(each.key), each.key])),
+    focused: focused === undefined ? undefined : id(focused),
   }
 }

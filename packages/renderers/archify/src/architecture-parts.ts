@@ -61,6 +61,23 @@ export function sublabelOf(component: Component): {sublabel?: string} {
   return {}
 }
 
+/** How many of `lines` end at each component without being drawn. */
+export function hiddenEnds(lines: readonly Pair[], drawn: ReadonlySet<Pair>): Map<string, number> {
+  const hidden = new Map<string, number>()
+  for (const line of lines) {
+    if (drawn.has(line)) continue
+    for (const end of [line.from, line.to]) hidden.set(end, (hidden.get(end) ?? 0) + 1)
+  }
+  return hidden
+}
+
+/** A sublabel that also says how many of the component's lines are left out. */
+export function withHidden({sublabel}: {sublabel?: string}, hidden: number): {sublabel?: string} {
+  if (!hidden) return sublabel ? {sublabel} : {}
+  const count = t(`另 ${hidden} 條線未畫`, `${hidden} more lines`)
+  return {sublabel: sublabel ? `${sublabel} · ${count}` : count}
+}
+
 /** A pair's line: how many calls it carries, how many were added and removed, and how it is drawn. */
 export function connectionOf(pair: Pair, comparing: boolean, id: (key: string) => string): ArchitectureDiagram['connections'][number] {
   const count = total(pair)
