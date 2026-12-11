@@ -55,7 +55,7 @@ fn write(runner: &Runner, projection: &str, reference: &str, document: &Value) -
         .filter(|entry| entry.path().extension().is_some_and(|extension| extension == "json"))
         .filter_map(|entry| Some((entry.metadata().ok()?.modified().ok()?, entry.path())))
         .collect();
-    kept.sort_by(|a, b| b.0.cmp(&a.0));
+    kept.sort_by_key(|(modified, _)| std::cmp::Reverse(*modified));
     for (_, old) in kept.into_iter().skip(KEPT) {
         let _ = fs::remove_file(old);
     }
