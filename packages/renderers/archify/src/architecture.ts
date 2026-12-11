@@ -1,7 +1,7 @@
 // A code model at three depths, as Archify architecture diagrams: the projects, the namespaces of one project, and the
 // types of one namespace, each with what it calls outside it, the database and outside services, and how often.
 import {boxWidth, place, type Placed} from './architecture-layout.js'
-import type {ArchitectureModel, Drill, Scope} from './architecture-model.js'
+import type {ArchitectureModel, Component, Drill, Scope} from './architecture-model.js'
 import {activityOf, addPair, changedPair, chooseLines, innerComponents, pairsOf, total, type Pair} from './architecture-pairs.js'
 import {
   bandOf,
@@ -56,7 +56,12 @@ export interface DrawnArchitecture {
   keys: Map<string, string>
   /** The ID of the box whose every line is drawn, when one is. */
   focused?: string | undefined
+  /** What each box that stands for several holds ("Other", "elsewhere"), by its ID, by name. */
+  folded: Map<string, FoldedPart[]>
 }
+
+/** One of the components a box stands for: its name, and where it leads. */
+export type FoldedPart = Pick<Component, 'label' | 'sublabel' | 'drill'>
 
 /**
  * The diagram of `scope`: its inner components (projects, a project's namespaces, a namespace's types; twelve, the
@@ -161,5 +166,23 @@ export function architectureDiagram(
     thinned: every.length - drawn.length,
     keys: new Map(shown.map(each => [id(each.key), each.key])),
     focused: focused === undefined ? undefined : id(focused),
+    folded: foldedParts(
+      id,
+      rest,
+      [...elsewhere].map(key => describe(model, scope, key)),
+    ),
   }
+}
+
+/** The parts of the box for the rest of the inner components and of the one for the rest elsewhere, by name. */
+function foldedParts(
+  id: (key: string) => string,
+  rest: readonly FoldedPart[],
+  elsewhere: readonly FoldedPart[],
+): Map<string, FoldedPart[]> {
+  const byName = (parts: readonly FoldedPart[]) => parts.toSorted((a, b) => a.label.localeCompare(b.label))
+  const folded = new Map<string, FoldedPart[]>()
+  if (rest.length) folded.set(id(restKey), byName(rest))
+  if (elsewhere.length) folded.set(id(elsewhereKey), byName(elsewhere))
+  return folded
 }

@@ -51,6 +51,8 @@ export interface DiagramPaneProps {
   onPick?: ((card: string | null) => void) | undefined
   /** A card's whole name, and where it is, floated beside the pointer over it: a card may show its name shortened. */
   nameOf?: ((card: string) => {name: string; detail?: string | undefined} | undefined) | undefined
+  /** What the diagram shows: a new one is fitted and scrolled anew, the same one drawn again keeps its zoom and place. */
+  view?: unknown
 }
 
 /**
@@ -59,7 +61,20 @@ export interface DiagramPaneProps {
  * than the view. A click on a card highlights it and its lines and floats its actions beside it: zooming in on it and
  * its neighbours, and tracing the way from it to another card.
  */
-export function DiagramPane({rendered, edges, centre, back, controls, hint, legend, actions, select, onPick, nameOf}: DiagramPaneProps) {
+export function DiagramPane({
+  rendered,
+  edges,
+  centre,
+  back,
+  controls,
+  hint,
+  legend,
+  actions,
+  select,
+  onPick,
+  nameOf,
+  view,
+}: DiagramPaneProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(select ?? null)
@@ -76,8 +91,8 @@ export function DiagramPane({rendered, edges, centre, back, controls, hint, lege
       setRoute(null)
     }
   }
-  const zoom = usePaneZoom(scroller, rendered)
-  useCentre(scroller, rendered, centre)
+  const zoom = usePaneZoom(scroller, rendered, view ?? rendered)
+  useCentre(scroller, view ?? rendered, centre)
   const drag = usePaneDrag(scroller, nameOf)
   const [minimap, setMinimap] = useState(true)
   const size = 'svg' in rendered ? rendered : undefined

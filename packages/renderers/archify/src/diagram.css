@@ -187,6 +187,44 @@
 .ad-actions button:hover {
   background: var(--hover);
 }
+.ad-folded {
+  position: relative;
+}
+.ad-folded summary {
+  cursor: pointer;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+}
+.ad-folded ul {
+  position: absolute;
+  inset-block-start: calc(100% + var(--projections-space-1));
+  inset-inline-start: 0;
+  z-index: 2;
+  min-width: 240px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--projections-space-1);
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius);
+  white-space: normal;
+}
+.ad-folded li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-2);
+  padding: 2px 0;
+}
+.ad-folded li button {
+  text-align: start;
+}
+.ad-folded small {
+  color: var(--muted);
+}
 .ad-actions-note {
   color: var(--muted);
   padding-inline: var(--projections-space-2);

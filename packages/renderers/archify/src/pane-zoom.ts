@@ -2,7 +2,7 @@
 // wheel, onto a card and its neighbours, and scrolled to a card when it opens.
 import {useEffect, useLayoutEffect, useRef, useState, type RefObject} from 'react'
 import type {Rendered} from './archify/render.js'
-import {centreMinTop, maximumScale, minimumScale, paneMargin, wheelZoomRate, zoomStep} from './constants.js'
+import {centreMinTop, maximumScale, minimumScale, paneMargin, wheelNotch, wheelZoomRate, zoomStep} from './constants.js'
 import {neighbourhood} from './path.js'
 
 export const clampScale = (scale: number) => Math.min(maximumScale, Math.max(minimumScale, scale))
@@ -34,12 +34,13 @@ export interface PaneZoom {
   zoomKey: (event: KeyboardEvent) => boolean
 }
 
-export function usePaneZoom(scroller: Scroller, rendered: Rendered): PaneZoom {
+export function usePaneZoom(scroller: Scroller, rendered: Rendered, view: unknown = rendered): PaneZoom {
   const [zoom, setZoom] = useState<number | 'fit'>('fit')
-  // A new diagram opens fitted again, set while rendering so it is centred at the scale it is shown at.
-  const [zoomedFor, setZoomedFor] = useState(rendered)
-  if (zoomedFor !== rendered) {
-    setZoomedFor(rendered)
+  // A new view opens fitted again, set while rendering so it is centred at the scale it is shown at; the same view
+  // drawn again (another focus) keeps the reader's zoom.
+  const [zoomedFor, setZoomedFor] = useState(view)
+  if (zoomedFor !== view) {
+    setZoomedFor(view)
     setZoom('fit')
   }
   const room = useRoom(scroller)
@@ -129,7 +130,7 @@ function useRoom(scroller: Scroller): {width: number; height: number} {
   return room
 }
 
-/** ⌘/Ctrl and the wheel, or a pinch, zooms around the pointer. */
+/** A mouse's wheel, ⌘/Ctrl and the wheel, or a pinch zooms around the pointer; a trackpad's two fingers still scroll. */
 function useWheelZoom(
   scroller: Scroller,
   fitted: number,
@@ -140,7 +141,7 @@ function useWheelZoom(
     const element = scroller.current
     if (!element) return undefined
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!event.ctrlKey && !event.metaKey && !mouseWheel(event)) return
       event.preventDefault()
       const bounds = element.getBoundingClientRect()
       const px = event.clientX - bounds.left
@@ -162,8 +163,8 @@ function useWheelZoom(
   }, [scroller, fitted, anchor, setZoom])
 }
 
-/** Scrolls a new diagram to the card `centre`, centred, else to its top left. */
-export function useCentre(scroller: Scroller, rendered: Rendered, centre: string | undefined): void {
+/** Scrolls a new view to the card `centre`, centred, else to its top left; the same view drawn again stays where it is. */
+export function useCentre(scroller: Scroller, shown: unknown, centre: string | undefined): void {
   useLayoutEffect(() => {
     const element = scroller.current
     if (!element) return
@@ -179,5 +180,14 @@ export function useCentre(scroller: Scroller, rendered: Rendered, centre: string
       element.scrollLeft + box.left + box.width / 2 - (view.left + view.width / 2),
       element.scrollTop + box.top - view.top - Math.max(centreMinTop, (view.height - box.height) / 2),
     )
-  }, [scroller, rendered, centre])
+  }, [scroller, shown, centre])
+}
+
+/**
+ * Whether a wheel event is a mouse wheel's notch rather than a trackpad's scroll: counted in lines, or a whole step
+ * straight down or up. A trackpad scrolls in small, often fractional pixels, and sideways too.
+ */
+function mouseWheel(event: WheelEvent): boolean {
+  if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  return event.deltaX === 0 && Number.isInteger(event.deltaY) && Math.abs(event.deltaY) >= wheelNotch
 }

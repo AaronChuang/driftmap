@@ -172,6 +172,12 @@ test('in a comparison what changed is kept first, however quiet', () => {
     )
   assert.ok(labels(true).includes('Caller13'))
   assert.ok(!labels(false).includes('Caller13'), 'without a comparison the quietest is folded into the rest')
+  const {folded} = architectureDiagram(many, {level: 'namespace', project: web, namespace: 'Web.Busy'})
+  const parts = [...folded.values()].flat()
+  assert.ok(
+    parts.some(part => part.label === 'Caller13' && part.drill?.type === 'T13'),
+    'the rest says what it holds, each leading on',
+  )
 })
 
 test('a component whose lines are all quieter than the drawn ones still keeps its strongest line', () => {

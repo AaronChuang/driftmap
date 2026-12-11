@@ -7,6 +7,11 @@ export const innerLimit = 12
 export const outerLimit = 6
 export const lineLimit = 24
 
+// architecture-drawing.ts
+
+/** How many drawn architecture diagrams are kept per model, the least recently drawn going first. */
+export const drawingMemory = 24
+
 // architecture-model.ts
 
 /** How many trailing parts of a namespace name it: `Shop.Api.Services` reads `Api.Services`. */
@@ -186,6 +191,8 @@ export const maximumScale = 3
 export const zoomStep = 1.25
 /** How much one unit of wheel movement zooms, exponentially. */
 export const wheelZoomRate = 0.002
+/** The least a mouse wheel's notch moves, in pixels: Chromium and WebView2 move 100 a notch. */
+export const wheelNotch = 50
 /** Room around the diagram inside the scroller: its padding and a little air, in px. */
 export const paneMargin = 32
 /** The least room above a card a new diagram is scrolled to, in px. */

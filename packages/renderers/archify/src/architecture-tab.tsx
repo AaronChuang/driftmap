@@ -1,7 +1,7 @@
 // The architecture diagram's tab: where it is drilled into, what that holds, and its diagram.
-import {useMemo, useState} from 'react'
-import {renderArchitectureDiagram} from './archify/render.js'
-import {architectureDiagram, childrenOf, trailOf, type ArchitectureModel, type Drill, type Scope} from './architecture.js'
+import {useEffect, useMemo, useState} from 'react'
+import {childrenOf, trailOf, type ArchitectureModel, type Drill, type FoldedPart, type Scope} from './architecture.js'
+import {drawArchitecture, drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
 import {architectureLines, Legend} from './legend.js'
 import {ListHeading} from './list-heading.js'
 import {Name} from './name.js'
@@ -29,16 +29,29 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
   // The component whose every line is drawn, while the reader stays at the scope it was picked in.
   const [focus, setFocus] = useState<{scope: Scope; key: string}>()
   const focused = focus?.scope === scope ? focus.key : undefined
-  const drawn = useMemo(() => {
-    if (tab !== 'architecture') return undefined
-    const first = architectureDiagram(structure, scope, {comparing, focus: focused})
-    let last = first
-    const made = renderArchitectureDiagram(spacing => {
-      last = spacing === 1 ? first : architectureDiagram(structure, scope, {comparing, spacing, focus: focused})
-      return last.diagram
+  // A drawing remembered shows at once; one not yet drawn is drawn once the page has said so, the last one staying
+  // up meanwhile, since Archify can take seconds on a crowded level.
+  const remembering = drawingKey(scope, comparing, focused)
+  const ready = tab === 'architecture' ? remembered(structure, remembering) : undefined
+  const [latest, setLatest] = useState<{model: ArchitectureModel; drawing: ArchitectureDrawing}>()
+  useEffect(() => {
+    if (tab !== 'architecture' || ready) return undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // After the next frame is painted, so the page shows that it is drawing before Archify holds it.
+    const frame = requestAnimationFrame(() => {
+      timer = setTimeout(() => {
+        const drawing = drawArchitecture(structure, scope, comparing, focused)
+        remember(structure, remembering, drawing)
+        setLatest({model: structure, drawing})
+      }, 0)
     })
-    return {...last, ...made}
-  }, [tab, structure, scope, comparing, focused])
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(timer)
+    }
+  }, [tab, structure, scope, comparing, focused, remembering, ready])
+  const drawn = tab === 'architecture' ? (ready ?? (latest?.model === structure ? latest.drawing : undefined)) : undefined
+  const drawing = tab === 'architecture' && !ready
   /** Draws every line of the component on `card`, putting the last one's back to its count; `null` draws none. */
   const focusOn = (card: string | null) => {
     const key = card === null ? undefined : drawn?.keys.get(card)
@@ -49,7 +62,9 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
     () => new Map(drawn ? [...drawn.drill].flatMap(([card, drill]) => ('type' in drill ? [[card, drill.type] as const] : [])) : []),
     [drawn],
   )
-  return {children, changed, listed, drawn, types, focusOn}
+  // Another focus redraws the same view: the reader's zoom and place stay.
+  const view = drawingKey(scope, comparing, undefined)
+  return {children, changed, listed, drawn, drawing, types, focusOn, view}
 }
 
 export type ArchitectureTab = ReturnType<typeof useArchitectureTab>
@@ -145,7 +160,13 @@ export function ArchitecturePane({
   cards,
 }: {tab: ArchitectureTab; state: ViewState; go: (change: Change) => void} & PaneCommon) {
   const drawn = tab.drawn
-  if (!drawn) return null
+  if (!drawn) {
+    return (
+      <div className="ad-empty" aria-busy="true">
+        {t('繪製中…', 'Drawing…')}
+      </div>
+    )
+  }
   const level = levelWords(state.scope)
   const up = trailOf(state.scope).slice(0, -1).at(-1)
   return (
@@ -153,6 +174,7 @@ export function ArchitecturePane({
       back={back}
       rendered={drawn.rendered}
       edges={drawn.diagram.connections}
+      view={tab.view}
       select={drawn.focused ?? cards.select(tab.types)}
       onPick={card => {
         cards.pick(tab.types)(card)
@@ -168,6 +190,7 @@ export function ArchitecturePane({
           ) : null}
           <Notes
             texts={[
+              tab.drawing ? t('繪製中…', 'Drawing…') : '',
               drawn.rest ? t(`${drawn.rest} 個${level}併成「其他」`, `${drawn.rest} ${level} merged into "Other"`) : '',
               drawn.thinned ? t(`省略 ${drawn.thinned} 條呼叫較少的線`, `${drawn.thinned} lines with fewer calls left out`) : '',
               drawn.omitted ? t(`${drawn.omitted} 條線放不下`, `${drawn.omitted} lines don't fit`) : '',
@@ -188,6 +211,8 @@ export function ArchitecturePane({
       }
       actions={card => {
         const drill = drawn.drill.get(card)
+        const folded = drawn.folded.get(card)
+        if (folded) return <FoldedList parts={folded} go={go} />
         if (!drill) return null
         return (
           <button type="button" onClick={() => go(following(drill))}>
@@ -196,5 +221,31 @@ export function ArchitecturePane({
         )
       }}
     />
+  )
+}
+
+/** What a box standing for several holds, each leading where its own box would: a level down or its class diagram. */
+function FoldedList({parts, go}: {parts: readonly FoldedPart[]; go: (change: Change) => void}) {
+  return (
+    <details className="ad-folded">
+      <summary>{t(`內含 ${parts.length} 項`, `${parts.length} inside`)}</summary>
+      <ul>
+        {parts.map(part => {
+          const drill = part.drill
+          return (
+            <li key={`${part.label} ${part.sublabel ?? ''}`}>
+              {drill ? (
+                <button type="button" onClick={() => go(following(drill))}>
+                  {part.label}
+                </button>
+              ) : (
+                <span>{part.label}</span>
+              )}
+              {part.sublabel ? <small>{part.sublabel}</small> : null}
+            </li>
+          )
+        })}
+      </ul>
+    </details>
   )
 }
