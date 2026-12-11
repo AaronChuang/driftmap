@@ -5,7 +5,7 @@ import {randomUUID} from 'node:crypto'
 import {test} from 'node:test'
 import {collectTypeScript, type HelperContext} from './support.ts'
 import {eventBindings, handlerCalls} from '../src/codemodel/templates.ts'
-import {vueBindings, vueHandlerCalls, vueScript, vueTags} from '../src/codemodel/vue.ts'
+import {vueBindings, vueExpressions, vueHandlerCalls, vueNames, vueScript, vueTags} from '../src/codemodel/vue.ts'
 import type {Entity, Relationship} from '../src/types.js'
 
 test('template event bindings name their element and the component methods they call', () => {
@@ -198,6 +198,24 @@ test('a Vue component script is read at its own positions, and its template even
   assert.deepEqual(vueTags('<div><article-preview v-for="a in list" /></div>'), ['div', 'article-preview'])
 })
 
+test("a Vue template's bindings and interpolations name what they use, without strings, members or object keys", () => {
+  const template = `<main :class="{active: isActive, [tone]: true}" v-if="ready && !hidden" v-for="(item, i) of list.items" @click="save">
+  <p v-text="a ? b : c">{{ format(title) }} {{ 'not.a.name' }} {{ $t('x') }} {{ obj.prop }}</p><!-- {{ commented }} --></main>`
+  assert.deepEqual(vueExpressions(template).flatMap(vueNames), [
+    'isActive',
+    'tone',
+    'ready',
+    'hidden',
+    'list',
+    'a',
+    'b',
+    'c',
+    'format',
+    'title',
+    'obj',
+  ])
+})
+
 test('a React component is an entry through its events and effects, and renders the components its JSX names', async t => {
   const axios = `export interface AxiosInstance { get<T>(url: string): Promise<T>; post<T>(url: string, body?: unknown): Promise<T> }
 declare const axios: AxiosInstance & { create(options: {baseURL: string}): AxiosInstance }
@@ -269,7 +287,7 @@ export const api = new Api()
 export async function remove(slug: string): Promise<void> { await fetch(\`/api/articles/\${slug}\`, {method: 'DELETE'}) }
 `,
       'src/components/ArticlePreview.vue': `<template>
-  <article><button @click="removeArticle">Delete</button></article>
+  <article :class="tone(props.slug)"><button @click="removeArticle">Delete</button></article>
 </template>
 
 <script setup lang="ts">
@@ -278,6 +296,7 @@ const props = defineProps<{slug: string}>()
 async function removeArticle() {
   await remove(props.slug)
 }
+function tone(slug: string) { return slug ? 'on' : 'off' }
 declare function defineProps<T>(): T
 </script>
 `,
@@ -310,6 +329,7 @@ onMounted(async () => {
   assert.ok(edge('calls', home, `${preview}#setup`), 'a kebab-case tag renders the component imported in PascalCase')
   assert.deepEqual(entity(`${preview}#removeArticle`)?.data?.triggers, ['(@click) <button>'])
   assert.ok(edge('calls', `${preview}#removeArticle`, 'ts:M:src/api.ts#remove'))
+  assert.ok(edge('calls', `${preview}#setup`, `${preview}#tone`), 'a function a binding calls is called by setup')
   const endpoint = 'ts:M:src/client.ts#Api.articles.getArticle'
   assert.equal(entity(endpoint)?.label, 'articles.getArticle', 'a function a class property groups is a member')
   assert.ok(edge('calls', home, endpoint), 'a call through the group resolves')

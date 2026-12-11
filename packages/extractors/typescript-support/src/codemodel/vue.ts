@@ -1,6 +1,6 @@
 // Vue single-file components, read as text: their scripts become TypeScript the program compiles, at the same
-// positions, and their templates are read for the events they bind and the components they render. Vue's own compiler
-// isn't loaded; this reads only the syntax of blocks, event bindings and tags.
+// positions, and their templates are read for the events they bind, the components they render and the names their
+// bindings use. Vue's own compiler isn't loaded; this reads only the syntax of blocks, attributes, interpolations and tags.
 
 /** The TypeScript a component's program reads for it: its file, with every character outside its scripts blank. */
 export const VIRTUAL = '.ts'
@@ -61,6 +61,46 @@ export function vueHandlerCalls(handler: string): string[] {
   const names = new Set<string>()
   for (const match of trimmed.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*\(/gu)) {
     if (match[1] && !match[1].startsWith('$')) names.add(match[1])
+  }
+  return [...names]
+}
+
+/** Words a template expression may hold that name nothing of the component. */
+const NOT_NAMES = new Set(['true', 'false', 'null', 'undefined', 'in', 'of', 'typeof', 'instanceof', 'new', 'void', 'this'])
+
+/**
+ * The expressions a template evaluates outside its event bindings: bound attributes (`:class="…"`, `v-bind:…`),
+ * directives (`v-if`, `v-show`, `v-model`, `v-html`, `v-text`, the list of a `v-for`) and `{{ … }}` interpolations.
+ */
+export function vueExpressions(template: string): string[] {
+  const expressions: string[] = []
+  for (const tag of tags(template)) {
+    for (const attribute of tag.attributes.matchAll(/([:@#]?[\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
+      const name = attribute[1] ?? ''
+      const value = attribute[2] ?? attribute[3] ?? ''
+      if (name.startsWith(':') || name.startsWith('v-bind')) expressions.push(value)
+      else if (name.startsWith('v-for')) expressions.push(value.split(/\s(?:in|of)\s/u).at(-1) ?? '')
+      else if (/^v-(?:if|else-if|show|model|html|text|memo)\b/u.test(name)) expressions.push(value)
+    }
+  }
+  const withoutComments = template.replaceAll(/<!--[\s\S]*?-->/gu, '')
+  for (const interpolation of withoutComments.matchAll(/\{\{([\s\S]*?)\}\}/gu)) expressions.push(interpolation[1] ?? '')
+  return expressions
+}
+
+/**
+ * The names a template expression reads or calls, leaving out strings, member accesses (`a.b` names `a`) and the keys of
+ * an object literal (`{active: isActive}` names `isActive`): `statusClass(item)` names `statusClass` and `item`.
+ */
+export function vueNames(expression: string): string[] {
+  const code = expression.replaceAll(/'[^']*'|"[^"]*"|\x60[^\x60]*\x60/gu, '""')
+  const names = new Set<string>()
+  for (const match of code.matchAll(/(?<![\w$.])[A-Za-z_$][\w$]*/gu)) {
+    const name = match[0]
+    const before = code.slice(0, match.index).trimEnd().at(-1)
+    const after = code.slice(match.index + name.length).trimStart()
+    const key = after.startsWith(':') && !after.startsWith('::') && (before === '{' || before === ',')
+    if (!key && !name.startsWith('$') && !NOT_NAMES.has(name)) names.add(name)
   }
   return [...names]
 }

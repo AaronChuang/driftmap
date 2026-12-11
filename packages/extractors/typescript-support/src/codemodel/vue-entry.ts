@@ -8,7 +8,7 @@ import {VUE_HOOKS} from './frameworks.js'
 import type {Model} from './model.js'
 import {holdsFunction, memberName, moduleMembers, setupId} from './syntax.js'
 import {addTrigger, type Triggers} from './triggers.js'
-import {pascal, VIRTUAL, vueBindings, vueHandlerCalls, vueTags, vueTemplate} from './vue.js'
+import {pascal, VIRTUAL, vueBindings, vueExpressions, vueHandlerCalls, vueNames, vueTags, vueTemplate} from './vue.js'
 
 /** The Vue lifecycle hooks and watchers a statement registers. */
 function vueHooks(statement: ts.Statement, triggers: Set<string>): void {
@@ -23,7 +23,8 @@ function vueHooks(statement: ts.Statement, triggers: Set<string>): void {
 
 /**
  * A Vue component: its setup runs its script's top-level code (registering lifecycle hooks and watchers, calling
- * composables) and renders the own components its template names; its template's events call its functions.
+ * composables), renders the own components its template names and calls or reads what its bindings use; its template's
+ * events call its functions.
  */
 export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.TypeChecker): void {
   const moduleId = model.typeId(source)
@@ -44,6 +45,7 @@ export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.Ty
     const child = imported.get(tag.includes('-') ? pascal(tag) : tag)
     if (child && child !== setup) flow.callsTo(child)
   }
+  templateReferences(model, source, setup, flow, template)
   model.builder.mark(setup, {entry: 'ui', triggers: [...triggers].toSorted()})
   const handlers: Triggers = new Map()
   for (const binding of vueBindings(template)) {
@@ -80,4 +82,19 @@ function importedComponents(model: Model, source: ts.SourceFile): Map<string, st
     for (const name of names) if (name) result.set(name, setupId(`ts:T:${model.fileOf(target)}`))
   }
   return result
+}
+
+/**
+ * What a template's bindings and interpolations use of the script: a function it calls (`:class="statusClass(item)"`)
+ * is called by setup, which renders the template; a value it shows is read by it.
+ */
+function templateReferences(model: Model, source: ts.SourceFile, setup: string, flow: Flow, template: string): void {
+  const referenced = new Set(vueExpressions(template).flatMap(vueNames))
+  for (const member of moduleMembers(source)) {
+    const name = memberName(member)
+    const id = model.memberId(member)
+    if (name === undefined || id === undefined || !referenced.has(name)) continue
+    if (ts.isFunctionDeclaration(member) || holdsFunction(member)) flow.callsTo(id)
+    else model.builder.link('reads', setup, id)
+  }
 }
