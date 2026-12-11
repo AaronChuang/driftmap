@@ -63,8 +63,6 @@ exclude:
     # render mid-sentence (docs/maintainers/releasing.md#release-notes).
     - CHANGELOG.md
     - 'changelog.d/[0-9a-z]*.md'
-    # Driftmap's C# code-model helper: not yet split to these limits.
-    - 'packages/extractors/dotnet-support/helper/CodeModel.cs'
 standards:
   filesystem.bytes:
     max: 50000
