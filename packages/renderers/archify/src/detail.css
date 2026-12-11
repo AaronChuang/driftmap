@@ -180,6 +180,20 @@
 .ad-failed p {
   margin: var(--projections-space-1) 0;
 }
+.ad-failed-copy {
+  margin-block-start: var(--projections-space-2);
+}
+.ad-failed-copy button {
+  font: inherit;
+  cursor: pointer;
+}
+.ad-failed-copy textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 160px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
 .ad-failed li summary {
   font-weight: normal;
   color: var(--muted);

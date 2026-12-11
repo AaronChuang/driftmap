@@ -1,3 +1,4 @@
+import {useRef, useState} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {t} from './words.js'
@@ -71,6 +72,56 @@ export function adviceOf(error: string): string | undefined {
   )
 }
 
+/** The failures as one text to paste into a message: each part's name and extractor, then its whole failure. */
+export function failureReport(parts: readonly FailedPart[]): string {
+  return parts.map(part => `## ${part.name}${part.extractor ? ` (${part.extractor})` : ''}\n${part.error}`).join('\n\n')
+}
+
+/** Where copying stands: not yet, done, or left to the reader because the frame has no clipboard. */
+type Copying = 'idle' | 'copied' | 'manual'
+
+/**
+ * Copies every failure at once. A renderer's frame may not reach the clipboard; the text is then shown selected, for
+ * the reader to copy with the keyboard.
+ */
+function CopyFailures({parts}: {parts: readonly FailedPart[]}) {
+  const [copying, setCopying] = useState<Copying>('idle')
+  const area = useRef<HTMLTextAreaElement>(null)
+  const report = failureReport(parts)
+  const copy = () => {
+    // A frame without a clipboard throws as it is asked, so the call runs inside the promise.
+    void Promise.resolve()
+      .then(() => navigator.clipboard.writeText(report))
+      .then(
+        () => {
+          setCopying('copied')
+        },
+        () => {
+          setCopying('manual')
+          requestAnimationFrame(() => area.current?.select())
+        },
+      )
+  }
+  return (
+    <div className="ad-failed-copy">
+      <button type="button" onClick={copy}>
+        {copying === 'copied' ? t('已複製', 'Copied') : t('複製完整訊息', 'Copy full messages')}
+      </button>
+      {copying === 'manual' && (
+        <>
+          <p>
+            {t(
+              '無法直接寫入剪貼簿，已選取下方文字，按 ⌘C 或 Ctrl+C 複製。',
+              "The clipboard isn't reachable here: the text below is selected, press ⌘C or Ctrl+C.",
+            )}
+          </p>
+          <textarea ref={area} readOnly value={report} onFocus={event => event.currentTarget.select()} />
+        </>
+      )}
+    </div>
+  )
+}
+
 /** Says which parts the diagrams leave out: each one's reason, and its whole failure behind a second disclosure. */
 export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
   if (parts.length === 0) return null
@@ -79,6 +130,7 @@ export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
       <summary>
         {t(`${parts.length} 個部分沒有抽取成功，圖上不含它們`, `${parts.length} parts weren't extracted, so the diagrams leave them out`)}
       </summary>
+      <CopyFailures parts={parts} />
       <ul>
         {parts.map(part => (
           <li key={part.name}>
