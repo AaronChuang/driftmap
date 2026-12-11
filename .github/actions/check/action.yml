@@ -72,7 +72,7 @@ runs:
     - if: contains(inputs.part, 'rust')
       uses: taiki-e/install-action@v2.90.0
       with:
-        tool: cargo-nextest@0.9.152
+        tool: cargo-nextest@0.9.151
     - if: inputs.native == 'true'
       uses: actions/setup-dotnet@v6.0.0
       with:

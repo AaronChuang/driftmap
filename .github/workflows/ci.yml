@@ -332,7 +332,7 @@ jobs:
           cache-key: windows-test
       - uses: taiki-e/install-action@v2.90.0
         with:
-          tool: cargo-nextest@0.9.152
+          tool: cargo-nextest@0.9.151
       - shell: bash
         run: |
           # Which Python launchers this runner has: the Python suites run python3 through the CLI's resolution
