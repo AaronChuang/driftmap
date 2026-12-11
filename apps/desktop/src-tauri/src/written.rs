@@ -1,33 +1,78 @@
 //! Whether Driftmap wrote a repository's definitions, and which version of it did: noted beside them, so another version
 //! knows to write them again.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-/// The definitions Driftmap writes, by file name.
-const OWN_FILES: [&str; 2] = ["architecture.json", "feature-slices.json"];
+/// The projections Driftmap writes, by ID, in the order their IDs sort.
+pub const OWN_PROJECTIONS: [&str; 2] = ["architecture", "feature-slices"];
+
+/// A projection's definition in its folder, the layout the CLI reads.
+const DEFINITION: &str = "projection.json";
 
 /// The file beside them naming the version that wrote them; not JSON, so the CLI doesn't read it as a definition.
 const STAMP: &str = ".driftmap-version";
 
-/// Whether `directory` holds exactly the definitions Driftmap writes: its two files, each a feature model, and no
-/// other definition.
-pub fn by_driftmap(directory: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(directory) else { return false };
-    let mut names: Vec<String> = entries
+/// Where the definition of projection `id` goes in `directory`: `<id>/projection.json`.
+pub fn definition_path(directory: &Path, id: &str) -> PathBuf {
+    directory.join(id).join(DEFINITION)
+}
+
+/// Where a version before the folder layout wrote projection `id`'s definition: `<id>.json`.
+fn flat_path(directory: &Path, id: &str) -> PathBuf {
+    directory.join(format!("{id}.json"))
+}
+
+/// The IDs of the projections `directory` defines, in either layout: a folder holding `projection.json`, or a flat
+/// `<id>.json`.
+fn defined(directory: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    let mut ids: Vec<String> = entries
         .filter_map(Result::ok)
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .filter(|name| name.ends_with(".json"))
-        .collect();
-    names.sort();
-    names == OWN_FILES
-        && OWN_FILES.iter().all(|name| {
-            std::fs::read_to_string(directory.join(name))
-                .ok()
-                .and_then(|content| serde_json::from_str::<Value>(&content).ok())
-                .is_some_and(|definition| definition["extractor"] == "feature-model")
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if entry.path().join(DEFINITION).is_file() {
+                Some(name)
+            } else {
+                name.strip_suffix(".json").map(str::to_owned)
+            }
         })
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+/// Whether `directory` holds exactly the definitions Driftmap writes, in either layout: its two projections, each a
+/// feature model, and no other definition.
+pub fn by_driftmap(directory: &Path) -> bool {
+    defined(directory) == OWN_PROJECTIONS
+        && OWN_PROJECTIONS.iter().all(|id| {
+            [definition_path(directory, id), flat_path(directory, id)]
+                .iter()
+                .filter(|path| path.is_file())
+                .all(|path| {
+                    std::fs::read_to_string(path)
+                        .ok()
+                        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
+                        .is_some_and(|definition| definition["extractor"] == "feature-model")
+                })
+        })
+}
+
+/// Removes the flat definitions a version before the folder layout wrote, so each projection is defined once: the CLI
+/// refuses a projection defined in both layouts.
+pub fn remove_flat(directory: &Path) -> Result<(), String> {
+    for id in OWN_PROJECTIONS {
+        let path = flat_path(directory, id);
+        if path.is_file() {
+            std::fs::remove_file(&path).map_err(|error| format!("{} could not be removed: {error}", path.display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// The version of Driftmap that wrote the definitions in `directory`; `None` for ones written before it noted that.
@@ -86,6 +131,36 @@ mod tests {
             "a file of Driftmap's name the repository changed to another extractor"
         );
         for directory in [ours, unstamped, more, other] {
+            let _ = std::fs::remove_dir_all(directory);
+        }
+    }
+
+    #[test]
+    fn definitions_in_folders_count_and_the_flat_ones_are_removed() {
+        let model = r#"{"id": "x", "extractor": "feature-model"}"#;
+        let folders = directory_of("folders", &[(STAMP, "0.1.5\n")]);
+        for id in OWN_PROJECTIONS {
+            std::fs::create_dir_all(folders.join(id)).unwrap();
+            std::fs::write(definition_path(&folders, id), model).unwrap();
+        }
+        assert!(by_driftmap(&folders));
+        std::fs::create_dir_all(folders.join("mine")).unwrap();
+        std::fs::write(definition_path(&folders, "mine"), model).unwrap();
+        assert!(
+            !by_driftmap(&folders),
+            "a projection of the repository's own in a folder beside them"
+        );
+
+        let moving = directory_of("moving", &[("architecture.json", model), ("feature-slices.json", model)]);
+        for id in OWN_PROJECTIONS {
+            std::fs::create_dir_all(moving.join(id)).unwrap();
+            std::fs::write(definition_path(&moving, id), model).unwrap();
+        }
+        assert!(by_driftmap(&moving), "both layouts at once, while a newer version moves them");
+        remove_flat(&moving).unwrap();
+        assert!(!moving.join("architecture.json").exists());
+        assert!(by_driftmap(&moving));
+        for directory in [folders, moving] {
             let _ = std::fs::remove_dir_all(directory);
         }
     }

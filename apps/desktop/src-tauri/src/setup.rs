@@ -1,8 +1,8 @@
-//! A repository's first open: when it defines no projections, Driftmap writes its own two to `.projections/` (the
-//! architecture diagrams and the feature slices of one feature model) and keeps them out of Git through the
-//! repository's `info/exclude`, so the repository's files and history stay as they were. It notes which version wrote
-//! them, and writes them again when another version opens the repository, so a fix to what they ask for reaches
-//! repositories opened before it.
+//! A repository's first open: when it defines no projections, Driftmap writes its own two to `.projections/`, each in
+//! its own folder (the architecture diagrams and the feature slices of one feature model), and keeps them out of Git
+//! through the repository's `info/exclude`, so the repository's files and history stay as they were. It notes which
+//! version wrote them, and writes them again when another version opens the repository, so a fix to what they ask for
+//! reaches repositories opened before it, and the flat files earlier versions wrote move into the folders.
 
 use std::path::Path;
 use std::process::Command;
@@ -118,10 +118,14 @@ async fn write_definitions(app: &AppHandle, root: &Path, version: &str, status: 
         ("architecture", text("架構", "Architecture"), "archify"),
         ("feature-slices", text("功能切片", "Feature slices"), "feature-slice"),
     ] {
-        let path = directory.join(format!("{id}.json"));
+        let path = written::definition_path(&directory, id);
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder).map_err(|error| format!("{} could not be created: {error}", folder.display()))?;
+        }
         let content = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
         std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
     }
+    written::remove_flat(&directory)?;
     written::note(&directory, version)?;
     exclude(root, ".projections/")?;
     if !javascript.is_empty() {
