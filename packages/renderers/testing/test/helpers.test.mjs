@@ -1560,25 +1560,36 @@ test('extraction-status presents the After alone and names status room it reserv
   assert.match(failing.details[1], /^At 390px/u)
 })
 
-test('card-insets passes equal insets and names a card with more room at its foot', async () => {
-  const insetDriver = cards => ({
-    load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}),
+test('card-insets passes equal insets and names a card with more room at its foot, in the extraction and the diff', async () => {
+  const loaded = []
+  const insetDriver = (cards, comparisonModes = ['diff']) => ({
+    load: async (loadedSubject, {comparisonMode, width}) => {
+      loaded.push(`${loadedSubject.mode} ${comparisonMode ?? '-'} ${width ?? 'full'}`)
+      return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}}
+    },
     measure: async call => (call === 'cardInsets' ? cards : undefined),
     sleep: () => Promise.resolve(),
   })
   const even = [{card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 8.5}]
   assert.equal((await runChecks(insetDriver(even), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  // A comparison's cards are measured alone (its After) and in the diff, where a view's own notes appear.
+  assert.deepEqual(loaded.slice(-4), ['extraction - full', 'extraction - 390', 'comparison diff full', 'comparison diff 390'])
+  // A renderer without a diff is measured in its extraction alone.
+  loaded.length = 0
+  assert.equal((await runChecks(insetDriver(even, ['animated']), subject, {checks: ['card-insets']}))[0].status, 'pass')
+  assert.ok(loaded.every(entry => !entry.includes('diff')))
   const footed = [
     {card: 'li.pk-entity-card[data-entity-id="a"]', top: 8, bottom: 38},
     {card: 'li.pk-entity-card[data-entity-id="b"]', top: 8, bottom: 38},
   ]
   const [failing] = await runChecks(insetDriver(footed), subject, {checks: ['card-insets']})
   assert.equal(failing.status, 'fail')
-  assert.equal(failing.details.length, 2)
+  assert.equal(failing.details.length, 4)
   assert.match(
     failing.details[0],
-    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom: .* \(2 like it\)$/u,
+    /^At full width, li\.pk-entity-card\[data-entity-id="a"\]'s content is 8px below its top edge but 38px above its bottom .* \(2 like it\)$/u,
   )
+  assert.match(failing.details[2], /^At full width in the diff, /u)
 })
 
 test('header-counts holds a counted header to the rows it lists in the diff and each pane, and skips without one', async () => {
