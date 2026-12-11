@@ -3,12 +3,7 @@
 
 use std::collections::BTreeMap;
 
-/// Where a declaration is: its first and last line and column, from zero.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Span {
-    pub start: (usize, usize),
-    pub end: (usize, usize),
-}
+use crate::syntax::Span;
 
 pub struct File {
     pub path: String,

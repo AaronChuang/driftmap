@@ -8,9 +8,8 @@ use super::constant_of;
 use super::flow::{Flow, Typed};
 use super::index::base;
 use super::ir::Expr;
-use super::spring::{known, placeholder, written};
-
-const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options"];
+use super::text::{known, placeholder, written};
+use crate::model::REQUEST_METHODS;
 
 /// `RestTemplate` methods and the HTTP method each sends; `exchange` and `execute` name their own.
 const REST_TEMPLATE: &[(&str, Option<&str>)] = &[
@@ -61,7 +60,7 @@ pub fn returned(flow: &Flow<'_, '_>, expr: &Expr) -> Typed {
     if !matches!(receiver.as_str(), "WebClient" | "RestClient") {
         return Typed::Unknown;
     }
-    if VERBS.contains(&name.as_str()) {
+    if REQUEST_METHODS.contains(&name.as_str()) {
         return Typed::Foreign(format!("{SPEC}{}", name.to_ascii_uppercase()));
     }
     if name == "method" {

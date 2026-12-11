@@ -7,8 +7,7 @@ use super::fastapi::Routes;
 use super::index::{ClassInfo, FieldInfo, FnInfo, Index, Scope, Symbol};
 use super::ir::{Expr, Function, Variable};
 use super::types::{Typed, Types, last};
-use crate::jvm::declare::evidence;
-use crate::model::Builder;
+use crate::model::{Builder, evidence};
 
 mod functions;
 

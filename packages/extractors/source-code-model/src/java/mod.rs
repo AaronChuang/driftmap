@@ -6,9 +6,9 @@ use anyhow::{Result, anyhow};
 use tree_sitter::{Node, Parser};
 
 use crate::Source;
-use crate::jvm::ir::{Annotation, Expr, Field, File, Method, Parameter, Span, Supertype, Type};
+use crate::jvm::ir::{Annotation, Expr, Field, File, Method, Parameter, Supertype, Type};
 use crate::model::{dedented, digest};
-use crate::syntax::{child_of_kind, field_text, fields, named, text};
+use crate::syntax::{child_of_kind, field_text, fields, named, span, text};
 
 mod expressions;
 mod types;
@@ -62,14 +62,6 @@ fn type_kind(kind: &str) -> Option<&'static str> {
         "record_declaration" => Some("record"),
         "annotation_type_declaration" => Some("annotation"),
         _ => None,
-    }
-}
-
-pub fn span(node: Node<'_>) -> Span {
-    let (start, end) = (node.start_position(), node.end_position());
-    Span {
-        start: (start.row, start.column),
-        end: (end.row, end.column),
     }
 }
 

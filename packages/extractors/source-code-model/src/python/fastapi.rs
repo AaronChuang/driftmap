@@ -7,8 +7,7 @@ use std::collections::BTreeMap;
 use super::index::{Index, Scope, Symbol, function_id};
 use super::ir::{Argument, Expr, Function};
 use super::types::{Place, Types, depended, last};
-
-const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options", "trace"];
+use crate::model::{Entry, ROUTE_METHODS};
 
 /// Decorators that run a function outside a request.
 const TASKS: &[&str] = &["task", "shared_task", "periodic_task", "scheduled_job", "on_event", "cron"];
@@ -26,13 +25,6 @@ struct Mount {
     parent: Key,
     prefix: String,
     dependencies: Vec<(usize, Expr)>,
-}
-
-pub struct Entry {
-    /// `http` or `background`.
-    pub kind: &'static str,
-    pub route: Option<String>,
-    pub method: Option<String>,
 }
 
 #[derive(Default)]
@@ -61,7 +53,7 @@ pub fn routes(types: &Types<'_, '_>) -> Routes {
         for class in module.classes.values() {
             for method in index.classes[*class].methods.values() {
                 if is_task(method.function) {
-                    routes.entries.insert(method.id.clone(), background());
+                    routes.entries.insert(method.id.clone(), Entry::background());
                 }
             }
         }
@@ -160,7 +152,7 @@ fn action(
     routes: &mut Routes,
 ) {
     if is_task(function) {
-        routes.entries.insert(id.to_owned(), background());
+        routes.entries.insert(id.to_owned(), Entry::background());
         return;
     }
     for decorator in &function.decorators {
@@ -169,8 +161,9 @@ fn action(
         let Some(key) = router(types.index, at, object, routers) else {
             continue;
         };
+        let upper = verb.to_ascii_uppercase();
         let method = match verb.as_str() {
-            verb if VERBS.contains(&verb) => Some(verb.to_ascii_uppercase()),
+            _ if ROUTE_METHODS.contains(&upper.as_str()) => Some(upper),
             "api_route" => keyword(arguments, "methods").and_then(first_text).map(|m| m.to_ascii_uppercase()),
             _ => continue,
         };
@@ -184,14 +177,7 @@ fn action(
         if let Some(own) = keyword(arguments, "dependencies") {
             dependencies.extend(depended(own).into_iter().map(|f| (at, f)));
         }
-        routes.entries.insert(
-            id.to_owned(),
-            Entry {
-                kind: "http",
-                route: Some(join(&prefix, &path)),
-                method,
-            },
-        );
+        routes.entries.insert(id.to_owned(), Entry::http(join(&prefix, &path), method));
         routes.dependencies.insert(id.to_owned(), dependencies);
         return;
     }
@@ -205,14 +191,6 @@ fn is_task(function: &Function) -> bool {
         };
         callee.dotted().is_some_and(|d| TASKS.contains(&last(&d)))
     })
-}
-
-fn background() -> Entry {
-    Entry {
-        kind: "background",
-        route: None,
-        method: None,
-    }
 }
 
 fn keyword<'e>(arguments: &'e [Argument], name: &str) -> Option<&'e Expr> {

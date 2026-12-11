@@ -2,6 +2,22 @@
 
 use tree_sitter::Node;
 
+/// Where a declaration is: its first and last line and column, from zero.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Span {
+    pub start: (usize, usize),
+    pub end: (usize, usize),
+}
+
+/// Where a node is in its file.
+pub fn span(node: Node<'_>) -> Span {
+    let (start, end) = (node.start_position(), node.end_position());
+    Span {
+        start: (start.row, start.column),
+        end: (end.row, end.column),
+    }
+}
+
 /// A node's source text.
 pub fn text<'a>(node: Node<'_>, source: &'a str) -> &'a str {
     &source[node.byte_range()]

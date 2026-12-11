@@ -32,14 +32,8 @@ pub(super) fn function(
     if class.is_none() || decorated("staticmethod") || decorated("classmethod") {
         data["static"] = json!(true);
     }
-    if let Some(entry) = routes.entries.get(&info.id) {
-        data["entry"] = json!(entry.kind);
-        if let Some(route) = &entry.route {
-            data["route"] = json!(route);
-        }
-        if let Some(method) = &entry.method {
-            data["httpMethod"] = json!(method);
-        }
+    if let (Some(entry), Some(data)) = (routes.entries.get(&info.id), data.as_object_mut()) {
+        entry.mark(data);
     }
     let label = match class {
         Some(class) if constructor => index.classes[class].class.name.as_str(),

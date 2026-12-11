@@ -7,8 +7,7 @@ use super::flow::is_enum;
 use super::index::{FnInfo, Index, package_id};
 use super::ir::{Kind, TypeRef};
 use super::routes::Routes;
-use crate::jvm::declare::evidence;
-use crate::model::Builder;
+use crate::model::{Builder, evidence};
 
 /// Records every package and type the index holds.
 pub fn all(index: &Index<'_>, builder: &mut Builder, routes: &Routes) {
@@ -180,12 +179,8 @@ fn function(index: &Index<'_>, builder: &mut Builder, routes: &Routes, owner: &s
     if !is_method {
         data["static"] = json!(true);
     }
-    if let Some(entry) = routes.entries.get(&info.id) {
-        data["entry"] = json!("http");
-        data["route"] = json!(entry.route);
-        if let Some(method) = &entry.method {
-            data["httpMethod"] = json!(method);
-        }
+    if let (Some(entry), Some(data)) = (routes.entries.get(&info.id), data.as_object_mut()) {
+        entry.mark(data);
     }
     builder.entity(&info.id, "member", &function.name, data, evidence(&file.path, function.span, true));
     builder.link("contains", owner, &info.id, "member", json!({}));

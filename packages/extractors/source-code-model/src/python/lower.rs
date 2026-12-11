@@ -7,8 +7,8 @@ use tree_sitter::{Node, Parser};
 
 use super::ir::{Argument, Class, Expr, File, Function, Imported, Parameter, Variable};
 use crate::Source;
-use crate::java::span;
 use crate::model::{dedented, digest};
+use crate::syntax::span;
 use crate::syntax::{fields, named, text};
 
 mod definitions;

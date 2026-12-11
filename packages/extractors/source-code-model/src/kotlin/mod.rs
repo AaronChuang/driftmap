@@ -8,9 +8,9 @@ use anyhow::{Result, anyhow};
 use tree_sitter::{Node, Parser};
 
 use crate::Source;
-use crate::java::span;
 use crate::jvm::ir::{Annotation, Expr, Field, File, Method, Parameter, Supertype, Type};
 use crate::model::{dedented, digest};
+use crate::syntax::span;
 use crate::syntax::unescape;
 use crate::syntax::{child_of_kind, children, named, text};
 

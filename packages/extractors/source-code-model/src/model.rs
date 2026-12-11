@@ -6,8 +6,71 @@ use std::collections::BTreeMap;
 use serde_json::{Value, json};
 use tree_sitter::Node;
 
+use crate::syntax::Span;
+
 /// The vocabulary every extraction declares.
 pub const VOCABULARY: &str = "code-model/v0";
+
+/// The HTTP methods a route can answer, in upper case.
+pub const ROUTE_METHODS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE"];
+
+/// The HTTP client methods named for the request they send (`get`, `post`, …), in lower case.
+pub const REQUEST_METHODS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options"];
+
+/// Where a flow starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    /// A web action, answering a route.
+    Http,
+    /// Code a framework runs outside a request: a scheduled or queued task, a message listener, a startup hook.
+    Background,
+}
+
+impl EntryKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Http => "http",
+            Self::Background => "background",
+        }
+    }
+}
+
+/// A member a flow starts from, with the route and HTTP method of a web action.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub kind: EntryKind,
+    pub route: Option<String>,
+    pub method: Option<String>,
+}
+
+impl Entry {
+    pub fn http(route: String, method: Option<String>) -> Self {
+        Self {
+            kind: EntryKind::Http,
+            route: Some(route),
+            method,
+        }
+    }
+
+    pub fn background() -> Self {
+        Self {
+            kind: EntryKind::Background,
+            route: None,
+            method: None,
+        }
+    }
+
+    /// Writes the entry into a member's `data`: `entry`, and `route` and `httpMethod` when it has them.
+    pub fn mark(&self, data: &mut serde_json::Map<String, Value>) {
+        data.insert("entry".to_owned(), json!(self.kind.as_str()));
+        if let Some(route) = &self.route {
+            data.insert("route".to_owned(), json!(route));
+        }
+        if let Some(method) = &self.method {
+            data.insert("httpMethod".to_owned(), json!(method));
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct Builder {
@@ -169,6 +232,23 @@ pub fn summary(statement: &str) -> String {
     } else {
         format!("{}...", line.chars().take(57).collect::<String>())
     }
+}
+
+/// Where a declaration starts and, for a member with code, ends: a renderer reads its text there.
+pub fn evidence(file: &str, span: Span, with_end: bool) -> Vec<Value> {
+    let mut found = vec![json!({
+        "kind": "declaration",
+        "source": file,
+        "location": {"line": span.start.0 + 1, "column": span.start.1 + 1},
+    })];
+    if with_end {
+        found.push(json!({
+            "kind": "declaration-end",
+            "source": file,
+            "location": {"line": span.end.0 + 1, "column": span.end.1 + 1},
+        }));
+    }
+    found
 }
 
 #[cfg(test)]

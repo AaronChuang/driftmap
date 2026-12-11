@@ -40,7 +40,7 @@ impl<'i, 'a> Flow<'i, 'a> {
                 {
                     return self.of_text(info.type_text, self.ix().types[declared].file, Some(declared));
                 }
-                self.of_text(&crate::jvm::spring::written(expr), self.file, Some(self.ty))
+                self.of_text(&crate::jvm::text::written(expr), self.file, Some(self.ty))
             }
             Expr::Call { .. } => match self.callee(expr) {
                 Some((declared, method)) => {
@@ -130,7 +130,7 @@ impl<'i, 'a> Flow<'i, 'a> {
         }
         let written = match receiver.as_deref() {
             None => name.clone(),
-            Some(receiver) => format!("{}.{name}", crate::jvm::spring::written(receiver)),
+            Some(receiver) => format!("{}.{name}", crate::jvm::text::written(receiver)),
         };
         self.ix().resolve(&written, self.file, Some(self.ty))
     }

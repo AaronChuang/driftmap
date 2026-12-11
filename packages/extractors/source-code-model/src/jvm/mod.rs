@@ -8,6 +8,7 @@ mod flow;
 mod index;
 pub mod ir;
 pub mod spring;
+mod text;
 
 use anyhow::Result;
 
@@ -51,7 +52,7 @@ pub fn constant_of(index: &Index<'_>, file: usize, at: Option<usize>, expr: &Exp
             None
         }
         Expr::Field(object, name) => {
-            let written = spring::written(object);
+            let written = text::written(object);
             let ty = index.resolve(&written, file, at)?;
             index.field(ty, name).and_then(|(_, field)| field.constant.clone())
         }

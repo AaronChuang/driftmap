@@ -6,8 +6,7 @@ use super::index::Index;
 use super::ir::{Argument, Expr, written};
 use super::text::known;
 use super::types::{Callee, Place, Typed, Types, last};
-
-const VERBS: &[&str] = &["get", "post", "put", "patch", "delete", "head", "options"];
+use crate::model::REQUEST_METHODS;
 
 /// The packages whose `select`, `insert`, `update`, `delete` and `text` build statements.
 const SQL_PACKAGES: &[&str] = &["sqlmodel", "sqlalchemy"];
@@ -110,7 +109,7 @@ fn request(flow: &mut Flow<'_, '_>, package: &str, method: &str, arguments: &[Ar
     let (verb, url) = if method == "request" || method == "stream" {
         let verb = positional(arguments, 0).map(|v| written(v).trim_matches('"').to_ascii_uppercase());
         (verb, positional(arguments, 1))
-    } else if VERBS.contains(&method) {
+    } else if REQUEST_METHODS.contains(&method) {
         (Some(method.to_ascii_uppercase()), positional(arguments, 0))
     } else {
         return;

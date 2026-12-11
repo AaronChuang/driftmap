@@ -10,21 +10,15 @@ use super::index::{FnInfo, Method};
 use super::ir::{Expr, Parameter};
 use super::text::known;
 use super::types::{Callee, Place, Ty, Typed, Types};
+use crate::model::{Entry, ROUTE_METHODS};
 
 mod register;
-
-const VERBS: &[&str] = &["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "CONNECT", "TRACE"];
 
 /// A router as far as the model follows it: the prefix of the routes registered on it, and the middleware they run.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Router {
     prefix: String,
     middleware: Vec<String>,
-}
-
-pub struct Entry {
-    pub route: String,
-    pub method: Option<String>,
 }
 
 #[derive(Default)]

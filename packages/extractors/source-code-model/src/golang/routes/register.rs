@@ -12,20 +12,20 @@ impl Walker<'_, '_, '_> {
         };
         let text = |at: usize| arguments.get(at).and_then(|a| known(self.types, &place, a));
         let upper = method.to_ascii_uppercase();
-        let (verb, path, handlers) = if VERBS.contains(&upper.as_str()) && method != "Handle" {
+        let (verb, path, handlers) = if ROUTE_METHODS.contains(&upper.as_str()) && method != "Handle" {
             (Some(upper), text(0), arguments.get(1..))
         } else {
             match method {
                 "Any" => (None, text(0), arguments.get(1..)),
                 "Method" | "MethodFunc" => (text(0).map(|m| m.to_ascii_uppercase()), text(1), arguments.get(2..)),
                 // Gin's `r.Handle("GET", path, handlers…)`
-                "Handle" if arguments.len() >= 3 && text(0).is_some_and(|m| VERBS.contains(&m.as_str())) => {
+                "Handle" if arguments.len() >= 3 && text(0).is_some_and(|m| ROUTE_METHODS.contains(&m.as_str())) => {
                     (text(0), text(1), arguments.get(2..))
                 }
                 "Handle" | "HandleFunc" => {
                     let pattern = text(0).unwrap_or_default();
                     match pattern.split_once(' ') {
-                        Some((verb, path)) if VERBS.contains(&verb) => {
+                        Some((verb, path)) if ROUTE_METHODS.contains(&verb) => {
                             (Some(verb.to_owned()), Some(path.trim().to_owned()), arguments.get(1..))
                         }
                         _ => (None, Some(pattern), arguments.get(1..)),
@@ -43,7 +43,7 @@ impl Walker<'_, '_, '_> {
             return;
         };
         let route = join(&router.prefix, &path.unwrap_or_default());
-        self.routes.entries.entry(id.clone()).or_insert(Entry { route, method: verb });
+        self.routes.entries.entry(id.clone()).or_insert(Entry::http(route, verb));
         self.routes.dependencies.entry(id).or_insert(dependencies);
     }
 

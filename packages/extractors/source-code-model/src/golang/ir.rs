@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::jvm::ir::Span;
+use crate::syntax::Span;
 
 pub struct File {
     pub path: String,

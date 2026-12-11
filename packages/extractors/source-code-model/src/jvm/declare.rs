@@ -6,26 +6,9 @@ use serde_json::{Value, json};
 
 use super::constant_of;
 use super::index::{Index, named_types};
-use super::ir::{Annotation, Expr, Field, Method, Span};
+use super::ir::{Annotation, Expr, Field, Method};
 use super::spring;
-use crate::model::Builder;
-
-/// Where a declaration starts and, for a member with code, ends: a renderer reads its text there.
-pub fn evidence(file: &str, span: Span, with_end: bool) -> Vec<Value> {
-    let mut found = vec![json!({
-        "kind": "declaration",
-        "source": file,
-        "location": {"line": span.start.0 + 1, "column": span.start.1 + 1},
-    })];
-    if with_end {
-        found.push(json!({
-            "kind": "declaration-end",
-            "source": file,
-            "location": {"line": span.end.0 + 1, "column": span.end.1 + 1},
-        }));
-    }
-    found
-}
+use crate::model::{Builder, Entry, evidence};
 
 /// Records every type and member the index holds.
 pub fn all(index: &Index<'_>, builder: &mut Builder) {
@@ -68,9 +51,9 @@ fn ty(index: &Index<'_>, builder: &mut Builder, at: usize) {
         let id = super::index::method_id(&info.qualified, method);
         self::method(index, builder, at, method, &id);
         if controller && let Some((route, verb)) = spring::route(&method.annotations, &prefix, &constants) {
-            mark(builder, &id, "http", Some((route, verb)));
+            mark(builder, &id, &Entry::http(route, verb));
         } else if spring::is_listener(&method.annotations) {
-            mark(builder, &id, "background", None);
+            mark(builder, &id, &Entry::background());
         }
         if let Some((statement, native)) = spring::query(&method.annotations, &constants) {
             builder.statement(&id, if native { "jdbc" } else { "jpa" }, statement.as_deref());
@@ -189,14 +172,9 @@ fn annotate(data: &mut Value, annotations: &[Annotation]) {
     }
 }
 
-/// Marks a member a flow starts from: a web action, with its route and method, or a listener.
-fn mark(builder: &mut Builder, id: &str, entry: &str, route: Option<(String, Option<String>)>) {
-    let Some(data) = builder.data_mut(id) else { return };
-    data.insert("entry".to_owned(), json!(entry));
-    if let Some((route, verb)) = route {
-        data.insert("route".to_owned(), json!(route));
-        if let Some(verb) = verb {
-            data.insert("httpMethod".to_owned(), json!(verb));
-        }
+/// Marks a member a flow starts from, once it is recorded.
+fn mark(builder: &mut Builder, id: &str, entry: &Entry) {
+    if let Some(data) = builder.data_mut(id) {
+        entry.mark(data);
     }
 }

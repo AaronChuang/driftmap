@@ -180,7 +180,7 @@ impl<'i, 'a> Flow<'i, 'a> {
         let member = self.member.clone();
         if let Some((owner, source)) = self.member_of(right) {
             if self.ix().types[owner].ty.kind == "enum" {
-                let written = super::spring::written(right);
+                let written = super::text::written(right);
                 self.builder.link("sets", &member, &target.id, &written, json!({"value": written}));
             } else {
                 self.builder.link("assigns", &source.id, &target.id, &member, json!({"in": member}));
