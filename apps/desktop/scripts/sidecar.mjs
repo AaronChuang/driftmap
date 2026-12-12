@@ -1,9 +1,10 @@
-// Copies the built projections CLI to where Tauri bundles it as the app's sidecar: src-tauri/binaries/projections-TRIPLE.
+// Copies the built projections CLI to where Tauri bundles it as the app's sidecar: src-tauri/binaries/projections-TRIPLE,
+// and Driftmap's own page, which the archify renderer's build makes, beside the start page: src/driftmap.
 //   node scripts/sidecar.mjs                  the host's build (packages/cli/dist/projections)
 //   node scripts/sidecar.mjs --target TRIPLE  a cross build (packages/cli/dist/TRIPLE/projections)
 // Build the CLI first, from the repository's root: npm run build.
 import {execFileSync} from 'node:child_process'
-import {chmod, copyFile, mkdir, rm, stat} from 'node:fs/promises'
+import {chmod, copyFile, cp, mkdir, rm, stat} from 'node:fs/promises'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
@@ -31,3 +32,12 @@ await rm(sidecar, {force: true})
 await copyFile(built, sidecar)
 await chmod(sidecar, 0o755)
 process.stdout.write(`Sidecar: ${path.relative(app, sidecar)}\n`)
+const page = path.join(root, 'packages/renderers/archify/driftmap/dist')
+try {
+  await stat(page)
+} catch {
+  throw new Error(`${page} is missing: build the workspace first, from the repository's root (npm run build)`)
+}
+await rm(path.join(app, 'src/driftmap'), {recursive: true, force: true})
+await cp(page, path.join(app, 'src/driftmap'), {recursive: true})
+process.stdout.write('Page: src/driftmap\n')

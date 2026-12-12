@@ -1,6 +1,6 @@
 // Where the reader is, above every diagram: back and forward (also from the keyboard), the scope from all projects down with each level's
 // neighbours a click away, what the diagram centres on, and the diagrams, each with how much of it the scope holds.
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, type ReactNode} from 'react'
 import {childrenOf, trailOf, type Child, type Scope} from './architecture.js'
 import {relativeNamespace} from './architecture-scope.js'
 import {DiagramNav, diagrams} from './diagram-nav.js'
@@ -112,6 +112,12 @@ function Trail({models, scope, centre, go}: {models: Models; scope: Scope; centr
   )
 }
 
+/** What a page that hosts the view itself puts in its scope bar: its own controls first, and its status last. */
+export interface Chrome {
+  start?: ReactNode
+  end?: ReactNode
+}
+
 /** Back or forward a place, named by where it goes. */
 function Step({place, way, models, onStep}: {place: Place | undefined; way: 'back' | 'forward'; models: Models; onStep: () => void}) {
   const words = way === 'back' ? t('上一步', 'Back') : t('下一步', 'Forward')
@@ -165,9 +171,12 @@ export function ScopeBar({
   comparing,
   counts,
   centre,
+  chrome,
   go,
   step,
 }: {
+  /** What the page around the view puts at the bar's ends (`ArchifyProps.chrome`). */
+  chrome?: Chrome | undefined
   models: Models
   state: ViewState
   comparing: boolean
@@ -179,6 +188,7 @@ export function ScopeBar({
 }) {
   return (
     <header className="ad-scopebar">
+      {chrome?.start}
       <div className="ad-where">
         <Step place={state.history.at(-1)} way="back" models={models} onStep={() => step('back')} />
         <Step place={state.future.at(-1)} way="forward" models={models} onStep={() => step('forward')} />
@@ -191,6 +201,7 @@ export function ScopeBar({
         comparing={comparing}
         database={models.database.tables.size > 0}
       />
+      {chrome?.end}
     </header>
   )
 }

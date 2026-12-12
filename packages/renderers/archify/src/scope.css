@@ -1,14 +1,21 @@
-/* The scope bar over the columns: back and forward, the trail with each level's menu, then the diagram tabs. */
+/*
+ * The scope bar over the columns, one row: back and forward and the trail with each level's menu, then the diagram
+ * tabs, which wrap under the trail only when the row is too narrow for both.
+ */
 .ad-scopebar {
   grid-column: 1 / -1;
-  display: grid;
-  gap: var(--projections-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--projections-space-1) var(--projections-space-4);
   min-width: 0;
-  padding-block-end: var(--projections-space-2);
+  padding-block-end: var(--projections-space-1);
   border-block-end: 1px solid var(--border);
 }
 .ad-where {
   display: flex;
+  flex: 1 1 20rem;
   align-items: center;
   gap: var(--projections-space-1);
   min-width: 0;
@@ -133,6 +140,7 @@
 }
 .ad-nav {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: var(--projections-space-1);
 }

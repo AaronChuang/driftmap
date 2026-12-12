@@ -42,6 +42,8 @@ export interface ViewState {
   writesTo: string | null
   /** The projects, a project or a namespace: what every diagram and list looks at, and the architecture drills into. */
   scope: Scope
+  /** Whether the lists hold every project's types, entries and tables rather than the scope's. */
+  everywhere: boolean
   children: ListFilter
   /** ERD: the table it centres on, or every table (null); undefined until chosen. */
   tableChosen: string | null | undefined
@@ -76,6 +78,7 @@ export function initialView(comparing: boolean): ViewState {
     overrides: new Map(),
     writesTo: null,
     scope: {level: 'projects'},
+    everywhere: false,
     children: unfiltered,
     tableChosen: undefined,
     tables: unfiltered,

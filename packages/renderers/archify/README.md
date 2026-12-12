@@ -21,6 +21,23 @@ ERD the tables its types map to. A link to a type or an entry outside the scope
 moves the scope to its namespace; picking something never does. Back and forward
 (‹ ›, ⌘[ and ⌘], or Alt with the arrows) step between the places visited.
 
+The structure beside the diagrams lists the projects, open along the way to the
+scope down to its namespace's types; choosing a project or namespace there makes
+it the scope, and a type opens its class diagram. Below all projects, the lists
+can hold every project's items instead of the scope's ("全部專案"). The details
+of a picked type say where it is relative to its project, and each of their
+sections folds away, remembered for the next visit.
+
+## Driftmap's own page
+
+`driftmap/` builds the same view as a page of its own (`npm run build` makes
+`driftmap/dist`), which Driftmap's desktop app shows instead of the viewer's
+page when its File menu says so. It asks the repository's viewer server, through
+the app, to extract the projection at the working tree, shows the last
+extraction meanwhile with how far the new one has got, and draws the view with
+no host frame around it: the app's way back to the repositories and the
+extraction's status sit in its scope bar.
+
 ## Change summary
 
 In a comparison the tabs start with the change summary, which the renderer opens

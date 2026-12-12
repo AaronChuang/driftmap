@@ -13,6 +13,8 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--projections-space-2);
+  /* Room for the control that hides the details, beside the close button. */
+  padding-inline-end: 1.75rem;
 }
 .ad-detail-head > div {
   min-width: 0;
@@ -202,6 +204,11 @@
   inset: 0;
   z-index: 20;
   display: grid;
+  /*
+   * One track the size of the window less the padding, so the panel's height resolves against it. An auto track grows
+   * to the whole file first, and the panel, centred in it, lands below the window.
+   */
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   padding: var(--projections-space-4);
   background: color-mix(in srgb, var(--surface) 70%, transparent);

@@ -1,0 +1,61 @@
+/* Driftmap's own page: the view fills the window, and the page's controls sit in its scope bar. */
+html,
+body,
+#root,
+.dm-page {
+  height: 100%;
+}
+.dm-back {
+  flex: none;
+  color: var(--text);
+  text-decoration: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+}
+.dm-back:hover {
+  background: var(--hover);
+}
+.dm-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.dm-status[data-problem] {
+  color: var(--pk-change-strong);
+}
+.dm-waiting {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--projections-space-3);
+  height: 100%;
+  color: var(--muted);
+  font-family: var(--font-sans, system-ui);
+}
+.dm-waiting .dm-back {
+  position: fixed;
+  inset-block-start: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-3);
+}
+.dm-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--projections-space-1) var(--projections-space-4);
+  max-width: 32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dm-parts li {
+  display: contents;
+}
+.dm-parts li[data-state='done'] {
+  color: var(--text);
+}
+.dm-parts li[data-state='failed'] {
+  color: var(--pk-change-strong);
+}

@@ -24,8 +24,12 @@
 .ad-side[hidden] {
   display: none;
 }
+/* Hiding a column: a small control at its top corner by the diagram, over the column rather than a row of its own. */
 .ad-hide {
-  align-self: flex-start;
+  position: absolute;
+  z-index: 4;
+  inset-block-start: var(--projections-space-2);
+  inset-inline-end: var(--projections-space-2);
   font: inherit;
   color: var(--muted);
   background: none;
@@ -34,8 +38,9 @@
   padding: 0 var(--projections-space-1);
   cursor: pointer;
 }
+/* Beside the details' close button. */
 .ad-hide[data-edge='end'] {
-  align-self: flex-end;
+  inset-inline-end: calc(var(--projections-space-2) + 1.75rem);
 }
 .ad-hide:hover {
   color: var(--text);

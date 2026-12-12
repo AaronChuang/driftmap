@@ -169,9 +169,9 @@ export function ArchitecturePane({
         <Notes
           texts={[
             tab.drawing ? t('繪製中…', 'Drawing…') : '',
-            drawn.rest ? t(`${drawn.rest} 個${level}併成「其他」`, `${drawn.rest} ${level} merged into "Other"`) : '',
-            drawn.thinned ? t(`省略 ${drawn.thinned} 條呼叫較少的線`, `${drawn.thinned} lines with fewer calls left out`) : '',
-            drawn.omitted ? t(`${drawn.omitted} 條線放不下`, `${drawn.omitted} lines don't fit`) : '',
+            drawn.rest ? t(`${drawn.rest} 個${level}併入「其他」`, `${drawn.rest} ${level} in "Other"`) : '',
+            drawn.thinned ? t(`省略 ${drawn.thinned} 條少用的線`, `${drawn.thinned} quiet lines left out`) : '',
+            drawn.omitted ? t(`${drawn.omitted} 條放不下`, `${drawn.omitted} lines don't fit`) : '',
           ]}
         />
       }

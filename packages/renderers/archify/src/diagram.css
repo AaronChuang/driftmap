@@ -33,8 +33,51 @@
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+/* How to use the diagram, behind an ⓘ at the bar's end that opens it over the diagram. */
 .ad-hint {
+  position: relative;
+  margin-inline-start: auto;
   color: var(--muted);
+}
+.ad-hint > summary {
+  list-style: none;
+  padding: 0 var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+}
+.ad-hint > summary::-webkit-details-marker {
+  display: none;
+}
+.ad-hint > summary:hover,
+.ad-hint[open] > summary {
+  color: var(--text);
+  background: var(--hover);
+}
+.ad-hint > p {
+  position: absolute;
+  z-index: 6;
+  inset-block-start: calc(100% + var(--projections-space-1));
+  inset-inline-end: 0;
+  width: max-content;
+  max-width: 24rem;
+  margin: 0;
+  padding: var(--projections-space-2);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+}
+/* The zoom controls float at the diagram's top end corner instead of taking a row above it. */
+.ad-float {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: var(--projections-space-2);
+  inset-inline-end: var(--projections-space-3);
+  margin: 0;
+  padding: var(--projections-space-1);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
 }
 .ad-legend {
   display: flex;
@@ -83,7 +126,6 @@
 .ad-zoom {
   display: flex;
   gap: var(--projections-space-1);
-  margin-inline-start: auto;
 }
 .ad-scroll {
   flex: 1;

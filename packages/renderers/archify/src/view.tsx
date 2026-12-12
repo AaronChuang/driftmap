@@ -1,6 +1,7 @@
 import {useMemo, useReducer, useState} from 'react'
 import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
+import type {Scope} from './architecture.js'
 import {ArchitectureList, ArchitecturePane, useArchitectureTab, type ArchitectureTab} from './architecture-tab.js'
 import {ClassList, ClassPane, useClassTab, type ClassTab} from './class-tab.js'
 import {DataflowPane, FlowList, useDataflowTab, type DataflowTab} from './dataflow-tab.js'
@@ -9,11 +10,13 @@ import {drawnSize} from './drawn.js'
 import {ErdPane, TableList, useErdTab, type ErdTab} from './erd-tab.js'
 import {SavingContext} from './export.js'
 import {FailedParts, failedParts} from './failed.js'
+import {ListReach} from './list-heading.js'
 import {Reveal, ResizeHandle, limits, usePanels, type Panels} from './panels.js'
 import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
-import {centreOf, ScopeBar, useHistoryKeys} from './scope-bar.js'
+import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
+import {StructureTree} from './structure-tree.js'
 import {summarize} from './summary.js'
 import {SummaryView} from './summary-view.js'
 import {useModels, type Models} from './view-models.js'
@@ -21,6 +24,8 @@ import {summaryDrawn} from './view-places.js'
 import {cardIn, typePlace, type Cards, type PaneCommon} from './view-shared.js'
 import {comparingChange, filtering, initialView, picking, viewReducer, type Change, type ViewState} from './view-state.js'
 import {speak, t} from './words.js'
+
+const everyProject: Scope = {level: 'projects'}
 
 /** Every tab's lists and diagram, worked out for the state shown. */
 interface Tabs {
@@ -164,7 +169,16 @@ function columnsOf(panels: Panels, detail: boolean): string {
   ].join(' ')
 }
 
-export function ArchifyView(props: RendererProps<typeof accepts>) {
+/**
+ * What the view reads of a renderer's props: a host's frame gives it all of them, and Driftmap's own page (driftmap/)
+ * these alone.
+ */
+export type ArchifyProps = Pick<
+  RendererProps<typeof accepts>,
+  'init' | 'model' | 'comparing' | 'environment' | 'viewport' | 'saveFile' | 'requestSource'
+> & {chrome?: Chrome | undefined}
+
+export function ArchifyView(props: ArchifyProps) {
   speak(props.environment.locale)
   const {comparing} = props
   const failed = useMemo(() => failedParts(props.init), [props.init])
@@ -184,8 +198,10 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     setPanels(current => ({...current, [name]: {...current[name], ...change}}))
 
   const {structure, code, database, flows} = models
-  const inside = useMemo(() => insideOf({structure}, state.scope), [structure, state.scope])
-  const tablesIn = useMemo(() => tablesInside({database}, state.scope, inside), [database, state.scope, inside])
+  // The lists' reach: the scope, or every project when the reader widens them.
+  const reach = state.everywhere ? everyProject : state.scope
+  const inside = useMemo(() => insideOf({structure}, reach), [structure, reach])
+  const tablesIn = useMemo(() => tablesInside({database}, reach, inside), [database, reach, inside])
   const counts = useMemo(() => scopeCounts(models, state.scope, comparing), [models, state.scope, comparing])
   const classes = useClassTab(code, comparing, state, inside)
   const sequence = useSequenceTab(models, comparing, state, inside)
@@ -242,6 +258,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
           comparing={comparing}
           counts={counts}
           centre={centre}
+          chrome={props.chrome}
           go={go}
           step={way => dispatch({type: way})}
         />
@@ -262,10 +279,15 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
             data-edge="start"
             onClick={() => setPanel('side', {hidden: true})}
             title={t('隱藏左側清單', 'Hide the list')}
+            aria-label={t('隱藏左側清單', 'Hide the list')}
           >
-            ‹ {t('隱藏', 'Hide')}
+            «
           </button>
           <FailedParts parts={failed} />
+          <StructureTree structure={structure} scope={state.scope} go={go} />
+          {state.scope.level !== 'projects' && state.tab !== 'architecture' && state.tab !== 'summary' ? (
+            <ListReach everywhere={state.everywhere} setEverywhere={everywhere => go(() => ({everywhere}))} />
+          ) : null}
           <SideList tabs={tabs} models={models} comparing={comparing} state={state} go={go} />
         </aside>
         <section className="ad-diagram" aria-label={diagramName} data-projections-content="">
@@ -296,8 +318,9 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
               data-edge="end"
               onClick={() => setPanel('detail', {hidden: true})}
               title={t('隱藏細節，選取保留', 'Hide the details; the selection stays')}
+              aria-label={t('隱藏細節，選取保留', 'Hide the details; the selection stays')}
             >
-              {t('隱藏', 'Hide')} ›
+              »
             </button>
             {detail}
           </div>

@@ -29,7 +29,7 @@
     "vite": "^7.1.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && vite build",
+    "build": "tsc -p tsconfig.json && vite build && vite build -c vite.driftmap.config.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "tsc -p tsconfig.test.json && node --import ./test/browser-modules.mjs --test test/*.test.mjs"
   }

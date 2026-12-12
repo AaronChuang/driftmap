@@ -4,10 +4,10 @@ import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import {entriesWriting} from './dataflow.js'
 import {TableDetail, TypeDetail, type DetailLinks} from './detail.js'
+import {projectLabel, relativeNamespace} from './architecture-scope.js'
 import type {Type} from './model.js'
 import {entriesThrough} from './sequence.js'
 import type {Models} from './view-models.js'
-import {typePlace} from './view-shared.js'
 import {following, picking, showingClass, showingEntry, showingTable, type Change, type ViewState} from './view-state.js'
 
 /** What the shown diagrams centre on, which a link to the same place leaves out. */
@@ -18,11 +18,14 @@ export interface Shown {
   table: string | null
 }
 
-/** Where a type is: its project (for a C# one) and its namespace. */
-function placeLine(type: Type): string | undefined {
-  const project = typeof type.data.project === 'string' && type.data.project.endsWith('.csproj') ? typePlace(type) : ''
-  const namespace = typeof type.data.namespace === 'string' ? type.data.namespace : ''
-  return [project, namespace].filter(Boolean).join(' · ') || undefined
+/** Where a type is: its namespace relative to its project, then the project; whole, its namespace and project file. */
+function placeOf({structure}: Models, type: Type): {short: string; whole: string} | undefined {
+  const info = structure.types.get(type.id)
+  if (!info) return undefined
+  return {
+    short: `${relativeNamespace(info.project, info.namespace)} · ${projectLabel(info.project)}`,
+    whole: `${info.namespace} · ${info.project}`,
+  }
 }
 
 /** The links from a type's details to the diagrams that show it, each absent where it would show the same place. */
@@ -85,7 +88,7 @@ export function SideDetail({
       <TypeDetail
         type={type}
         comparing={comparing}
-        place={placeLine(type)}
+        place={placeOf(models, type)}
         entries={through?.get(type.id) ?? []}
         member={state.pickedMember}
         onMember={member => go(() => ({pickedMember: member}))}

@@ -81,3 +81,17 @@ export function WritesFilter({
     </label>
   )
 }
+
+/** Whether the list beside a diagram holds the scope's items or every project's, below all projects. */
+export function ListReach({everywhere, setEverywhere}: {everywhere: boolean; setEverywhere: (everywhere: boolean) => void}) {
+  return (
+    <div className="ad-scope ad-reach" role="group" aria-label={t('清單列出哪些', 'What the list holds')}>
+      <button type="button" aria-pressed={!everywhere} onClick={() => setEverywhere(false)}>
+        {t('這個範圍', 'This scope')}
+      </button>
+      <button type="button" aria-pressed={everywhere} onClick={() => setEverywhere(true)}>
+        {t('全部專案', 'All projects')}
+      </button>
+    </div>
+  )
+}

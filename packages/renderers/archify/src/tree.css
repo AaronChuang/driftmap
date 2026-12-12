@@ -1,0 +1,85 @@
+/*
+ * The structure tree over the list beside the diagram: as tall as it needs, at most about two fifths of the window,
+ * scrolling within that. The height is on the list itself, since a details element doesn't lay out as a flex box in
+ * every engine, so a limit on it leaves the list running over what follows.
+ */
+.ad-tree {
+  flex: none;
+  min-height: 0;
+  border-block-end: 1px solid var(--border);
+  padding-block-end: var(--projections-space-2);
+}
+.ad-tree > summary {
+  color: var(--muted);
+  font-weight: var(--projections-font-weight-semibold);
+  cursor: pointer;
+}
+.ad-tree > ul {
+  max-height: min(40vh, 24rem);
+  overflow: auto;
+}
+.ad-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-tree-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+}
+.ad-tree-row:hover {
+  background: var(--hover);
+}
+.ad-tree-row[data-current] {
+  background: var(--accent-soft);
+}
+.ad-tree-toggle {
+  flex: none;
+  width: 1.25rem;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ad-tree-name {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: none;
+  border: none;
+  padding: var(--projections-space-1) 0;
+  cursor: pointer;
+}
+.ad-tree-name[aria-current='location'] {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-tree-count {
+  flex: none;
+  color: var(--muted);
+  padding-inline-end: var(--projections-space-1);
+}
+.ad-tree-prefix {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Whether the list holds the scope's items or every project's. */
+.ad-reach {
+  flex: none;
+}
+/* A folding section of the details: its heading opens and closes it. */
+.ad-fold > summary {
+  cursor: pointer;
+}
+.ad-detail-name .ad-detail-kind {
+  font-family: var(--font-sans, inherit);
+  font-weight: normal;
+}

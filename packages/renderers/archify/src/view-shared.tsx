@@ -48,16 +48,14 @@ export function EntryRow({entry, chosen, onChoose}: {entry: Entry; chosen: boole
   )
 }
 
-/** Notes beside a diagram's controls: what it left out or folded. */
+/** Notes beside a diagram's controls, what it left out or folded, as one short line. */
 export function Notes({texts}: {texts: readonly string[]}) {
+  const said = texts.filter(Boolean)
+  if (!said.length) return null
   return (
-    <>
-      {texts.filter(Boolean).map(text => (
-        <span key={text} className="ad-note">
-          {text}
-        </span>
-      ))}
-    </>
+    <span className="ad-note" title={said.join('\n')}>
+      {said.join(' · ')}
+    </span>
   )
 }
 

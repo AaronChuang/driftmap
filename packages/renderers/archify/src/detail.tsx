@@ -4,6 +4,7 @@ import type {accepts} from './accepts.js'
 import type {Member, Type} from './model.js'
 import type {Entry} from './sequence.js'
 import {detailListFirst} from './constants.js'
+import {Fold} from './detail-fold.js'
 import {changeWords, listToggle} from './detail-words.js'
 import {locatedOf} from './source.js'
 import {FileView} from './file.js'
@@ -47,7 +48,8 @@ export function TypeDetail({
 }: {
   type: Type
   comparing: boolean
-  place: string | undefined
+  /** Where it is, short (its namespace relative to its project) and whole. */
+  place: {short: string; whole: string} | undefined
   /** The entries whose flow reaches the type. */
   entries: readonly Entry[]
   member: string | null
@@ -71,20 +73,20 @@ export function TypeDetail({
     <aside className="ad-detail" aria-label={t(`${type.label} 的細節`, `Details of ${type.label}`)}>
       <div className="ad-detail-head">
         <div>
-          <p className="ad-detail-kind">
-            {[
-              typeof type.data.typeKind === 'string' ? type.data.typeKind : t('型別', 'type'),
-              comparing && type.status !== 'unchanged' ? changeWords()[type.status] : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
           <h2 className="ad-detail-name" title={type.label}>
+            <span className="ad-detail-kind">
+              {[
+                typeof type.data.typeKind === 'string' ? type.data.typeKind : t('型別', 'type'),
+                comparing && type.status !== 'unchanged' ? changeWords()[type.status] : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>{' '}
             <Name text={type.label} />
           </h2>
           {place ? (
-            <p className="ad-detail-place" title={place}>
-              {place}
+            <p className="ad-detail-place" title={place.whole}>
+              {place.short}
             </p>
           ) : null}
         </div>
@@ -94,8 +96,7 @@ export function TypeDetail({
       </div>
 
       {located ? (
-        <section aria-label={t('原始碼', 'Source')}>
-          <p className="ad-detail-heading">{t('原始碼', 'Source')}</p>
+        <Fold name="source" label={t('原始碼', 'Source')} heading={t('原始碼', 'Source')}>
           <div className="ad-detail-links">
             <button type="button" onClick={() => setFileOf(type.id)}>
               <span>{comparing ? t('看整個檔案的前後差異', 'The whole file, before and after') : t('看整個檔案', 'The whole file')}</span>
@@ -104,14 +105,13 @@ export function TypeDetail({
               </span>
             </button>
           </div>
-        </section>
+        </Fold>
       ) : null}
       {fileOf === type.id ? (
         <FileView type={type} comparing={comparing} requestSource={requestSource} onClose={() => setFileOf(null)} />
       ) : null}
 
-      <section aria-label={t('在其他圖查看', 'In other diagrams')}>
-        <p className="ad-detail-heading">{t('在其他圖查看', 'In other diagrams')}</p>
+      <Fold name="diagrams" label={t('在其他圖查看', 'In other diagrams')} heading={t('在其他圖查看', 'In other diagrams')}>
         <div className="ad-detail-links">
           {links.focus ? (
             <button type="button" onClick={links.focus}>
@@ -134,11 +134,15 @@ export function TypeDetail({
             </button>
           ))}
         </div>
+      </Fold>
+
+      <Fold
+        name="entries"
+        label={t('經過它的入口', 'Entries through it')}
+        heading={`${t('經過它的入口', 'Entries through it')} (${entries.length})`}
+      >
         {entries.length ? (
           <>
-            <p className="ad-detail-sub">
-              {t('經過它的入口', 'Entries through it')} ({entries.length})
-            </p>
             <ul className="ad-detail-list">
               {listedEntries.map(entry => (
                 <li key={entry.id}>
@@ -160,13 +164,13 @@ export function TypeDetail({
         ) : (
           <p className="ad-detail-sub">{t('沒有入口的流程經過它。', "No entry's flow passes through it.")}</p>
         )}
-      </section>
+      </Fold>
 
-      <section aria-label={t('成員', 'Members')}>
-        <p className="ad-detail-heading">
-          {t('成員', 'Members')} ({type.members.length}
-          {changed ? t(`，${changed} 個有變更`, `, ${changed} changed`) : ''})
-        </p>
+      <Fold
+        name="members"
+        label={t('成員', 'Members')}
+        heading={`${t('成員', 'Members')} (${type.members.length}${changed ? t(`，${changed} 個有變更`, `, ${changed} changed`) : ''})`}
+      >
         {members.length ? (
           <ul className="ad-detail-list ad-detail-members">
             {members.map(each => (
@@ -188,7 +192,7 @@ export function TypeDetail({
         ) : (
           <p className="ad-detail-sub">{t('沒有成員。', 'No members.')}</p>
         )}
-      </section>
+      </Fold>
 
       {shown ? (
         <MemberSource member={shown} comparing={comparing} requestSource={requestSource} sequence={links.sequence?.(shown.id)} />

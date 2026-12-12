@@ -37,7 +37,7 @@ export interface DiagramPaneProps {
   edges: readonly {from: string; to: string}[]
   /** The card a new diagram is scrolled to, centred; else it opens at its top left. */
   centre?: string | undefined
-  /** The controls before the hint, the hint, and the legend after it. */
+  /** The controls and the legend in the bar over the diagram, and how to use it behind the bar's ⓘ. */
   controls?: ReactNode
   hint: string
   legend?: ReactNode
@@ -136,12 +136,19 @@ export function DiagramPane({rendered, edges, centre, controls, hint, legend, ac
     <>
       <div className="ad-toolbar">
         {controls}
-        <span className="ad-hint">{hint}</span>
         {legend}
-        <ZoomControls zoom={zoom} minimap={minimap} onMinimap={setMinimap} saving={saving} />
+        <details className="ad-hint">
+          <summary aria-label={t('怎麼操作這張圖', 'How to use this diagram')} title={hint}>
+            ⓘ
+          </summary>
+          <p>{hint}</p>
+        </details>
       </div>
       <div className="ad-scroll-frame">
         <RouteBar tracing={tracing} route={route} onCancel={() => setTracing(null)} onClear={() => setRoute(null)} />
+        <div className="ad-toolbar ad-float">
+          <ZoomControls zoom={zoom} minimap={minimap} onMinimap={setMinimap} saving={saving} />
+        </div>
         <div
           className="ad-scroll"
           ref={scroller}

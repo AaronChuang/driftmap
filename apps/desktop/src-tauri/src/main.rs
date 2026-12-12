@@ -5,6 +5,7 @@
 mod cache;
 mod environment;
 mod language;
+mod page;
 mod recent;
 mod setup;
 mod viewer;
@@ -46,13 +47,15 @@ fn main() {
         .manage(viewer::Viewer::default())
         .manage(Shown::default())
         .manage(StartPage::default())
+        .manage(page::Server::default())
         .invoke_handler(tauri::generate_handler![
             choose_repository,
             open_repository,
             recent_repositories,
             save_file,
             current_language,
-            note_start_page
+            note_start_page,
+            page::viewer_api
         ])
         .setup(|app| {
             language::load(app.handle());
@@ -84,6 +87,7 @@ fn main() {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move { report(&app, rewrite(&app).await) });
             }
+            "own-page" => choose_own_page(app),
             "language-zh" => choose_language(app, Language::Chinese),
             "language-en" => choose_language(app, Language::English),
             _ => {}
@@ -106,6 +110,9 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .accelerator("CmdOrCtrl+Shift+O")
         .build(app)?;
     let rewrite = MenuItemBuilder::with_id("rewrite", text("重新產生這個專案的設定…", "Set Up This Repository Again…")).build(app)?;
+    let own = CheckMenuItemBuilder::with_id("own-page", text("用 Driftmap 自己的頁面顯示（實驗）", "Show on Driftmap's Own Page (Experimental)"))
+        .checked(page::chosen())
+        .build(app)?;
     let chinese = language::chinese();
     let zh = CheckMenuItemBuilder::with_id("language-zh", "繁體中文")
         .checked(chinese)
@@ -122,6 +129,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .item(&open)
         .item(&start)
         .item(&rewrite)
+        .item(&own)
         .separator()
         .close_window_with_text(text("關閉視窗", "Close Window"))
         .build()?;
@@ -147,7 +155,7 @@ fn choose_language(app: &AppHandle, chosen: Language) {
     let _ = app.emit("language", chosen.tag());
     let Some(window) = app.get_webview_window("main") else { return };
     if let Ok(url) = window.url()
-        && url.host_str() == Some("127.0.0.1")
+        && (url.host_str() == Some("127.0.0.1") || page::is_own(&url))
     {
         let _ = window.navigate(localized(url));
     }
@@ -181,9 +189,28 @@ fn current_language() -> &'static str {
     language::current().tag()
 }
 
+/// Where the window shows the open repository (`page::address`), if one is open.
+fn shown_address(app: &AppHandle) -> Option<Url> {
+    let opened = app.state::<page::Server>().opened()?;
+    let start = app.state::<StartPage>().0.lock().expect("start page lock").clone();
+    Some(page::address(&opened, start.as_ref()))
+}
+
+/// Turns Driftmap's own page on or off, and shows the open repository on the page now chosen.
+fn choose_own_page(app: &AppHandle) {
+    page::choose(!page::chosen());
+    if let Ok(menu) = menu(app) {
+        let _ = app.set_menu(menu);
+    }
+    if let (Some(window), Some(url)) = (app.get_webview_window("main"), shown_address(app)) {
+        let _ = window.navigate(localized(url));
+    }
+}
+
 /// Stops the viewer and shows the start page.
 fn show_start(app: &AppHandle) {
     app.state::<viewer::Viewer>().stop();
+    app.state::<page::Server>().clear();
     app.state::<Shown>().0.lock().expect("shown lock").take();
     let page = app.state::<StartPage>().0.lock().expect("start page lock").clone();
     if let (Some(window), Some(page)) = (app.get_webview_window("main"), page) {
@@ -263,8 +290,9 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
     let url = app.state::<viewer::Viewer>().start(app, &root, projection.as_deref()).await?;
     *app.state::<Shown>().0.lock().expect("shown lock") = Some(root.clone());
     let url = Url::parse(&url).map_err(|error| format!("The viewer gave an invalid address {url}: {error}"))?;
+    app.state::<page::Server>().set(url, projection);
     let window = app.get_webview_window("main").ok_or("The main window is missing")?;
-    window.navigate(localized(url)).map_err(|error| error.to_string())?;
+    window.navigate(localized(shown_address(app).ok_or("No repository is open")?)).map_err(|error| error.to_string())?;
     let name = root
         .file_name()
         .map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());
