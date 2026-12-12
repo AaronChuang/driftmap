@@ -4,14 +4,15 @@ import {renderClassDiagram} from './archify/render.js'
 import {classLines, Legend} from './legend.js'
 import {ListHeading} from './list-heading.js'
 import {focusDiagram, typesOf, type Model} from './model.js'
+import type {Inside} from './scope.js'
 import {Name} from './name.js'
 import {DiagramPane} from './pane.js'
 import {changeNote, itemChange, typePlace, type PaneCommon} from './view-shared.js'
 import {choosing, filtered, filtering, type Change, type ViewState} from './view-state.js'
 import {t} from './words.js'
 
-export function useClassTab(code: Model, comparing: boolean, state: ViewState) {
-  const types = useMemo(() => typesOf(code, comparing), [code, comparing])
+export function useClassTab(code: Model, comparing: boolean, state: ViewState, inside: Inside) {
+  const types = useMemo(() => typesOf(code, comparing).filter(type => inside(type.id)), [code, comparing, inside])
   const changed = comparing ? types.filter(type => type.changed).length : 0
   const unused = useMemo(() => types.filter(type => code.unusedTypes.has(type.id)).length, [types, code])
   const listed = useMemo(
@@ -23,7 +24,8 @@ export function useClassTab(code: Model, comparing: boolean, state: ViewState) {
       ),
     [types, state.onlyUnused, state.types, code, changed],
   )
-  const focus = (state.chosen && code.types.has(state.chosen) ? state.chosen : listed[0]?.id) ?? null
+  // A focus the scope has moved away from gives way to the scope's first type.
+  const focus = (state.chosen && code.types.has(state.chosen) && inside(state.chosen) ? state.chosen : listed[0]?.id) ?? null
   const {tab, allMembers, dimUnused} = state
   const drawn = useMemo(() => {
     if (tab !== 'class' || !focus) return undefined
@@ -110,7 +112,6 @@ export function ClassPane({
   tab,
   state,
   go,
-  back,
   comparing,
   cards,
 }: {tab: ClassTab; state: ViewState; go: (change: Change) => void} & PaneCommon) {
@@ -119,7 +120,6 @@ export function ClassPane({
   const unusedShown = drawn.unused > 0
   return (
     <DiagramPane
-      back={back}
       rendered={drawn.rendered}
       edges={drawn.diagram.relationships}
       centre="t0"

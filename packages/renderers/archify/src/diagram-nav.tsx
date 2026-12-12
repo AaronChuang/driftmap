@@ -1,8 +1,8 @@
+import type {Count} from './scope.js'
 import type {Tab} from './view-state.js'
-import {noChanges} from './view-shared.js'
 import {t} from './words.js'
 
-/** The diagrams the side navigation offers, in its order, with what each shows. */
+/** The diagrams the tabs offer, in their order, with what each shows. */
 export const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
   {
     tab: 'summary',
@@ -58,39 +58,51 @@ export const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
   },
 ]
 
-/** The side navigation between diagrams; in a comparison each says how much of it changed. */
+/** The tabs between diagrams, each with how many of what it lists the scope holds and, in a comparison, changed. */
 export function DiagramNav({
   tab,
   setTab,
-  changes,
+  counts,
+  comparing,
   database,
 }: {
   tab: Tab
   setTab: (tab: Tab) => void
-  /** In a comparison, how much of each diagram changed; the summary is offered only then. */
-  changes: Partial<Record<Tab, string>> | undefined
+  counts: Partial<Record<Tab, Count>>
+  /** Whether two versions are compared; the summary is offered only then. */
+  comparing: boolean
   /** Whether the model has tables, which the ERD and data flows need. */
   database: boolean
 }) {
   return (
-    <div className="ad-nav" role="tablist" aria-label={t('圖', 'Diagrams')} aria-orientation="vertical">
+    <div className="ad-nav" role="tablist" aria-label={t('圖', 'Diagrams')}>
       {diagrams
-        .filter(each => (database || (each.tab !== 'erd' && each.tab !== 'dataflow')) && (changes !== undefined || each.tab !== 'summary'))
-        .map(each => (
-          <button key={each.tab} type="button" role="tab" aria-selected={tab === each.tab} onClick={() => setTab(each.tab)}>
-            <span className="ad-nav-label">{each.label}</span>
-            {changes?.[each.tab] ? (
-              <span
-                className="ad-nav-count"
-                data-none={changes[each.tab] === noChanges() ? '' : undefined}
-                data-change-hue={changes[each.tab] === noChanges() ? undefined : 'modified'}
-              >
-                {changes[each.tab]}
-              </span>
-            ) : null}
-            <span className="ad-nav-detail">{each.detail}</span>
-          </button>
-        ))}
+        .filter(each => (database || (each.tab !== 'erd' && each.tab !== 'dataflow')) && (comparing || each.tab !== 'summary'))
+        .map(each => {
+          const count = counts[each.tab]
+          return (
+            <button
+              key={each.tab}
+              type="button"
+              role="tab"
+              aria-selected={tab === each.tab}
+              title={each.detail}
+              onClick={() => setTab(each.tab)}
+            >
+              <span className="ad-nav-label">{each.label}</span>
+              {count ? <span className="ad-nav-count">{count.total}</span> : null}
+              {count && count.changed > 0 ? (
+                <span
+                  className="ad-nav-changed"
+                  data-change-hue="modified"
+                  title={t(`${count.changed} 個有變更`, `${count.changed} changed`)}
+                >
+                  ~{count.changed}
+                </span>
+              ) : null}
+            </button>
+          )
+        })}
     </div>
   )
 }

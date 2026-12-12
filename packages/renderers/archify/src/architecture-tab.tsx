@@ -1,6 +1,6 @@
 // The architecture diagram's tab: where it is drilled into, what that holds, and its diagram.
 import {useEffect, useMemo, useState} from 'react'
-import {childrenOf, trailOf, type ArchitectureModel, type Drill, type FoldedPart, type Scope} from './architecture.js'
+import {childrenOf, type ArchitectureModel, type Drill, type FoldedPart, type Scope} from './architecture.js'
 import {drawArchitecture, drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
 import {architectureLines, Legend} from './legend.js'
 import {ListHeading} from './list-heading.js'
@@ -76,7 +76,7 @@ export function levelWords(scope: Scope): string {
   return t('型別', 'types')
 }
 
-/** The breadcrumb down to the scope, and the projects, namespaces or types it holds. */
+/** The projects, namespaces or types the scope holds. */
 export function ArchitectureList({
   tab,
   comparing,
@@ -91,19 +91,6 @@ export function ArchitectureList({
   const level = levelWords(state.scope)
   return (
     <nav className="ad-types" aria-label={level}>
-      <ol className="ad-trail" aria-label={t('位置', 'Location')}>
-        {trailOf(state.scope).map((step, index, all) => (
-          <li key={step.label}>
-            {index < all.length - 1 ? (
-              <button type="button" onClick={() => go(following({scope: step.scope}))}>
-                {step.label}
-              </button>
-            ) : (
-              <span aria-current="location">{step.label}</span>
-            )}
-          </li>
-        ))}
-      </ol>
       <ListHeading
         comparing={comparing}
         changed={tab.changed}
@@ -150,12 +137,11 @@ function drillName(drill: Drill | undefined, cards: Cards): {name: string; detai
   return drill.scope.level === 'project' ? {name: drill.scope.project} : undefined
 }
 
-/** The architecture diagram of the scope, with the way up and what it left out. */
+/** The architecture diagram of the scope, with what it left out. */
 export function ArchitecturePane({
   tab,
   state,
   go,
-  back,
   comparing,
   cards,
 }: {tab: ArchitectureTab; state: ViewState; go: (change: Change) => void} & PaneCommon) {
@@ -168,10 +154,8 @@ export function ArchitecturePane({
     )
   }
   const level = levelWords(state.scope)
-  const up = trailOf(state.scope).slice(0, -1).at(-1)
   return (
     <DiagramPane
-      back={back}
       rendered={drawn.rendered}
       edges={drawn.diagram.connections}
       view={tab.view}
@@ -182,21 +166,14 @@ export function ArchitecturePane({
       }}
       nameOf={card => drillName(drawn.drill.get(card), cards)}
       controls={
-        <>
-          {up ? (
-            <button type="button" onClick={() => go(following({scope: up.scope}))} title={t('回到上一層', 'Up a level')}>
-              ← {up.label}
-            </button>
-          ) : null}
-          <Notes
-            texts={[
-              tab.drawing ? t('繪製中…', 'Drawing…') : '',
-              drawn.rest ? t(`${drawn.rest} 個${level}併成「其他」`, `${drawn.rest} ${level} merged into "Other"`) : '',
-              drawn.thinned ? t(`省略 ${drawn.thinned} 條呼叫較少的線`, `${drawn.thinned} lines with fewer calls left out`) : '',
-              drawn.omitted ? t(`${drawn.omitted} 條線放不下`, `${drawn.omitted} lines don't fit`) : '',
-            ]}
-          />
-        </>
+        <Notes
+          texts={[
+            tab.drawing ? t('繪製中…', 'Drawing…') : '',
+            drawn.rest ? t(`${drawn.rest} 個${level}併成「其他」`, `${drawn.rest} ${level} merged into "Other"`) : '',
+            drawn.thinned ? t(`省略 ${drawn.thinned} 條呼叫較少的線`, `${drawn.thinned} lines with fewer calls left out`) : '',
+            drawn.omitted ? t(`${drawn.omitted} 條線放不下`, `${drawn.omitted} lines don't fit`) : '',
+          ]}
+        />
       }
       hint={t(
         '點元件畫出它的所有線，也可以往下一層或到類別圖查看',

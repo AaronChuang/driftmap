@@ -165,6 +165,13 @@ export function selectionDetails(viewer: boolean): 'card' | 'none' {
 }
 
 /** The projection's view of the presented pair (or one extraction), its selection shown as its frame says (`selectionDetails`). */
+
+/**
+ * Whether the renderer says how much its own view holds, so the summary bar's totals of the whole model would only
+ * crowd the foot: Driftmap's architecture renderer counts what its scope holds above its diagrams.
+ */
+const ownsSummary = (renderer: string | {bundle: string}) => (typeof renderer === 'string' ? renderer : renderer.bundle) === 'archify'
+
 export function PresentedView({
   View,
   subject,
@@ -253,6 +260,7 @@ export function PresentedView({
         {...(verification ? {verification} : {})}
         details={details}
         evidence={evidence}
+        {...(ownsSummary(document.projection.renderer) ? {features: {summary: false}} : {})}
         controllerRef={controllers.set}
         {...(running !== undefined ? {running} : {})}
         {...(toolbarStart !== undefined && subject.mode !== 'comparison' ? {toolbarStart} : {})}

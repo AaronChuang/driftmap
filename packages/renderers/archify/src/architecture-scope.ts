@@ -35,6 +35,17 @@ export function namespaceLabel(namespace: string): string {
   return `…${separator}${parts.slice(-namespaceLabelParts).join(separator)}`
 }
 
+/**
+ * A namespace by what it adds to its project's name: `Shop.Api.Services` in `Shop.Api` reads `Services`, `web/src/app`
+ * in `web` reads `src/app`; one that doesn't start with it by its last two parts.
+ */
+export function relativeNamespace(project: string, namespace: string): string {
+  const prefix = projectLabel(project)
+  const rest = namespace.slice(prefix.length)
+  if (namespace.startsWith(prefix) && /^[./]./u.test(rest)) return rest.slice(1)
+  return namespaceLabel(namespace)
+}
+
 /** A component's box as `key` names it at `scope`: its kind, label, where it leads, and whether it is inner. */
 export function describe(model: ArchitectureModel, scope: Scope, key: string, type?: string): Omit<Component, 'changed' | 'size'> {
   if (key === 'database') return {key, type: 'database', label: t('資料庫', 'Database'), inner: false}

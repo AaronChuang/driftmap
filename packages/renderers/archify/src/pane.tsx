@@ -37,8 +37,6 @@ export interface DiagramPaneProps {
   edges: readonly {from: string; to: string}[]
   /** The card a new diagram is scrolled to, centred; else it opens at its top left. */
   centre?: string | undefined
-  /** The way back to the last place, first in the toolbar. */
-  back?: ReactNode
   /** The controls before the hint, the hint, and the legend after it. */
   controls?: ReactNode
   hint: string
@@ -61,20 +59,7 @@ export interface DiagramPaneProps {
  * than the view. A click on a card highlights it and its lines and floats its actions beside it: zooming in on it and
  * its neighbours, and tracing the way from it to another card.
  */
-export function DiagramPane({
-  rendered,
-  edges,
-  centre,
-  back,
-  controls,
-  hint,
-  legend,
-  actions,
-  select,
-  onPick,
-  nameOf,
-  view,
-}: DiagramPaneProps) {
+export function DiagramPane({rendered, edges, centre, controls, hint, legend, actions, select, onPick, nameOf, view}: DiagramPaneProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
   const [selected, setSelected] = useState<string | null>(select ?? null)
@@ -150,7 +135,6 @@ export function DiagramPane({
   return (
     <>
       <div className="ad-toolbar">
-        {back}
         {controls}
         <span className="ad-hint">{hint}</span>
         {legend}

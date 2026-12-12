@@ -96,7 +96,7 @@ test('a namespace: its types, each leading to its class diagram', () => {
   )
   assert.deepEqual(
     trailOf({level: 'namespace', project: web, namespace: 'Web.Services'}).map(each => each.label),
-    ['全部專案', 'Web', 'Web.Services'],
+    ['全部專案', 'Web', 'Services'],
   )
 })
 

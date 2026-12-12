@@ -1,22 +1,23 @@
-import {useMemo, useReducer, useState, type ReactNode} from 'react'
+import {useMemo, useReducer, useState} from 'react'
 import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
-import {childrenOf} from './architecture.js'
 import {ArchitectureList, ArchitecturePane, useArchitectureTab, type ArchitectureTab} from './architecture-tab.js'
 import {ClassList, ClassPane, useClassTab, type ClassTab} from './class-tab.js'
 import {DataflowPane, FlowList, useDataflowTab, type DataflowTab} from './dataflow-tab.js'
-import {DiagramNav, diagrams} from './diagram-nav.js'
+import {diagrams} from './diagram-nav.js'
 import {drawnSize} from './drawn.js'
 import {ErdPane, TableList, useErdTab, type ErdTab} from './erd-tab.js'
 import {SavingContext} from './export.js'
 import {FailedParts, failedParts} from './failed.js'
 import {Reveal, ResizeHandle, limits, usePanels, type Panels} from './panels.js'
+import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
+import {centreOf, ScopeBar, useHistoryKeys} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
 import {summarize} from './summary.js'
 import {SummaryView} from './summary-view.js'
 import {useModels, type Models} from './view-models.js'
-import {describePlace, navChanges, summaryDrawn} from './view-places.js'
+import {summaryDrawn} from './view-places.js'
 import {cardIn, typePlace, type Cards, type PaneCommon} from './view-shared.js'
 import {comparingChange, filtering, initialView, picking, viewReducer, type Change, type ViewState} from './view-state.js'
 import {speak, t} from './words.js'
@@ -102,7 +103,7 @@ function SideList({
     case 'architecture':
       return <ArchitectureList tab={tabs.architecture} comparing={comparing} state={state} go={go} />
     case 'sequence':
-      return <EntryList tab={tabs.sequence} entries={models.flows.entries} comparing={comparing} state={state} go={go} filter={filter} />
+      return <EntryList tab={tabs.sequence} comparing={comparing} state={state} go={go} filter={filter} />
     case 'erd':
       return <TableList tab={tabs.erd} comparing={comparing} state={state} go={go} />
     case 'dataflow':
@@ -140,7 +141,7 @@ function DiagramArea({
 }) {
   switch (state.tab) {
     case 'summary':
-      return summary ? <SummaryView summary={summary} back={common.back} links={summaryLinks(go)} /> : null
+      return summary ? <SummaryView summary={summary} links={summaryLinks(go)} /> : null
     case 'class':
       return <ClassPane tab={tabs.classes} state={state} go={go} {...common} />
     case 'sequence':
@@ -170,7 +171,8 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const height = viewHeight(useFrameSizing(), props.viewport)
   const models = useModels(props.model, comparing)
   const [state, dispatch] = useReducer(viewReducer, comparing, initialView)
-  const go = (change: Change) => dispatch({type: 'change', change})
+  const go = (change: Change) => dispatch({type: 'change', change: keepingInScope(models, change)})
+  useHistoryKeys(dispatch)
   // A comparison opens on its summary; the summary goes when the comparison does.
   const [comparedFor, setComparedFor] = useState(comparing)
   if (comparedFor !== comparing) {
@@ -181,17 +183,16 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
   const setPanel = (name: 'side' | 'detail', change: Partial<{width: number; hidden: boolean}>) =>
     setPanels(current => ({...current, [name]: {...current[name], ...change}}))
 
-  const classes = useClassTab(models.code, comparing, state)
-  const sequence = useSequenceTab(models, comparing, state)
-  const architecture = useArchitectureTab(models.structure, comparing, state)
-  const erd = useErdTab(models.database, comparing, state)
-  const dataflow = useDataflowTab(models, comparing, state, sequence.listed)
-  const tabs: Tabs = {classes, sequence, architecture, erd, dataflow}
   const {structure, code, database, flows} = models
-  const changedProjects = useMemo(
-    () => (comparing ? childrenOf(structure, {level: 'projects'}, comparing).filter(child => child.changed).length : 0),
-    [structure, comparing],
-  )
+  const inside = useMemo(() => insideOf({structure}, state.scope), [structure, state.scope])
+  const tablesIn = useMemo(() => tablesInside({database}, state.scope, inside), [database, state.scope, inside])
+  const counts = useMemo(() => scopeCounts(models, state.scope, comparing), [models, state.scope, comparing])
+  const classes = useClassTab(code, comparing, state, inside)
+  const sequence = useSequenceTab(models, comparing, state, inside)
+  const architecture = useArchitectureTab(structure, comparing, state)
+  const erd = useErdTab(database, comparing, state, tablesIn)
+  const dataflow = useDataflowTab(models, comparing, state, sequence.listed, inside)
+  const tabs: Tabs = {classes, sequence, architecture, erd, dataflow}
   const showsSummary = state.tab === 'summary' && comparing
   const summary = useMemo(
     () => (showsSummary ? summarize(code, structure, database, flows) : undefined),
@@ -205,7 +206,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
     [props.saveFile, props.init.projection.title, diagramName],
   )
 
-  if (!classes.types.length) {
+  if (!code.types.size) {
     return (
       <div className="ad-empty" data-projections-content="">
         {t(
@@ -216,12 +217,6 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       </div>
     )
   }
-  const previous = state.history.at(-1)
-  const back: ReactNode = previous ? (
-    <button type="button" className="ad-back" onClick={() => dispatch({type: 'back'})} title={t('回到上一個畫面', 'Back')}>
-      ← {describePlace(models, previous, diagrams.find(each => each.tab === previous.tab)?.label ?? '')}
-    </button>
-  ) : null
   const picksSomething = state.picked !== null && (code.types.has(state.picked) || database.tables.has(state.picked))
   const detail = picksSomething ? (
     <SideDetail
@@ -233,12 +228,23 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
       requestSource={props.requestSource}
     />
   ) : null
-  const changes = comparing
-    ? navChanges({projects: changedProjects, types: classes.changed, entries: sequence.changed, tables: erd.changed})
-    : undefined
+  const centre = centreOf(models, state, {
+    chosen: classes.focus,
+    entryChosen: state.tab === 'dataflow' ? dataflow.entry : sequence.entry,
+    tableChosen: erd.focus,
+  })
   return (
     <SavingContext value={saving}>
       <div className="ad-view" style={{height, gridTemplateColumns: columnsOf(panels, detail !== null)}}>
+        <ScopeBar
+          models={models}
+          state={state}
+          comparing={comparing}
+          counts={counts}
+          centre={centre}
+          go={go}
+          step={way => dispatch({type: way})}
+        />
         {panels.side.hidden ? (
           <Reveal edge="start" label={t('顯示左側清單', 'Show the list')} onShow={() => setPanel('side', {hidden: false})} />
         ) : null}
@@ -260,7 +266,6 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
             ‹ {t('隱藏', 'Hide')}
           </button>
           <FailedParts parts={failed} />
-          <DiagramNav tab={state.tab} setTab={tab => go(() => ({tab}))} changes={changes} database={database.tables.size > 0} />
           <SideList tabs={tabs} models={models} comparing={comparing} state={state} go={go} />
         </aside>
         <section className="ad-diagram" aria-label={diagramName} data-projections-content="">
@@ -270,7 +275,7 @@ export function ArchifyView(props: RendererProps<typeof accepts>) {
             summary={summary}
             state={state}
             go={go}
-            common={{back, comparing, cards: cardsOf(models, state, go)}}
+            common={{comparing, cards: cardsOf(models, state, go)}}
           />
         </section>
         {detail && panels.detail.hidden ? (

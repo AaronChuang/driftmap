@@ -5,16 +5,18 @@ import {entriesWritingTable} from './dataflow.js'
 import {Legend, sequenceLines} from './legend.js'
 import {ListHeading, WritesFilter} from './list-heading.js'
 import {Name} from './name.js'
+import type {Inside} from './scope.js'
 import {DiagramPane} from './pane.js'
 import {ParticipantFilter} from './participant-filter.js'
-import {sequenceDiagram, showsActors, type Entry, type Reached, type Role} from './sequence.js'
+import {sequenceDiagram, showsActors, type Reached, type Role} from './sequence.js'
 import type {Models} from './view-models.js'
 import {EntryRow, Notes, type PaneCommon} from './view-shared.js'
 import {filtered, filtering, showingClass, showingEntry, type Change, type ViewState} from './view-state.js'
 import {t} from './words.js'
 
-export function useSequenceTab({flows, database, movements, labelOf}: Models, comparing: boolean, state: ViewState) {
-  const changed = comparing ? flows.entries.filter(entry => entry.changed).length : 0
+export function useSequenceTab({flows, database, movements, labelOf}: Models, comparing: boolean, state: ViewState, inside: Inside) {
+  const scoped = useMemo(() => flows.entries.filter(entry => inside(entry.owner)), [flows, inside])
+  const changed = comparing ? scoped.filter(entry => entry.changed).length : 0
   const {writesTo} = state
   const tableWriters = useMemo(
     () => (writesTo && database.tables.has(writesTo) ? new Set(entriesWritingTable(flows, database, movements, writesTo)) : undefined),
@@ -27,7 +29,7 @@ export function useSequenceTab({flows, database, movements, labelOf}: Models, co
   const listed = useMemo(
     () =>
       filtered(
-        flows.entries.filter(entry => !tableWriters || tableWriters.has(entry.id)),
+        scoped.filter(entry => !tableWriters || tableWriters.has(entry.id)),
         state.entries,
         {
           changed: entry => entry.changed,
@@ -35,9 +37,11 @@ export function useSequenceTab({flows, database, movements, labelOf}: Models, co
           anyChanged: changed > 0,
         },
       ),
-    [flows, tableWriters, state.entries, changed],
+    [scoped, tableWriters, state.entries, changed],
   )
-  const entry = (state.entryChosen && flows.byId.has(state.entryChosen) ? state.entryChosen : listed[0]?.id) ?? null
+  // An entry or method the scope has moved away from gives way to the scope's first entry.
+  const chosen = state.entryChosen !== null && flows.byId.has(state.entryChosen) && inside(flows.owner.get(state.entryChosen) ?? '')
+  const entry = (chosen ? state.entryChosen : listed[0]?.id) ?? null
   // A method the reader started the sequence diagram from rather than an entry, named by its type.
   const startedFrom =
     entry && !flows.entries.some(each => each.id === entry)
@@ -54,7 +58,7 @@ export function useSequenceTab({flows, database, movements, labelOf}: Models, co
     if (made === undefined || made.diagram.messages.length === 0) return made
     return {...made, rendered: renderSequenceDiagram(made.diagram)}
   }, [tab, flows, entry, comparing, overrides])
-  return {changed, tableWriters, tablesByName, listed, entry, startedFrom, drawn}
+  return {scoped, any: flows.entries.length > 0, changed, tableWriters, tablesByName, listed, entry, startedFrom, drawn}
 }
 
 export type SequenceTab = ReturnType<typeof useSequenceTab>
@@ -79,17 +83,21 @@ export function noEntries(any: boolean, tableWriters: ReadonlySet<string> | unde
   return t('沒有符合的入口。', 'No entries match.')
 }
 
+/** Why an entry list is empty when nothing narrows it: the scope has no entries, or the extraction has none. */
+export function noneWords(any: boolean): string {
+  if (any) return t('這個範圍沒有入口，可以到上一層查看。', 'This scope has no entries; look a level up.')
+  return t('這份抽取結果沒有入口：入口來自合併的 feature model。', 'This extraction has no entries: they come from a merged feature model.')
+}
+
 /** The entries to draw the sequence from, and the method it was started from instead of one. */
 export function EntryList({
   tab,
-  entries,
   comparing,
   state,
   go,
   filter,
 }: {
   tab: SequenceTab
-  entries: readonly Entry[]
   comparing: boolean
   state: ViewState
   go: (change: Change) => void
@@ -100,7 +108,7 @@ export function EntryList({
       <ListHeading
         comparing={comparing}
         changed={tab.changed}
-        total={entries.length}
+        total={tab.scoped.length}
         noun={t('入口', 'entries')}
         scope={state.entries.scope}
         setScope={scope => go(filtering('entries', {scope}))}
@@ -134,16 +142,7 @@ export function EntryList({
           ))}
         </ul>
       ) : (
-        <p className="ad-none">
-          {noEntries(
-            entries.length > 0,
-            tab.tableWriters,
-            t(
-              '這份抽取結果沒有入口：入口來自合併的 feature model。',
-              'This extraction has no entries: they come from a merged feature model.',
-            ),
-          )}
-        </p>
+        <p className="ad-none">{noEntries(tab.scoped.length > 0, tab.tableWriters, noneWords(tab.any))}</p>
       )}
     </nav>
   )
@@ -159,7 +158,6 @@ export function SequencePane({
   tab,
   state,
   go,
-  back,
   comparing,
   cards,
 }: {tab: SequenceTab; state: ViewState; go: (change: Change) => void} & PaneCommon) {
@@ -180,7 +178,6 @@ export function SequencePane({
   }
   return (
     <DiagramPane
-      back={back}
       rendered={drawn.rendered}
       edges={drawn.diagram.messages}
       select={cards.select(drawn.typeOf)}

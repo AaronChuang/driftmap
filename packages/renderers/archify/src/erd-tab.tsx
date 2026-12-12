@@ -15,8 +15,20 @@ function focusOf(database: DatabaseModel, tables: readonly Table[], chosen: stri
   return chosen && database.tables.has(chosen) ? chosen : null
 }
 
-export function useErdTab(database: DatabaseModel, comparing: boolean, state: ViewState) {
-  const tables = useMemo(() => tablesOf(database, comparing), [database, comparing])
+/** The database narrowed to `ids` and the foreign keys between them; all of it without `ids`. */
+function within(database: DatabaseModel, ids: ReadonlySet<string> | undefined): DatabaseModel {
+  if (!ids) return database
+  return {
+    ...database,
+    tables: new Map([...database.tables].filter(([id]) => ids.has(id))),
+    relations: database.relations.filter(relation => ids.has(relation.from) && ids.has(relation.to)),
+  }
+}
+
+/** The ERD's tables, those mapped from the scope's types (`inScope`, every table without it), and its diagram. */
+export function useErdTab(database: DatabaseModel, comparing: boolean, state: ViewState, inScope: ReadonlySet<string> | undefined) {
+  const scoped = useMemo(() => within(database, inScope), [database, inScope])
+  const tables = useMemo(() => tablesOf(scoped, comparing), [scoped, comparing])
   const changed = comparing ? tables.filter(table => table.changed).length : 0
   const listed = useMemo(
     () =>
@@ -29,16 +41,17 @@ export function useErdTab(database: DatabaseModel, comparing: boolean, state: Vi
   )
   const focus = focusOf(database, tables, state.tableChosen, changed > 0)
   const {tab} = state
+  // Around a table, its neighbours outside the scope too; every table, only the scope's.
   const drawn = useMemo(() => {
-    if (tab !== 'erd' || !database.tables.size) return undefined
+    if (tab !== 'erd' || !scoped.tables.size) return undefined
     return renderErdDiagram(expanded => {
-      const made = erdDiagram(database, focus, {comparing, expanded})
+      const made = erdDiagram(focus === null ? scoped : database, focus, {comparing, expanded})
       if (!made) throw new Error(`The table ${focus ?? ''} is not in the model`)
       return made
     })
-  }, [tab, database, focus, comparing])
+  }, [tab, database, scoped, focus, comparing])
   const tableOf = useMemo(() => drawn?.drawn?.tableOf ?? new Map<string, string>(), [drawn])
-  return {tables, changed, listed, focus, drawn, tableOf}
+  return {tables, whole: !inScope, changed, listed, focus, drawn, tableOf}
 }
 
 export type ErdTab = ReturnType<typeof useErdTab>
@@ -48,7 +61,7 @@ export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: 
   return (
     <nav className="ad-types" aria-label={t('資料表', 'Tables')}>
       <button type="button" className="ad-type" aria-pressed={tab.focus === null} onClick={() => go(() => ({tableChosen: null}))}>
-        <span className="ad-type-name">{t('全部資料表', 'All tables')}</span>
+        <span className="ad-type-name">{tab.whole ? t('全部資料表', 'All tables') : t('這個範圍的資料表', "This scope's tables")}</span>
         <span className="ad-type-place">
           {comparing ? t('只列鍵欄位與有變更的欄位', 'Key and changed columns only') : t('只列鍵欄位', 'Key columns only')}
         </span>
@@ -87,20 +100,23 @@ export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: 
           ))}
         </ul>
       ) : (
-        <p className="ad-none">{t('沒有符合的資料表。', 'No tables match.')}</p>
+        <p className="ad-none">
+          {tab.tables.length
+            ? t('沒有符合的資料表。', 'No tables match.')
+            : t('這個範圍的型別沒有對應的資料表，可以到上一層查看。', 'No type in this scope maps to a table; look a level up.')}
+        </p>
       )}
     </nav>
   )
 }
 
 /** The ERD around the table, or of every table. */
-export function ErdPane({tab, go, back, cards}: {tab: ErdTab; go: (change: Change) => void} & PaneCommon) {
+export function ErdPane({tab, go, cards}: {tab: ErdTab; go: (change: Change) => void} & PaneCommon) {
   const drawn = tab.drawn
-  if (!drawn) return null
+  if (!drawn) return tab.tables.length ? null : <div className="ad-empty">{t('這個範圍沒有資料表。', 'This scope has no tables.')}</div>
   const rest = drawn.drawn?.rest ?? 0
   return (
     <DiagramPane
-      back={back}
       rendered={drawn.rendered}
       edges={drawn.drawn?.diagram.relationships ?? []}
       centre={tab.focus && drawn.drawn ? cardIn(tab.tableOf, tab.focus) : undefined}

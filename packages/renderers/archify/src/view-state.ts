@@ -1,5 +1,6 @@
-// What the view shows and where the reader has been: the diagram, what each diagram centres on, the lists' filters and
-// the type or table picked. A change that moves to another place leaves a step that going back returns to.
+// What the view shows and where the reader has been: the scope every diagram looks at, the diagram, what each diagram
+// centres on, the lists' filters and the type or table picked. A change that moves to another place leaves a step that
+// going back returns to; going back leaves one that going forward returns to.
 import type {Drill, Scope} from './architecture.js'
 import {historyLimit} from './constants.js'
 
@@ -39,7 +40,7 @@ export interface ViewState {
   /** The reader's choice of participants to draw, by participant, over the default (`showsActors`). */
   overrides: ReadonlyMap<string, boolean>
   writesTo: string | null
-  /** Architecture diagram: the scope drilled into. */
+  /** The projects, a project or a namespace: what every diagram and list looks at, and the architecture drills into. */
   scope: Scope
   children: ListFilter
   /** ERD: the table it centres on, or every table (null); undefined until chosen. */
@@ -47,12 +48,14 @@ export interface ViewState {
   tables: ListFilter
   /** The places before this one, the last most recent. */
   history: readonly Place[]
+  /** The places gone back from, the last the nearest. */
+  future: readonly Place[]
 }
 
 /** A change to the view, from the state it changes. */
 export type Change = (state: ViewState) => Partial<ViewState>
 
-export type ViewAction = {type: 'change'; change: Change} | {type: 'back'}
+export type ViewAction = {type: 'change'; change: Change} | {type: 'back'} | {type: 'forward'}
 
 const unfiltered: ListFilter = {scope: 'changed', query: ''}
 
@@ -77,6 +80,7 @@ export function initialView(comparing: boolean): ViewState {
     tableChosen: undefined,
     tables: unfiltered,
     history: [],
+    future: [],
   }
 }
 
@@ -89,46 +93,46 @@ export const placeOf = (state: ViewState): Place => ({
   picked: state.picked,
 })
 
-/** What a place centres on: the class diagram's focus, the entry, the table, or the architecture's scope. */
+/** What a place centres on: the class diagram's focus, the entry or the table; the architecture, on its scope alone. */
 function centreOf(place: Place): unknown {
   if (place.tab === 'class') return place.chosen
   if (place.tab === 'sequence' || place.tab === 'dataflow') return place.entryChosen
   if (place.tab === 'erd') return place.tableChosen
-  return place.scope
+  return null
 }
 
-/** What tells two places apart: the diagram and what it centres on. */
+/** What tells two places apart: the scope, the diagram and what it centres on. */
 export function keyOf(place: Place): string {
   const centre = centreOf(place)
   // An ERD that has centred on nothing yet (`undefined`, its default) differs from the overview chosen (`null`).
-  return JSON.stringify([place.tab, centre === undefined ? 'default' : centre])
+  return JSON.stringify([place.tab, centre === undefined ? 'default' : centre, place.scope])
 }
 
-/** Applies a change, leaving a step back when it moves to another place; or goes back a step. */
+/** Applies a change, leaving a step back when it moves to another place; or goes back or forward a step. */
 export function viewReducer(state: ViewState, action: ViewAction): ViewState {
   if (action.type === 'back') return back(state)
+  if (action.type === 'forward') return forward(state)
   const next = {...state, ...action.change(state)}
   const before = placeOf(state)
   if (keyOf(before) === keyOf(placeOf(next))) return next
-  return {...next, history: [...state.history.slice(-(historyLimit - 1)), before]}
+  return {...next, history: [...state.history.slice(-(historyLimit - 1)), before], future: []}
+}
+
+/** `state` at `place`, its member and column picks cleared. */
+function at(state: ViewState, place: Place): ViewState {
+  return {...state, ...place, allMembers: false, pickedMember: null, pickedColumn: null}
 }
 
 function back(state: ViewState): ViewState {
   const previous = state.history.at(-1)
   if (!previous) return state
-  return {
-    ...state,
-    history: state.history.slice(0, -1),
-    tab: previous.tab,
-    chosen: previous.chosen,
-    entryChosen: previous.entryChosen,
-    scope: previous.scope,
-    tableChosen: previous.tableChosen,
-    allMembers: false,
-    picked: previous.picked,
-    pickedMember: null,
-    pickedColumn: null,
-  }
+  return {...at(state, previous), history: state.history.slice(0, -1), future: [...state.future, placeOf(state)]}
+}
+
+function forward(state: ViewState): ViewState {
+  const next = state.future.at(-1)
+  if (!next) return state
+  return {...at(state, next), future: state.future.slice(0, -1), history: [...state.history, placeOf(state)]}
 }
 
 /** Picks a type or table, or clears the pick; its member and column go with it. */
@@ -153,6 +157,11 @@ export const showingTable =
 export const showingEntry =
   (tab: 'sequence' | 'dataflow', id: string | null): Change =>
   () => ({tab, entryChosen: id})
+
+/** Looks at another scope, in whatever diagram shows. */
+export const scoping =
+  (scope: Scope): Change =>
+  state => ({scope, children: {...state.children, query: ''}})
 
 /** Follows a drill from the architecture: deeper into it, or to a type's class diagram. */
 export const following =

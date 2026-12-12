@@ -1,6 +1,6 @@
 // What a scope holds one level down, for the list beside the diagram, and the breadcrumb down to it.
 import type {ArchitectureModel, Drill, Scope, TypeInfo} from './architecture-model.js'
-import {describe, namespaceLabel, projectLabel} from './architecture-scope.js'
+import {describe, projectLabel, relativeNamespace} from './architecture-scope.js'
 import {t} from './words.js'
 
 export interface Child {
@@ -53,10 +53,10 @@ function childDetail(scope: Scope, sublabel: string | undefined, info: TypeInfo)
   return info.project
 }
 
-/** The scopes from all projects down to `scope`, for a breadcrumb, each with its label. */
+/** The scopes from all projects down to `scope`, for a breadcrumb, a namespace named relative to its project. */
 export function trailOf(scope: Scope): {scope: Scope; label: string}[] {
   const trail: {scope: Scope; label: string}[] = [{scope: {level: 'projects'}, label: t('全部專案', 'All projects')}]
   if (scope.level !== 'projects') trail.push({scope: {level: 'project', project: scope.project}, label: projectLabel(scope.project)})
-  if (scope.level === 'namespace') trail.push({scope, label: namespaceLabel(scope.namespace)})
+  if (scope.level === 'namespace') trail.push({scope, label: relativeNamespace(scope.project, scope.namespace)})
   return trail
 }

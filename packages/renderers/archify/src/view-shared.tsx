@@ -1,13 +1,10 @@
 // What the view's lists and diagrams share: names of things, the entry row, the notes beside a diagram, and the cards
 // a diagram draws for the types and tables.
-import type {ReactNode} from 'react'
 import {changeWords} from './detail-words.js'
 import {placeOf as placeIn, type Type} from './model.js'
 import {Name} from './name.js'
 import type {Entry} from './sequence.js'
 import {t} from './words.js'
-
-export const noChanges = () => t('沒有變更', 'No changes')
 
 export const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
 
@@ -85,9 +82,8 @@ export function cardIn(cards: ReadonlyMap<string, string>, subject: string | nul
   return undefined
 }
 
-/** What a pane shows in every diagram: the way back. */
+/** What every diagram's pane is given: whether it compares, and how its cards are picked and named. */
 export interface PaneCommon {
-  back: ReactNode
   comparing: boolean
   cards: Cards
 }

@@ -4,7 +4,8 @@
   display: grid;
   /* The panels' widths are set on the element, as the reader drags them. */
   grid-template-columns: 16rem minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  /* The scope bar over every column, then the columns. */
+  grid-template-rows: auto minmax(0, 1fr);
   box-sizing: border-box;
   padding: var(--projections-space-2) var(--projections-space-3) var(--pk-stage-padding-bottom, 0);
   gap: var(--projections-space-3);
@@ -110,45 +111,6 @@
 .ad-side > .ad-types {
   flex: 1;
 }
-.ad-nav {
-  display: grid;
-  gap: var(--projections-space-1);
-  padding-block-end: var(--projections-space-3);
-  border-block-end: 1px solid var(--border);
-}
-.ad-nav button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--projections-space-2);
-  font: inherit;
-  text-align: start;
-  color: var(--text);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--projections-radius-sm);
-  padding: var(--projections-space-2);
-  cursor: pointer;
-}
-.ad-nav button:hover {
-  background: var(--hover);
-}
-.ad-nav button[aria-selected='true'] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-.ad-nav-label {
-  font-weight: var(--projections-font-weight-semibold);
-}
-.ad-nav-count {
-  color: var(--pk-change-strong);
-}
-.ad-nav-count[data-none] {
-  color: var(--muted);
-}
-.ad-nav-detail {
-  grid-column: 1 / -1;
-  color: var(--muted);
-}
 .ad-filter {
   position: relative;
 }
@@ -200,31 +162,6 @@
 .ad-filter-actions {
   display: flex;
   gap: var(--projections-space-1);
-}
-.ad-trail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--projections-space-1);
-  margin: 0 0 var(--projections-space-2);
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-}
-.ad-trail li + li::before {
-  content: '›';
-  margin-inline-end: var(--projections-space-1);
-}
-.ad-trail button {
-  font: inherit;
-  color: var(--accent);
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-}
-.ad-trail [aria-current] {
-  color: var(--text);
-  font-weight: var(--projections-font-weight-semibold);
 }
 .ad-inline {
   margin-inline-start: var(--projections-space-2);

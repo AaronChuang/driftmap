@@ -8,21 +8,34 @@ Presents a code model (`code-model/v0`) as architecture, class, sequence, ERD
 and data-flow diagrams drawn with [Archify](https://github.com/tt-a1i/archify)'s
 layout and drawing.
 
+## Scope and navigation
+
+Every diagram looks at one scope: all projects, a project, or a namespace. The
+bar over the diagrams shows it from all projects down; each level's ▾ lists the
+others at that level, and the last one's ▾ what the scope holds (a namespace's
+types open their class diagram). Choosing there changes the scope and keeps the
+diagram shown. The tabs under it say how many of what each diagram lists the
+scope holds (in a comparison, how many of them changed): the class diagram its
+types, the sequence and data-flow diagrams the entries its types declare, the
+ERD the tables its types map to. A link to a type or an entry outside the scope
+moves the scope to its namespace; picking something never does. Back and forward
+(‹ ›, ⌘[ and ⌘], or Alt with the arrows) step between the places visited.
+
 ## Change summary
 
-In a comparison the side navigation starts with the change summary, which the
-renderer opens on (it is not offered for a single revision). It counts what
-changed at each layer: projects and namespaces that hold a changed type, then
-types, members, tables and columns added, modified and removed (a type or table
-whose own row is unchanged but holds a change counts as modified), each out of
-how many there are and opening the diagram that shows them with its list on the
-changed ones. Below, the entries whose flow reaches a change are listed by kind
-(web actions, background work, UI events), each opening its sequence diagram; an
-entry that is itself new or gone says so.
+In a comparison the tabs start with the change summary, which the renderer opens
+on (it is not offered for a single revision). It counts what changed at each
+layer: projects and namespaces that hold a changed type, then types, members,
+tables and columns added, modified and removed (a type or table whose own row is
+unchanged but holds a change counts as modified), each out of how many there are
+and opening the diagram that shows them with its list on the changed ones.
+Below, the entries whose flow reaches a change are listed by kind (web actions,
+background work, UI events), each opening its sequence diagram; an entry that is
+itself new or gone says so.
 
 ## Class diagram
 
-The list on the left holds the model's types (in a comparison, the changed ones
+The list on the left holds the scope's types (in a comparison, the changed ones
 first); the right side draws the chosen type with the types most strongly
 related to it:
 
@@ -56,7 +69,7 @@ project's own code, not reflection, configuration or callers outside it.
 
 ## Sequence diagram
 
-The list holds the model's entries (web actions, hosted services and page
+The list holds the scope's entries (web actions, hosted services and page
 events; in a comparison, the ones whose flow reaches a change first). The
 diagram draws the flow from the chosen one: each call from one type to another,
 a request from a page to a web action, an outside service and a database
@@ -89,21 +102,22 @@ outside services last), so Archify only routes the lines; to keep that quick and
 legible it draws the busiest twelve inner and six outer boxes (the rest as one
 each) and the busiest 24 lines. A label Archify finds overlapping is dropped,
 and a line it cannot route is tried with the boxes spread wider, then left out.
-The list and the breadcrumb move between levels; a namespace's types lead to
+The list and the scope bar move between levels; a namespace's types lead to
 their class diagram.
 
 ## ERD
 
 Needs a joined model with a database (`feature-model` with an ORM context). The
-list holds the tables (in a comparison, the changed ones first); a table is
-drawn with every column, between the tables its foreign keys refer to (above)
+list holds the scope's tables (in a comparison, the changed ones first); a table
+is drawn with every column, between the tables its foreign keys refer to (above)
 and the tables that refer to it (below), five at most in a row. "全部資料表"
-draws every table by context with only its key columns, the columns a drawn
-foreign key refers to and, in a comparison, the changed ones; a table whose side
-holds more relationship ends than its height has room for shows every column. A
-foreign key is optional when all its columns accept null and identifying when
-they are all part of the primary key (the dashed line is a non-identifying one).
-Columns, tables and foreign keys carry Archify's change marks.
+(below all projects, "這個範圍的資料表") draws every table of the scope by
+context with only its key columns, the columns a drawn foreign key refers to
+and, in a comparison, the changed ones; a table whose side holds more
+relationship ends than its height has room for shows every column. A foreign key
+is optional when all its columns accept null and identifying when they are all
+part of the primary key (the dashed line is a non-identifying one). Columns,
+tables and foreign keys carry Archify's change marks.
 
 ## Data flow
 

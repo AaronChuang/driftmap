@@ -1,0 +1,166 @@
+/* The scope bar over the columns: back and forward, the trail with each level's menu, then the diagram tabs. */
+.ad-scopebar {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--projections-space-2);
+  min-width: 0;
+  padding-block-end: var(--projections-space-2);
+  border-block-end: 1px solid var(--border);
+}
+.ad-where {
+  display: flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+  min-width: 0;
+}
+.ad-step {
+  font: inherit;
+  font-size: var(--projections-font-size-sm);
+  line-height: 1;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-step:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ad-step:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.ad-trail {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--projections-space-1);
+  min-width: 0;
+  margin: 0 0 0 var(--projections-space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+.ad-trail li {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ad-trail li + li::before {
+  content: '›';
+  margin-inline-end: var(--projections-space-1);
+}
+/* Levels above give way first when the trail is long; where the reader is stays whole. */
+.ad-trail li > button,
+.ad-trail li > span {
+  min-width: 0;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-trail li:last-child {
+  flex-shrink: 0;
+}
+.ad-trail li:last-child > span {
+  max-width: none;
+}
+.ad-trail li > button {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ad-trail [aria-current='location'] {
+  color: var(--text);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-level-menu {
+  position: relative;
+}
+.ad-level-menu summary {
+  list-style: none;
+  padding: 0 var(--projections-space-1);
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+}
+.ad-level-menu summary::-webkit-details-marker {
+  display: none;
+}
+.ad-level-menu summary:hover,
+.ad-level-menu[open] summary {
+  background: var(--hover);
+}
+.ad-level-menu ul {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: calc(100% + var(--projections-space-1));
+  inset-inline-start: 0;
+  min-width: 12rem;
+  max-width: 28rem;
+  max-height: 20rem;
+  overflow: auto;
+  margin: 0;
+  padding: var(--projections-space-1);
+  list-style: none;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+}
+.ad-level-menu button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  font: inherit;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-level-menu button:hover {
+  background: var(--hover);
+}
+.ad-level-menu button[aria-current='location'] {
+  background: var(--accent-soft);
+}
+.ad-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+}
+.ad-nav button {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-nav button:hover {
+  background: var(--hover);
+}
+.ad-nav button[aria-selected='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.ad-nav-label {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-nav-count {
+  color: var(--muted);
+}
+.ad-nav-changed {
+  color: var(--pk-change-strong);
+}

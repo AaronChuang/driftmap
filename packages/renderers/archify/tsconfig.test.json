@@ -8,6 +8,8 @@
     "src/database.ts",
     "src/dataflow.ts",
     "src/path.ts",
-    "src/summary.ts"
+    "src/summary.ts",
+    "src/scope.ts",
+    "src/view-state.ts"
   ]
 }

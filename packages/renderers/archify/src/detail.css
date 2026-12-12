@@ -145,12 +145,6 @@
   border-radius: var(--projections-radius-sm);
   font-size: var(--projections-font-size-xs);
 }
-.ad-toolbar .ad-back {
-  max-width: 24rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* The parts the feature model couldn't extract, above the diagram list. */
 .ad-failed {
   margin-block-end: var(--projections-space-3);

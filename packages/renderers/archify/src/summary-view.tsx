@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react'
+import {useState} from 'react'
 import {summaryFirstShown} from './constants.js'
 import type {Entry} from './sequence.js'
 import {anyChange, type ChangeSummary, type Tally, type Touched} from './summary.js'
@@ -85,11 +85,10 @@ function EntryGroup({label, list, onEntry}: {label: string; list: ChangeSummary[
  * A comparison at a glance: how many projects, namespaces, types, members, tables and columns changed, each opening
  * the diagram that shows them, and the entries whose flow reaches a change, each opening its sequence diagram.
  */
-export function SummaryView({summary, back, links}: {summary: ChangeSummary; back: ReactNode; links: SummaryLinks}) {
+export function SummaryView({summary, links}: {summary: ChangeSummary; links: SummaryLinks}) {
   const affected = Object.values(summary.entries).reduce((sum, list) => sum + list.length, 0)
   return (
     <div className="ad-summary">
-      {back === undefined || back === null ? null : <div className="ad-summary-back">{back}</div>}
       <h2 className="ad-summary-heading">{t('變更摘要', 'Change summary')}</h2>
       {!anyChange(summary) ? (
         <p className="ad-none">{t('兩個版本的程式模型沒有差異。', 'The code model reads the same in both versions.')}</p>

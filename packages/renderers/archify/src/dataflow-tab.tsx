@@ -4,6 +4,7 @@ import {renderDataflowDiagram} from './archify/render.js'
 import {dataflowDiagram, type DrawnDataflow} from './dataflow.js'
 import {ListHeading} from './list-heading.js'
 import {DiagramPane} from './pane.js'
+import type {Inside} from './scope.js'
 import {noEntries, type SequenceTab} from './sequence-tab.js'
 import type {Models} from './view-models.js'
 import {EntryRow, Notes, type PaneCommon} from './view-shared.js'
@@ -15,6 +16,7 @@ export function useDataflowTab(
   comparing: boolean,
   state: ViewState,
   listed: SequenceTab['listed'],
+  inside: Inside,
 ) {
   const {tab} = state
   // Every entry's, worked out when the tab first shows; the entry is the one the sequence diagram follows.
@@ -30,7 +32,10 @@ export function useDataflowTab(
     return made
   }, [tab, flows, database, movements, labelOf, code, comparing])
   const entries = useMemo(() => listed.filter(each => dataflows?.has(each.id)), [listed, dataflows])
-  const entry = state.entryChosen && dataflows?.has(state.entryChosen) ? state.entryChosen : (entries[0]?.id ?? null)
+  // An entry the scope has moved away from gives way to the scope's first.
+  const chosen =
+    state.entryChosen !== null && dataflows?.has(state.entryChosen) === true && inside(flows.owner.get(state.entryChosen) ?? '')
+  const entry = chosen ? state.entryChosen : (entries[0]?.id ?? null)
   const made = entry ? dataflows?.get(entry) : undefined
   const drawn = useMemo(() => (made ? renderDataflowDiagram(made.diagram) : undefined), [made])
   return {dataflows, entries, entry, made, drawn}
@@ -86,13 +91,7 @@ export function FlowList({
 }
 
 /** Where the entry's data goes, or a prompt to choose one. */
-export function DataflowPane({
-  tab,
-  models,
-  go,
-  back,
-  cards,
-}: {tab: DataflowTab; models: Models; go: (change: Change) => void} & PaneCommon) {
+export function DataflowPane({tab, models, go, cards}: {tab: DataflowTab; models: Models; go: (change: Change) => void} & PaneCommon) {
   const {made, drawn} = tab
   if (!made || !drawn) {
     return tab.dataflows ? (
@@ -103,7 +102,6 @@ export function DataflowPane({
   }
   return (
     <DiagramPane
-      back={back}
       rendered={drawn.rendered}
       edges={made.diagram.flows}
       select={cards.select(made.subjectOf)}
