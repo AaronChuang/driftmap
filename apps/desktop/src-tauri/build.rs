@@ -6,6 +6,7 @@ fn main() {
         "recent_repositories",
         "save_file",
         "current_language",
+        "note_start_page",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))
         .expect("failed to build the app's permissions");

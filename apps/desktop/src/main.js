@@ -38,6 +38,8 @@ function speak(tag) {
   }
 }
 
+// Where this page is served from differs by platform; the app returns here from a viewer. The page works without it.
+invoke('note_start_page', {url: location.href}).catch(error => console.error(error))
 speak(await invoke('current_language'))
 listen('language', event => {
   speak(event.payload)

@@ -19,8 +19,11 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::language::{Language, text};
 
-/// The start page's URL, to return to it from a viewer.
-struct StartPage(Url);
+/// The start page's URL, to return to it from a viewer, as the page reports it once loaded (`note_start_page`). Each
+/// platform's webview serves the app from its own address, and the window's URL can't stand for it: on Windows it is
+/// still `about:blank` when the window is built, and going back to that showed an empty page.
+#[derive(Default)]
+struct StartPage(std::sync::Mutex<Option<Url>>);
 
 /// The repository the viewer shows, if one is open.
 #[derive(Default)]
@@ -42,17 +45,19 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .manage(viewer::Viewer::default())
         .manage(Shown::default())
+        .manage(StartPage::default())
         .invoke_handler(tauri::generate_handler![
             choose_repository,
             open_repository,
             recent_repositories,
             save_file,
-            current_language
+            current_language,
+            note_start_page
         ])
         .setup(|app| {
             language::load(app.handle());
             let handle = app.handle().clone();
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Driftmap")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
@@ -66,7 +71,6 @@ fn main() {
                     false
                 })
                 .build()?;
-            app.manage(StartPage(window.url()?));
             app.set_menu(menu(app.handle())?)?;
             Ok(())
         })
@@ -163,6 +167,14 @@ fn localized(mut url: Url) -> Url {
     url
 }
 
+/// Notes the start page's address, which it reports once loaded, for the way back to it.
+#[tauri::command]
+fn note_start_page(app: AppHandle, url: String) -> Result<(), String> {
+    let url = Url::parse(&url).map_err(|error| error.to_string())?;
+    *app.state::<StartPage>().0.lock().expect("start page lock") = Some(url);
+    Ok(())
+}
+
 /// The language the start page speaks, as a BCP 47 tag.
 #[tauri::command]
 fn current_language() -> &'static str {
@@ -173,8 +185,9 @@ fn current_language() -> &'static str {
 fn show_start(app: &AppHandle) {
     app.state::<viewer::Viewer>().stop();
     app.state::<Shown>().0.lock().expect("shown lock").take();
-    if let (Some(window), Some(page)) = (app.get_webview_window("main"), app.try_state::<StartPage>()) {
-        let _ = window.navigate(page.0.clone());
+    let page = app.state::<StartPage>().0.lock().expect("start page lock").clone();
+    if let (Some(window), Some(page)) = (app.get_webview_window("main"), page) {
+        let _ = window.navigate(page);
         let _ = window.set_title("Driftmap");
     }
 }
