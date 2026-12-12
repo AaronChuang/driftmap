@@ -532,3 +532,8 @@ body {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Under the "Updating" veil, a renderer still loading the last result doesn't say so too: the veil is the one status. */
+.pi-last-shown[data-stale] .ph-loading {
+  visibility: hidden;
+}
