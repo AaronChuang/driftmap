@@ -19,6 +19,18 @@ pub fn definition_path(directory: &Path, id: &str) -> PathBuf {
     directory.join(id).join(DEFINITION)
 }
 
+/// The definition an entry of a definitions directory holds: `<id>/projection.json` in a folder, or a flat `<id>.json`.
+pub fn definition_file(entry: &Path) -> Option<PathBuf> {
+    let inside = entry.join(DEFINITION);
+    if inside.is_file() {
+        return Some(inside);
+    }
+    entry
+        .extension()
+        .is_some_and(|extension| extension == "json")
+        .then(|| entry.to_path_buf())
+}
+
 /// Where a version before the folder layout wrote projection `id`'s definition: `<id>.json`.
 fn flat_path(directory: &Path, id: &str) -> PathBuf {
     directory.join(format!("{id}.json"))

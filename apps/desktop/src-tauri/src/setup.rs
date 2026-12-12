@@ -261,7 +261,7 @@ pub fn review_projection(root: &Path) -> Option<String> {
         .flatten()
         .filter_map(Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .filter_map(|path| written::definition_file(&path))
         .collect();
     files.sort();
     let definitions: Vec<Value> = files
@@ -555,5 +555,20 @@ mod tests {
             ["backend"]
         );
         assert_eq!(roots(&files(&["go.mod", "tools/go.mod"]), GO_BUILDS), ["."]);
+    }
+
+    #[test]
+    fn the_projection_shown_first_is_found_in_either_layout() {
+        let root = std::env::temp_dir().join(format!("driftmap-review-{}", std::process::id()));
+        let own = root.join(OWN_DIRECTORY);
+        std::fs::create_dir_all(own.join("architecture")).unwrap();
+        std::fs::write(
+            own.join("architecture").join("projection.json"),
+            r#"{"id": "architecture", "renderer": "archify"}"#,
+        )
+        .unwrap();
+        std::fs::write(own.join("graph.json"), r#"{"id": "graph", "renderer": "graph"}"#).unwrap();
+        assert_eq!(review_projection(&root).as_deref(), Some("architecture"));
+        let _ = std::fs::remove_dir_all(root);
     }
 }
