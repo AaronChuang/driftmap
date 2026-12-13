@@ -221,6 +221,37 @@ export const firstFrameMix = 1e-6
 /** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */
 export const collisionTolerance = 0.5
 
+// graph-transition/held-union.ts
+
+/**
+ * Frames read across each move into or out of the held union (plus one), to tell whether a card kept in it has a
+ * relationship drawn through a card.
+ */
+export const heldUnionSamples = 12
+/** How many times the held union drops the cards whose routes cross a card or run along another, and tries again. */
+export const heldUnionAttempts = 6
+/** The most cards the held union keeps between their ends: a few cards moving away and back, not a whole new layout. */
+export const heldUnionMost = 12
+/** How far inside a card's edges a route must reach to pass through it, layout units: touching its border doesn't. */
+export const heldCardInset = 2
+/** The least opacity at which a card or relationship counts as drawn, for the held union's check. */
+export const heldVisible = 0.5
+/** How near two routes' courses come, layout units, to run along one another (their strokes overlap). */
+export const heldLineApart = 3
+/** How far, layout units, a kept card's route may run along a route drawn differently: past it, one hides the other. */
+export const heldLineRun = 12
+/** How far apart, layout units, a route's points are read for the held union's checks: within `heldLineApart`. */
+export const heldTraceSpacing = 2
+/**
+ * The furthest a card may move, layout units, between two frames the held union's check reads: under the interior of
+ * the shortest card (a compact one's, less `heldCardInset` each side), so none passes a route between two unseen.
+ */
+export const heldSweepStep = 20
+/** The steepest a move's easing gets (`smootherstep`'s 1.875), as a multiple of its mean speed, rounded up. */
+export const heldEaseSlope = 2
+/** The most frames read across one move: a move whose cards travel further (over 1,200 units) isn't held at all. */
+export const heldSweepMost = 120
+
 // graph-transition/crossing.ts
 
 /** The side of the square cells cards are found in by where they go, in layout units: about a card's width. */
