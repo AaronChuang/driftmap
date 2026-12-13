@@ -74,6 +74,7 @@ fn native_dotnet_host_and_design_time_conventions() {
     copy(&fixtures("dotnet-support").join("hosts"), root, &["bin", "obj"]);
     let projects = [
         "GenericHost/GenericHost.csproj",
+        "FactoryHost/FactoryHost.csproj",
         "WebHost/WebHost.csproj",
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
@@ -176,6 +177,19 @@ fn native_dotnet_host_and_design_time_conventions() {
         ["audit_entries"]
     );
     never_started("GenericHost");
+
+    // Contexts the host registers only through a factory (AddPooledDbContextFactory, AddDbContextFactory), as a
+    // GraphQL server does, are made by that factory; two still need choosing.
+    let error = collect("efcore-schema", "FactoryHost/FactoryHost.csproj", json!({})).unwrap_err();
+    assert!(format!("{error:#}").contains("More than one DbContext"), "{error:#}");
+    for (context, table) in [("NotesContext", "notes"), ("FactoryHost.TagsContext", "tags")] {
+        assert_eq!(
+            tables(&collect("efcore-schema", "FactoryHost/FactoryHost.csproj", json!({ "context": context })).unwrap()),
+            [table],
+            "{context}"
+        );
+    }
+    never_started("FactoryHost");
 
     // IDesignTimeDbContextFactory<T> takes precedence: the web host is never built.
     assert_eq!(

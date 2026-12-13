@@ -16,6 +16,9 @@ Applications without a Projections adapter, discovered the way `dotnet ef` does:
 * `RoslynHost`: minimal hosting whose Microsoft.CodeAnalysis 4.8 only the application provides.
   Its startup registers the syntax walkers of every loaded assembly, so it reads the types of the
   Projections helper too, which reference Roslyn.
+* `FactoryHost`: `Program.CreateHostBuilder(string[])` registering its contexts only through
+  `AddPooledDbContextFactory` and `AddDbContextFactory`, as a GraphQL server (Hot Chocolate) does:
+  the host makes them through `IDbContextFactory<T>`.
 * `EfCore6Host`: EF Core 6, the oldest version `efcore-schema` supports, through a design-time
   factory. Its indexes predate `ITableIndex.IsDescending` (EF Core 7).
 * `EfCore5Host`: EF Core 5, which `efcore-schema` doesn't support, through a design-time

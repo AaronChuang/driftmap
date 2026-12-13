@@ -11,8 +11,11 @@ internal static partial class Composition
     /// Creates the DbContext the way `dotnet ef` finds one: an
     /// IDesignTimeDbContextFactory&lt;T&gt; in the application takes precedence (and no
     /// host is built); otherwise a context registered in the application's host
-    /// (AddDbContext); otherwise a context type with a public parameterless constructor.
-    /// `inputs.context` selects one of several by full or simple type name.
+    /// (AddDbContext), or made by the IDbContextFactory&lt;T&gt; it registers
+    /// (AddDbContextFactory, AddPooledDbContextFactory: Hot Chocolate's way, which
+    /// registers no context itself); otherwise a context type with a public
+    /// parameterless constructor. `inputs.context` selects one of several by full or
+    /// simple type name.
     /// </summary>
     private static object CreateContext(Assembly application, string assemblyPath, JsonElement options, string[] args, List<object> owned)
     {
@@ -43,8 +46,13 @@ internal static partial class Composition
             var optionsType = AppDomain.CurrentDomain.GetAssemblies().Select(item => item.GetType("Microsoft.EntityFrameworkCore.DbContextOptions", throwOnError: false)).FirstOrDefault(item => item is not null);
             var registered = optionsType is null ? [] : Items(provider.GetService(typeof(IEnumerable<>).MakeGenericType(optionsType)))
                 .Select(item => (Type)item.GetType().GetProperty("ContextType")!.GetValue(item)!).ToArray();
+            var made = new HostFactories(provider);
             if (SelectContext(registered, requested, "contexts registered in the application's host") is { } registeredContext)
-                return provider.GetService(registeredContext) ?? throw new InvalidOperationException($"The application's host cannot create {registeredContext}");
+                return provider.GetService(registeredContext) ?? made.Create(registeredContext)
+                    ?? throw new InvalidOperationException($"The application's host cannot create {registeredContext}");
+            var concrete = types.Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false } && IsDbContext(type));
+            if (SelectContext(concrete.Where(made.Makes), requested, "contexts the application's host makes through IDbContextFactory") is { } factoryContext)
+                return made.Create(factoryContext)!;
         }
 
         var constructible = types.Where(type => type is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false }
@@ -52,7 +60,7 @@ internal static partial class Composition
         if (SelectContext(constructible, requested, "DbContext types with a public parameterless constructor") is { } plain)
             return Activator.CreateInstance(plain)!;
         throw new InvalidOperationException(requested is null
-            ? "No DbContext was found. Add an IDesignTimeDbContextFactory<T>, register the context in the application's host with AddDbContext, or configure inputs.factoryType and inputs.factoryMethod."
+            ? "No DbContext was found. Add an IDesignTimeDbContextFactory<T>, register the context in the application's host with AddDbContext or AddDbContextFactory, or configure inputs.factoryType and inputs.factoryMethod."
             : $"No DbContext named {requested} was found through a design-time factory, the application's host or a parameterless constructor.");
     }
 
@@ -79,5 +87,26 @@ internal static partial class Composition
     {
         try { return assembly.GetTypes(); }
         catch (ReflectionTypeLoadException error) { return error.Types.OfType<Type>(); }
+    }
+
+    /// <summary>
+    /// The IDbContextFactory&lt;T&gt; services of an application's host, by the application's
+    /// own EF Core: whether it registers one for a context, and the context one creates.
+    /// </summary>
+    private sealed class HostFactories(IServiceProvider provider)
+    {
+        private readonly Type? factory = AppDomain.CurrentDomain.GetAssemblies()
+            .Select(item => item.GetType("Microsoft.EntityFrameworkCore.IDbContextFactory`1", throwOnError: false))
+            .FirstOrDefault(item => item is not null);
+
+        private object? FactoryOf(Type context) => factory is null ? null : provider.GetService(factory.MakeGenericType(context));
+
+        public bool Makes(Type context) => FactoryOf(context) is not null;
+
+        /// <summary>The context the host's factory for it creates; null where the host has none.</summary>
+        public object? Create(Type context) =>
+            FactoryOf(context) is { } made
+                ? Invoke(() => factory!.MakeGenericType(context).GetMethod("CreateDbContext", Type.EmptyTypes)!.Invoke(made, null))
+                : null;
     }
 }

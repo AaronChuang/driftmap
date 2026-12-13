@@ -305,7 +305,10 @@ instead.
 1. an `IDesignTimeDbContextFactory<TContext>` in the application or the projects
    it references; **no host is built** when one applies;
 2. a context registered in the built (never started) host, for example with
-   `AddDbContext`, resolved from a service scope;
+   `AddDbContext`, resolved from a service scope, or made by the
+   `IDbContextFactory<TContext>` the host registers (`AddDbContextFactory`,
+   `AddPooledDbContextFactory`, as GraphQL servers such as Hot Chocolate do,
+   registering no context itself);
 3. a `DbContext` type with a public parameterless constructor.
 
 At each step, `context` selects among several candidates; more than one
