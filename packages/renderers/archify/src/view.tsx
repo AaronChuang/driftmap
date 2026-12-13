@@ -16,6 +16,7 @@ import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
 import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
+import {AnalysisView} from './analysis-view.js'
 import {useJump} from './jump-palette.js'
 import {RelationsPanel} from './relations-panel.js'
 import {pickingItem, SlicesPane} from './slices/tab.js'
@@ -64,6 +65,8 @@ function drawnOf(state: ViewState, tabs: Tabs, summary: ReturnType<typeof summar
       return erd.drawn?.drawn ? drawnSize(erd.drawn.drawn.diagram.entities, erd.drawn.drawn.diagram.relationships) : undefined
     case 'slices':
       // The slices report what they draw themselves.
+      return undefined
+    case 'analysis':
       return undefined
     case 'dataflow':
       break
@@ -124,6 +127,7 @@ function SideList({
       )
     case 'summary':
     case 'slices':
+    case 'analysis':
       return null
   }
 }
@@ -160,6 +164,8 @@ function DiagramArea({
       return summary ? <SummaryView summary={summary} links={summaryLinks(go)} /> : null
     case 'slices':
       return slices()
+    case 'analysis':
+      return <AnalysisView models={models} comparing={common.comparing} go={go} />
     case 'class':
       return <ClassPane tab={tabs.classes} state={state} go={go} {...common} />
     case 'sequence':
@@ -333,7 +339,9 @@ export function ArchifyView(props: ArchifyProps) {
               <SlicesPane model={props.model} comparing={comparing} inside={memberInside} onPick={id => go(pickingItem(models, id))} />
             )}
           />
-          {state.tab === 'slices' ? null : <RelationsPanel models={models} state={state} comparing={comparing} go={go} />}
+          {state.tab === 'slices' || state.tab === 'analysis' ? null : (
+            <RelationsPanel models={models} state={state} comparing={comparing} go={go} />
+          )}
         </section>
         {panels.detail.hidden ? (
           <Reveal edge="end" label={t('顯示細節', 'Show the details')} onShow={() => setPanel('detail', {hidden: false})} />

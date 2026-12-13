@@ -43,6 +43,10 @@ entry point calls on its way to the database.
 - **Data flow**: which columns an entry point's data is written to.
 - **Feature slices**: per entry point that reaches a change, its calls, the
   values it copies and the columns it writes.
+- **Analysis**: dependency cycles between projects, namespaces, types and
+  methods, written as paths; the longest and busiest methods; the largest and
+  most coupled types and namespaces. A comparison lists what the change added
+  first.
 
 The toolbar saves the diagram shown as a PNG.
 

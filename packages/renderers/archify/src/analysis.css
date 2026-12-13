@@ -1,0 +1,116 @@
+/* The analysis tab: sections folding away, cycles as paths of names, and tables of the largest and most coupled. */
+.ad-analysis {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-3);
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  padding-inline-end: var(--projections-space-2);
+}
+.ad-analysis-section > summary {
+  cursor: pointer;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-analysis h3 {
+  margin: var(--projections-space-3) 0 var(--projections-space-1);
+  font-size: var(--projections-font-size-sm);
+  font-weight: normal;
+  color: var(--muted);
+}
+.ad-analysis-none,
+.ad-analysis-good {
+  margin: var(--projections-space-1) 0;
+  color: var(--muted);
+}
+.ad-cycles,
+.ad-cycles ul,
+.ad-analysis-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-cycle,
+.ad-analysis-links li {
+  padding: var(--projections-space-1) var(--projections-space-2);
+  border-radius: var(--projections-radius-sm);
+  overflow-wrap: anywhere;
+}
+.ad-cycle:hover,
+.ad-analysis-links li:hover {
+  background: var(--hover);
+}
+.ad-cycles > li[data-change],
+.ad-analysis-links li[data-change] {
+  border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
+  background: var(--pk-region-fill);
+}
+.ad-cycle-arrow {
+  color: var(--muted);
+}
+.ad-analysis-name {
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: none;
+  border: none;
+  border-radius: var(--projections-radius-sm);
+  padding: 0 2px;
+  cursor: pointer;
+}
+.ad-analysis-name:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.ad-analysis-tag {
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}
+.ad-cycle-more > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--projections-font-size-xs);
+}
+.ad-cycle-more p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  margin: var(--projections-space-1) 0 0;
+}
+.ad-analysis-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.ad-analysis-table th,
+.ad-analysis-table td {
+  padding: 2px var(--projections-space-2);
+  text-align: end;
+  border-block-end: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ad-analysis-table th:first-child,
+.ad-analysis-table td:first-child {
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ad-analysis-table th {
+  color: var(--muted);
+  font-weight: normal;
+}
+/* A method at the long-method threshold, its lines marked. */
+.ad-analysis-table tr[data-long] td:nth-child(2) {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-analysis-project {
+  margin-inline-start: var(--projections-space-1);
+  font-size: var(--projections-font-size-xs);
+  color: var(--muted);
+}
+.ad-cycle-via,
+.ad-cycle-via ul {
+  margin: var(--projections-space-1) 0 0;
+  padding-inline-start: var(--projections-space-3);
+  list-style: none;
+}

@@ -65,6 +65,15 @@ export const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
       return t('從入口經過呼叫與資料，到變更寫入的欄位', 'From an entry through calls and data to the columns a change writes')
     },
   },
+  {
+    tab: 'analysis',
+    get label() {
+      return t('分析', 'Analysis')
+    },
+    get detail() {
+      return t('循環依賴、方法與型別的大小、耦合', 'Dependency cycles, the size and coupling of methods and types')
+    },
+  },
 ]
 
 /** The tabs between diagrams, each with how many of what it lists the scope holds and, in a comparison, changed. */

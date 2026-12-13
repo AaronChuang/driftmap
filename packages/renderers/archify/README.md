@@ -201,6 +201,42 @@ thin line, and picks it in the view as well: a member's type with the member, a
 table with the column. The details beside the diagram then show it, with its
 code at the revision shown.
 
+## Analysis
+
+The analysis tab lists what an engineer reviewing the code, or the work of an AI
+agent, would want to know first:
+
+- **Dependency cycles** at four levels: projects, namespaces or folders, types,
+  and methods calling each other. Each cycle is written as a shortest way around
+  it, `A ⇒ B ⇒ C ⇒ A`; when more nodes depend on each other in the same set,
+  they are listed under it. Under each cycle, every step lists the type
+  relationships it comes from (a field or property, a use, inheritance or an
+  implementation), so a cycle between projects or namespaces can be traced to
+  the code that makes it, or to a relationship an extractor resolved to the
+  wrong type. Namespaces show the project they are in, since different projects'
+  namespaces often share a name.
+- **Navigations between entities**: types mapped to tables that refer to each
+  other, such as EF Core navigation properties both ways, are usual for an ORM,
+  so they are listed apart, folded, and left out of the type cycles.
+- **Methods**: how many there are, how many reach 50 lines, the longest ones and
+  the ones calling the most methods.
+- **Types**: those with the most members, those depending on the most types
+  (fan-out) and those most depended on (fan-in).
+- **Namespace coupling**: for each namespace, how many outside it depend on it
+  (Ca), how many it depends on (Ce), and its instability `I = Ce ÷ (Ca + Ce)`. A
+  namespace with a high Ca and an instability near 1 spreads its changes
+  furthest.
+
+In a comparison the tab starts with what the change did: the cycles it added or
+grew, the cycles it resolved, the methods that grew by 10 lines or 3 calls or
+more (new methods of 50 lines or more count too), and the dependencies between
+namespaces that weren't there before.
+
+A type or method name picks it and shows its code; a namespace or project name
+opens it in the architecture diagram. The numbers come from the model the
+extractors already write — lines from a declaration's evidence, calls from the
+call flows — so a method an extractor doesn't locate has no line count.
+
 ## Moving between diagrams
 
 The side navigation switches between the three diagrams and, in a comparison,

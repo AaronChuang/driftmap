@@ -12,6 +12,9 @@
     "src/scope.ts",
     "src/relations.ts",
     "src/jump.ts",
+    "src/analysis.ts",
+    "src/analysis-links.ts",
+    "src/cycles.ts",
     "src/view-state.ts",
     "src/slices/slice.ts",
     "src/source.ts"

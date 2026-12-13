@@ -53,6 +53,20 @@ export const relationsLimit = 12
 
 // jump.ts
 
+// analysis.ts
+
+/** How many methods, types or namespaces each of the analysis's lists holds. */
+export const analysisLimit = 20
+/** How many cycles of a level the analysis lists. */
+export const analysisCycleLimit = 50
+/** How many type relationships the analysis lists under each step of a cycle. */
+export const analysisViaLimit = 5
+/** A method of this many lines or more is long. */
+export const longMethodLines = 50
+/** A method that gained this many lines, or calls this many more methods, grew enough to be told in a comparison. */
+export const grownLinesMin = 10
+export const grownCallsMin = 3
+
 /** How many names ⌘K lists for a query. */
 export const jumpLimit = 50
 /** How well a name matches a query, best first: whole, at its start, at a word in it, anywhere, only where it is. */
