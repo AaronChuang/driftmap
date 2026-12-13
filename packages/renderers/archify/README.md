@@ -48,7 +48,9 @@ with Git) unless told otherwise. The server extracts both with the working
 tree's definition and compares them, and the view opens on the change summary.
 When the working tree, the definitions or the extractor change, the page
 extracts or compares again on its own, the last result staying up meanwhile; a
-pair of commits stays as it is.
+pair of commits stays as it is. The corner where a running extraction says how
+far it has got then says how long the last one took, opening to each part's
+time: a part under a second most likely came from the cache.
 
 ## Change summary
 

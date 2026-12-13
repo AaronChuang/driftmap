@@ -10,6 +10,7 @@ import {millisecondsPerSecond} from '../constants.js'
 import {saveFile, source, workingTree, type Pair, type Progress} from './api.js'
 import {CompareMenu} from './compare-menu.js'
 import {followsWorkingTree, useJob, useStaleness, type Presented, type Shown} from './job.js'
+import {LastTiming} from './timing.js'
 
 /** The extractions the view draws: an architecture model (`accepts`). */
 type Drawn = Extract<ArchifyProps['init'], {mode: 'extraction'}>['extraction']
@@ -157,6 +158,7 @@ export function App() {
                 {status}
               </span>
             ) : null}
+            {!status && shown.timing ? <LastTiming timing={shown.timing} /> : null}
             <CompareMenu pair={pair} onChoose={setPair} />
           </>
         ),

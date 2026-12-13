@@ -250,3 +250,9 @@ export const shortCommit = 7
 
 /** How long Driftmap's own page waits before watching the working tree again after the server didn't answer, in ms. */
 export const watchRetryMs = 2000
+
+/**
+ * A part that took less than this, in milliseconds, most likely came from the cache rather than its extractor: a large
+ * project's cached extraction still takes a second or more to read back.
+ */
+export const cachedPartMs = 2000

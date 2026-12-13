@@ -140,3 +140,31 @@ body,
   color: var(--pk-change-strong);
   white-space: normal;
 }
+/* The last extraction's time, where the running one's status stands: its total, opening to each part's. */
+.dm-timing {
+  position: fixed;
+  z-index: 15;
+  inset-block-end: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-3);
+  max-width: min(32rem, 60vw);
+  max-height: 50vh;
+  overflow: auto;
+  color: var(--muted);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-3);
+}
+.dm-timing > summary {
+  cursor: pointer;
+}
+.dm-timing .dm-parts {
+  margin-block-start: var(--projections-space-2);
+  color: var(--text);
+}
+.dm-timing .dm-parts li[data-cached] {
+  color: var(--muted);
+}
+.dm-timing p {
+  margin: var(--projections-space-2) 0 0;
+}

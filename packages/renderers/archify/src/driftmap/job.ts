@@ -21,12 +21,22 @@ import {
 /** What is drawn: one revision's extraction, or a comparison of two. */
 export type Presented = {kind: 'extraction'; extracted: Extracted} | {kind: 'comparison'; compared: Compared; pair: Pair}
 
-/** What the page shows: what is drawn (the last result while a new one runs), how far that has got, or why not. */
+/** How long the last finished extraction took, in all and by part as the server last reported them. */
+export interface Timing {
+  ms: number
+  parts: Progress['parts']
+}
+
+/**
+ * What the page shows: what is drawn (the last result while a new one runs), how far that has got, or why not, and how
+ * long the last one that finished took.
+ */
 export interface Shown {
   presented?: Presented | undefined
   running: boolean
   progress?: Progress | undefined
   problem?: string | undefined
+  timing?: Timing | undefined
 }
 
 /** A job's result as what is drawn: its comparison of `pair`, or its extraction. */
@@ -92,6 +102,9 @@ export function useJob(projection: string, pair: Pair | null, staleness: number)
     const asked = before !== undefined && after !== undefined ? {before, after} : null
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
+    // When the job began, and the parts as last reported: the last report may come before the last part ends.
+    const began = performance.now()
+    let seen: Progress | undefined
     const fail = (error: unknown) => {
       if (!stopped) {
         setShown(current => ({...current, for: key, running: false, problem: error instanceof Error ? error.message : String(error)}))
@@ -100,12 +113,15 @@ export function useJob(projection: string, pair: Pair | null, staleness: number)
     const follow = (answer: Job) => {
       if (stopped) return
       const done = answer.status !== 'running'
+      seen = answer.progress ?? seen
+      const finished = answer.status === 'completed'
       setShown(current => ({
         for: key,
         presented: presentedOf(answer, asked) ?? current.presented,
         running: !done,
         progress: done ? undefined : answer.progress,
         problem: answer.status === 'failed' ? (answer.problem ?? t('抽取失敗。', 'The extraction failed.')) : undefined,
+        timing: finished ? {ms: performance.now() - began, parts: seen?.parts ?? []} : current.timing,
       }))
       if (!done) timer = setTimeout(() => void job(answer.id).then(follow, fail), pollMs)
     }
@@ -120,5 +136,5 @@ export function useJob(projection: string, pair: Pair | null, staleness: number)
       clearTimeout(timer)
     }
   }, [projection, key, before, after, staleness])
-  return shown.for === key ? shown : {presented: shown.presented, running: true}
+  return shown.for === key ? shown : {presented: shown.presented, running: true, timing: shown.timing}
 }
