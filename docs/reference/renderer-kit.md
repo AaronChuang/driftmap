@@ -1273,10 +1273,10 @@ The attribute naming, by row ID as a JSON array (an ID may hold spaces), every i
 ### `countText`
 
 ```ts
-countText(count: number, singular: string, plural?: string, locale?: string): string
+countText(count: number, singular: string, plural: string, locale?: string): string
 ```
 
-`count` and its noun, in the locale's digits: `1 package`, `3 packages`.
+`count` and its noun, in the locale's digits: `1 package`, `3 packages`. Both words are the caller's: none is derived.
 
 ### `countTotalAttribute`
 
@@ -2048,13 +2048,14 @@ across entities and relationships.
 ### `entityKindLine`
 
 ```ts
-entityKindLine(kind: string): KindLineText
+entityKindLine(kind: string, label?: string): KindLineText
 ```
 
-An entity kind as a card shows it when the renderer gives no kind line of its own. A plain word or phrase
-(`resource`, `data-source`, `message_queue`) is a category, so it reads as a label in sentence case ("Resource",
-"Data source", and "npm package", whose name is lowercase; see `sentenceCase`); anything code-like (dots, slashes,
-colons, inner capitals, digits) is data, shown verbatim in mono.
+An entity kind as a card shows it when the renderer gives no kind line of its own: the renderer's declared word for
+it (`label`, `GraphCanvasProps.kindLabel`) exactly as declared, in sans ("Workspace"). Without one, a plain word or
+phrase (`resource`, `data-source`, `message_queue`) is a category, so it reads as words in sans, its case as
+written ("resource", "data source"; no casing is derived from it); anything code-like (dots, slashes, colons, inner
+capitals, digits) is data, shown verbatim in mono.
 
 ### `entityPresence`
 
@@ -2614,6 +2615,7 @@ What decides a graph card's width, besides its entity: the renderer's card text 
 | `comparing` | `comparing?: boolean` | Whether the card shows a comparison, so its width also holds the status footer; one revision has none. |
 | `detail` | `detail?: ((entity: Entity) => string \| undefined) \| undefined` | A short code identifier right of the kind line, such as a version, cut to `cardTextMetrics.detailLength`. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A card's icon before its kind line (`GraphCanvasProps.icon`), which the kind line makes room for. |
+| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | The renderer's declared word for a kind's kind line (`GraphCanvasProps.kindLabel`), which `entityKindLine` shows. |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | The renderer's kind line for an entity (`GraphCanvasProps.kindLine`); `entityKindLine` of its kind otherwise. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a label wraps onto (`GraphCanvasProps.labelLines`, `titleLines` by default): the card then needs only its widest line's width. |
 | `prose` | `prose?: ((entity: Entity) => boolean) \| undefined` | Whether an entity's label is human language, measured in semibold sans; otherwise it is measured as code. |
@@ -2794,19 +2796,6 @@ heldZoom(value: number, fit: number, below?: boolean): number
 
 The zoom that draws a held scale (`value`, a multiple of `fit`): within the zoom range (`clampZoom`), except that
 one held `below` the fit stays there, so the cards keep their size when the content shrinks below the view.
-
-### `humanizeKind`
-
-```ts
-humanizeKind(kind: string): SummaryNoun
-```
-
-The host's word for an extraction kind, when the renderer gives none: its words (`target-framework` → `target
-framework`), with a simple English plural (`workspace` → `workspaces`, `policy` → `policies`). A kind already in the
-plural keeps it and is made singular (`dependencies` → `dependency`, `imports` → `import`); a kind ending in a
-preposition reads the same in both (`applies to`), and so does an adjective (`24 hidden`, `5 not patchable`, `3
-deprecated`; see `adjectivalKind`); `depends-on` is a dependency. Common prefixes stay hyphenated (`pre-release` →
-`pre-releases`).
 
 ### `IconName`
 
@@ -3143,9 +3132,8 @@ The theme token a definition's kind color paints with (`presentation.kinds.<kind
 kindCountText(count: number, kind: string, noun: SummaryNoun | undefined, locale?: string): string
 ```
 
-`count` items of `kind`, as a card that counts them says it: in the kind's declared words (`noun`, see
-`declaredKindNoun`), `3 packages`; else the kind exactly as written with the count after it, `service (3)`. The kit
-never derives a plural.
+`count` items of `kind`, as every count of Projections says it: in the kind's declared words (`noun`), `3 packages`;
+else the kind exactly as written with the count after it, `service (3)`. Nothing derives a plural from a kind's name.
 
 ### `kindLineLength`
 
@@ -3177,15 +3165,6 @@ kindNote(kind: KindLineText | undefined, inferred: boolean): string
 ```
 
 The note after a kind line (the renderer's, then `Inferred`), or nothing.
-
-### `kindNoun`
-
-```ts
-kindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: SummaryNouns): SummaryNoun
-```
-
-A kind's words, as the summary bar words its count: the declared ones (`declaredKindNoun`), else the host's
-(`humanizeKind`).
 
 ### `kindText`
 
@@ -4009,14 +3988,6 @@ plainProse(text: string): string
 ```
 
 Prose as plain text, without code markers: for titles, labels and assistive text.
-
-### `pluralKind`
-
-```ts
-pluralKind(kind: string): string
-```
-
-A kind's plural, as English forms it: `services`, `classes`, `dependencies`. Kinds are shown verbatim otherwise.
 
 ### `Point`
 
@@ -5175,7 +5146,7 @@ interface SummaryCountItem
 ```
 
 A count figure of the summary bar the host draws along every projection view: how many items of an extraction
-`kind` (entity or relationship) there are, in the renderer's own word for them. `count` is the total in the
+`kind` (entity or relationship) there are, in the renderer's own word for them, or with none, the kind as written. `count` is the total in the
 extraction, or in `after` for a comparison; `added`, `removed` and `modified` count the comparison's changes of that
 status whose item has the kind (an added or modified change by its `after` item, a removed one by its `before` item),
 and are omitted for one extraction. The previous total ("was N") is `count − added + removed`, so it is never sent.
@@ -5190,7 +5161,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun: SummaryNoun` | The renderer's word for items of the kind. |
+| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 
@@ -5306,7 +5277,7 @@ picture is drawn (the Changes scope of a comparison without changes draws `NoCha
 ### `summarySentence`
 
 ```ts
-summarySentence(items: Array<{ added?: number | undefined; count: number; modified?: number | undefined; noun: SummaryNoun; removed?: number | undefined }>, locale?: string): string
+summarySentence(items: Array<{ added?: number | undefined; count: number; kind?: string | undefined; modified?: number | undefined; noun?: SummaryNoun | undefined; removed?: number | undefined }>, locale?: string): string
 ```
 
 The summary as one sentence, the same words the summary bar shows: `12 workspaces · 18 dependencies` for one
@@ -6676,6 +6647,7 @@ and lays out again only when that changes.
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `icon` | `icon?: ((entity: Entity) => string \| undefined) \| undefined` | A small icon before a card's kind line, and before a boundary's heading, that says at a glance what the entity is: a name in `cardIconNames` (a subject of the SDK's icon vocabulary, such as `package`, `job` or `schema`, which draws the host's icon for it, or a Lucide name such as `terminal`), drawn 14 units square in the muted text color, always beside the kind line's word. Any other name draws nothing, so a renderer may pass a data field's value as it is; the kind line keeps room for the icon wherever either revision has one. A changed icon crossfades with the card's own step; the diff shows the After revision's. |
 | `init` | `init: InitPayload` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
+| `kindLabel` | `kindLabel?: ((kind: string) => string \| undefined) \| undefined` | A kind's word on its cards' kind line where `kindLine` gives none, exactly as declared ("Workspace", "Data source"): the renderer's own literal, since no casing is derived from a kind. Without one, the kind line is the kind as written (`entityKindLine`). |
 | `kindLine` | `kindLine?: ((entity: Entity) => KindLineText \| undefined) \| undefined` | A card's kind line (and a boundary's heading) instead of the entity's kind, for example a resource type. `identifier` draws it in the monospace font. `note` follows it in the text font (`aws_db_instance · Replace`). The kind is the more important label: where the two don't fit, the note gives way first (to the tooltip), and a kind still too long is cut at its end. |
 | `labelLines` | `labelLines?: number \| undefined` | Most lines a card's label takes (`titleLines`, 3, by default), by the wrap-before-truncating rule. A label longer than the widest card holds on one line wraps between its words, after its dots, slashes and other separators, onto up to this many lines (see `cardLabelLines`), and only a label that needs more is cut, keeping its end (`cutKeepingEnd`); the card grows a line (`cardTextMetrics.labelLine`) for each line beyond the first either revision needs, and the layout places it at that height. The graph's shared card width holds only its labels' widest wrapped line, so a graph of long dotted names (`Microsoft.Extensions.Logging.Abstractions`) is narrower and shows them whole. A file card's path stays on one line; a diff card's label wraps whole, however many lines it takes, but its width likewise holds only the widest line of the block it wraps onto in this many lines. Pass 1 only where a card has no room to grow. |
 | `locale` | `locale: string` | BCP 47 locale for formatting numbers and dates, for example `en-US`. |
