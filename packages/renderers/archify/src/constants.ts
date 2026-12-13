@@ -235,3 +235,9 @@ export const pollMs = 700
 
 /** Milliseconds in a second, for an extraction part's time in seconds. */
 export const millisecondsPerSecond = 1000
+
+/** How many characters of a commit's hash name it in Driftmap's own page. */
+export const shortCommit = 7
+
+/** How long Driftmap's own page waits before watching the working tree again after the server didn't answer, in ms. */
+export const watchRetryMs = 2000

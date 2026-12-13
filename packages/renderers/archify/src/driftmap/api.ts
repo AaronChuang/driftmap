@@ -1,6 +1,6 @@
 // The repository's viewer server, as Driftmap's own page reaches it: through the desktop app, which forwards each
 // request (`viewer_api`), since the page is the app's and the server answers no other origin.
-import type {Extraction} from '@githubnext/projections-schemas'
+import type {Comparison, Extraction} from '@githubnext/projections-schemas'
 
 interface Invoke {
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>
@@ -49,13 +49,29 @@ export interface Progress {
   joining: boolean
 }
 
-/** A job the server runs: still running, or done with its extraction or why it failed. */
+/** A comparison the server made: both revisions' extractions and what changed between them. */
+export interface Compared {
+  before: Extracted
+  after: Extracted
+  comparison: Comparison
+}
+
+/** A job the server runs: still running, or done with its extraction or comparison, or why it failed. */
 export interface Job {
   id: string
   status: 'running' | 'completed' | 'failed' | 'cancelled'
   extracted?: Extracted | undefined
+  compared?: Compared | undefined
   progress?: Progress | undefined
   problem?: string | undefined
+}
+
+/** A revision to compare the working tree with: a commit of the branch's history. */
+export interface Revision {
+  ref: string
+  commit: string
+  title: string
+  date?: string | undefined
 }
 
 /**
@@ -72,6 +88,18 @@ function extractedOf(value: unknown): Extracted | undefined {
   const {id, title} = value.projection
   if (typeof id !== 'string') return undefined
   return {projection: {id, title: typeof title === 'string' ? title : id}, extraction: value.extraction}
+}
+
+/** Whether `value` has a comparison document's envelope; the server validated the comparison against both extractions. */
+function isComparison(value: unknown): value is {before: unknown; after: unknown; comparison: Comparison} {
+  return isRecord(value) && isRecord(value.comparison) && Array.isArray(value.comparison.changes)
+}
+
+function comparedOf(value: unknown): Compared | undefined {
+  if (!isComparison(value)) return undefined
+  const before = extractedOf(value.before)
+  const after = extractedOf(value.after)
+  return before && after ? {before, after, comparison: value.comparison} : undefined
 }
 
 function progressOf(value: unknown): Progress | undefined {
@@ -99,6 +127,7 @@ function jobOf(value: unknown): Job {
     id: value.id,
     status: status === 'completed' || status === 'failed' || status === 'cancelled' ? status : 'running',
     extracted: extractedOf(value.extraction),
+    compared: comparedOf(value.comparison),
     progress: progressOf(value.progress),
     problem: typeof message === 'string' ? message : undefined,
   }
@@ -107,6 +136,51 @@ function jobOf(value: unknown): Job {
 /** Starts extracting the projection at the working tree. */
 export async function extract(projection: string): Promise<Job> {
   return jobOf(await request('POST', 'api/jobs', {projectionId: projection, before: 'working-tree'}))
+}
+
+/** What changed in the repository since a generation of the server's watch, by kind (`working-tree`, `definitions`…). */
+export interface Changes {
+  generation: number
+  changes: string[]
+  /** Whether `changes` names everything that changed; an incomplete answer may have touched anything. */
+  complete: boolean
+}
+
+/**
+ * Waits for the repository to change from generation `since` (the server answers at once when it already has, else
+ * after its own wait, unchanged); `null` when the server doesn't watch the working tree.
+ */
+export async function changes(since: number): Promise<Changes | null> {
+  const answer = await request('GET', `api/changes?since=${String(since)}`)
+  if (!isRecord(answer) || typeof answer.generation !== 'number') return null
+  const listed = Array.isArray(answer.changes) ? answer.changes.filter(each => typeof each === 'string') : []
+  return {generation: answer.generation, changes: listed, complete: answer.complete === true}
+}
+
+/**
+ * Starts comparing the projection at `before` with the working tree, both extracted with the working tree's definition
+ * (`head`): Driftmap writes its definitions to the working tree alone, so no commit defines them.
+ */
+export async function compare(projection: string, before: string): Promise<Job> {
+  return jobOf(await request('POST', 'api/jobs', {projectionId: projection, before, after: 'working-tree', definition: 'head'}))
+}
+
+/** The branch's recent commits, newest first, without the working tree. */
+export async function revisions(): Promise<Revision[]> {
+  const answer = await request('GET', 'api/revisions?limit=30')
+  const listed = isRecord(answer) && Array.isArray(answer.revisions) ? answer.revisions.filter(isRecord) : []
+  return listed.flatMap(each =>
+    each.kind !== 'working-tree' && each.ref !== 'working-tree' && typeof each.ref === 'string' && typeof each.commit === 'string'
+      ? [
+          {
+            ref: each.ref,
+            commit: each.commit,
+            title: typeof each.title === 'string' ? each.title : each.commit,
+            date: typeof each.date === 'string' ? each.date : undefined,
+          },
+        ]
+      : [],
+  )
 }
 
 export async function job(id: string): Promise<Job> {
@@ -119,9 +193,9 @@ export async function last(projection: string): Promise<Extracted | undefined> {
   return isRecord(answer) ? extractedOf(answer.extraction) : undefined
 }
 
-/** Lines `from` to `to` of a file at the working tree. */
-export async function source(path: string, from: number, to: number): Promise<string> {
-  const query = new URLSearchParams({revision: 'working-tree', path, from: String(from), to: String(to)})
+/** Lines `from` to `to` of a file at `revision` (a commit, or `working-tree`). */
+export async function source(revision: string, path: string, from: number, to: number): Promise<string> {
+  const query = new URLSearchParams({revision, path, from: String(from), to: String(to)})
   const answer = await request('GET', `api/source?${query}`)
   if (!isRecord(answer) || typeof answer.text !== 'string') throw new Error('The viewer returned no source text')
   return answer.text

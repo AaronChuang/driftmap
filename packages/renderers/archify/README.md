@@ -36,7 +36,11 @@ page when its File menu says so. It asks the repository's viewer server, through
 the app, to extract the projection at the working tree, shows the last
 extraction meanwhile with how far the new one has got, and draws the view with
 no host frame around it: the app's way back to the repositories and the
-extraction's status sit in its scope bar.
+extraction's status sit in its scope bar. The menu at the bar's end compares the
+working tree with a commit of the branch's history instead: the server compares
+the two, and the view opens on the change summary. When the working tree, the
+definitions or the extractor change, the page extracts or compares again on its
+own, the last result staying up meanwhile.
 
 ## Change summary
 

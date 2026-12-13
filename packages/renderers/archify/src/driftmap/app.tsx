@@ -1,13 +1,15 @@
-// Driftmap's own page for a repository: it asks the viewer server to extract the projection at the working tree,
-// shows the last extraction meanwhile, and draws the diagrams itself, with no host frame around them.
-import {useCallback, useEffect, useMemo, useState} from 'react'
+// Driftmap's own page for a repository: it asks the viewer server to extract the projection at the working tree, or to
+// compare it with a commit, shows the last result meanwhile, and draws the diagrams itself, with no host frame around them.
+import {useCallback, useMemo, useState} from 'react'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {createModel} from '@githubnext/projections-renderer-kit'
 import type {RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
 import {ArchifyView, type ArchifyProps} from '../view.js'
 import {speak, t} from '../words.js'
-import {millisecondsPerSecond, pollMs} from '../constants.js'
-import {extract, job, last, saveFile, source, type Extracted, type Job, type Progress} from './api.js'
+import {millisecondsPerSecond} from '../constants.js'
+import {saveFile, source, type Progress} from './api.js'
+import {CompareMenu} from './compare-menu.js'
+import {useJob, useStaleness, type Presented, type Shown} from './job.js'
 
 /** The extractions the view draws: an architecture model (`accepts`). */
 type Drawn = Extract<ArchifyProps['init'], {mode: 'extraction'}>['extraction']
@@ -15,44 +17,29 @@ type Drawn = Extract<ArchifyProps['init'], {mode: 'extraction'}>['extraction']
 /** Whether an extraction is one the view draws; the definitions Driftmap writes make no other. */
 const drawable = (extraction: Extraction): extraction is Drawn => extraction.schema === 'architecture/v0'
 
-/** What the page shows: the extraction drawn (the last one while a new one runs), how far that has got, or why not. */
-interface Shown {
-  extracted?: Extracted | undefined
-  running: boolean
-  progress?: Progress | undefined
-  problem?: string | undefined
-}
-
-/** Runs an extraction of `projection` and reports each answer until it ends. */
-function useExtraction(projection: string): Shown {
-  const [shown, setShown] = useState<Shown>({running: true})
-  useEffect(() => {
-    let stopped = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const fail = (error: unknown) => {
-      if (!stopped) setShown(current => ({...current, running: false, problem: error instanceof Error ? error.message : String(error)}))
-    }
-    const follow = (answer: Job) => {
-      if (stopped) return
-      const done = answer.status !== 'running'
-      setShown(current => ({
-        extracted: answer.extracted ?? current.extracted,
-        running: !done,
-        progress: done ? undefined : answer.progress,
-        problem: answer.status === 'failed' ? (answer.problem ?? t('抽取失敗。', 'The extraction failed.')) : undefined,
-      }))
-      if (!done) timer = setTimeout(() => void job(answer.id).then(follow, fail), pollMs)
-    }
-    void last(projection).then(kept => {
-      if (!stopped && kept) setShown(current => ({...current, extracted: current.extracted ?? kept}))
-    })
-    void extract(projection).then(follow, fail)
-    return () => {
-      stopped = true
-      clearTimeout(timer)
-    }
-  }, [projection])
-  return shown
+/** What the view is given for what is drawn, in the page's environment; nothing for an extraction it doesn't draw. */
+function initOf(presented: Presented, environment: RendererEnvironment): ArchifyProps['init'] | undefined {
+  const projection = (extracted: {projection: {id: string; title: string}}) => ({
+    id: extracted.projection.id,
+    title: extracted.projection.title,
+    renderer: 'archify',
+  })
+  if (presented.kind === 'extraction') {
+    const {extracted} = presented
+    if (!drawable(extracted.extraction)) return undefined
+    return {...environment, projection: projection(extracted), mode: 'extraction', extraction: extracted.extraction}
+  }
+  const {before, after, comparison} = presented.compared
+  if (!drawable(before.extraction) || !drawable(after.extraction)) return undefined
+  return {
+    ...environment,
+    projection: projection(after),
+    mode: 'comparison',
+    before: before.extraction,
+    after: after.extraction,
+    comparison,
+    comparisonMode: 'diff',
+  }
 }
 
 /** The page's settings: the projection to show and the language, from its URL. */
@@ -121,27 +108,25 @@ export function App() {
   const {projection, locale} = useMemo(() => settings(), [])
   speak(locale)
   const environment = useMemo(() => environmentOf(locale), [locale])
-  const shown = useExtraction(projection)
-  const extracted = shown.extracted
-  const init = useMemo((): ArchifyProps['init'] | undefined => {
-    if (!extracted || !drawable(extracted.extraction)) return undefined
-    return {
-      ...environment,
-      projection: {id: extracted.projection.id, title: extracted.projection.title, renderer: 'archify'},
-      mode: 'extraction',
-      extraction: extracted.extraction,
-    }
-  }, [extracted, environment])
+  const [base, setBase] = useState<string | null>(null)
+  const shown = useJob(projection, base, useStaleness(projection))
+  const presented = shown.presented
+  const init = useMemo(() => (presented ? initOf(presented, environment) : undefined), [presented, environment])
   const model = useMemo(() => (init ? createModel(init) : undefined), [init])
+  // The revision each side reads its files at: the commit compared, or the working tree.
+  const compared = presented?.kind === 'comparison' ? presented.base : null
   // The same function across renders, since the views that read a file read it again when it changes.
-  const requestSource = useCallback<ArchifyProps['requestSource']>(range => source(range.path, range.from, range.to), [])
+  const requestSource = useCallback<ArchifyProps['requestSource']>(
+    range => source(range.side === 'before' && compared !== null ? compared : 'working-tree', range.path, range.from, range.to),
+    [compared],
+  )
   if (!init || !model) {
     return (
       <main className="dm-waiting">
         <Back />
         <p role="status">
           {shown.problem ??
-            (extracted
+            (presented
               ? t('這個 projection 畫的不是架構圖。', "This projection doesn't draw architecture diagrams.")
               : progressWords(shown))}
         </p>
@@ -154,18 +139,23 @@ export function App() {
     <ArchifyView
       init={init}
       model={model}
-      comparing={false}
+      comparing={init.mode === 'comparison'}
       environment={environment}
       viewport={undefined}
       saveFile={saveFile}
       requestSource={requestSource}
       chrome={{
         start: <Back />,
-        end: status ? (
-          <span className="dm-status" role="status" data-problem={shown.problem ? '' : undefined} title={status}>
-            {status}
-          </span>
-        ) : undefined,
+        end: (
+          <>
+            {status ? (
+              <span className="dm-status" role="status" data-problem={shown.problem ? '' : undefined} title={status}>
+                {status}
+              </span>
+            ) : null}
+            <CompareMenu base={base} onChoose={setBase} />
+          </>
+        ),
       }}
     />
   )

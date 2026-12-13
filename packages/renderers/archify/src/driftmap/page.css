@@ -19,6 +19,8 @@ body,
 .dm-status {
   flex: 0 1 auto;
   min-width: 0;
+  /* One line however long the server's message: the whole of it is the title. */
+  max-width: min(28rem, 30vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -58,4 +60,21 @@ body,
 }
 .dm-parts li[data-state='failed'] {
   color: var(--pk-change-strong);
+}
+/* The comparison menu at the scope bar's end opens towards the page's middle. */
+.dm-compare {
+  flex: none;
+}
+.dm-compare > summary {
+  border: 1px solid var(--border);
+  padding: var(--projections-space-1) var(--projections-space-2);
+}
+.dm-compare > ul {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  max-width: 32rem;
+}
+.dm-compare-note {
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--muted);
 }
