@@ -6,7 +6,7 @@ interface Invoke {
   invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown>
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 
 /** The desktop app's command bridge (`withGlobalTauri`). */
 function bridge(): Invoke {
@@ -20,6 +20,11 @@ function bridge(): Invoke {
       return Promise.resolve(answer)
     },
   }
+}
+
+/** A command of the desktop app, by name, and its answer. */
+export function invoke(command: string, args?: Record<string, unknown>): Promise<unknown> {
+  return bridge().invoke(command, args)
 }
 
 /** A request to the viewer server's API, by its path under the server (`api/jobs`), and its JSON answer. */
@@ -64,14 +69,6 @@ export interface Job {
   compared?: Compared | undefined
   progress?: Progress | undefined
   problem?: string | undefined
-}
-
-/** A revision to compare the working tree with: a commit of the branch's history. */
-export interface Revision {
-  ref: string
-  commit: string
-  title: string
-  date?: string | undefined
 }
 
 /**
@@ -157,30 +154,21 @@ export async function changes(since: number): Promise<Changes | null> {
   return {generation: answer.generation, changes: listed, complete: answer.complete === true}
 }
 
-/**
- * Starts comparing the projection at `before` with the working tree, both extracted with the working tree's definition
- * (`head`): Driftmap writes its definitions to the working tree alone, so no commit defines them.
- */
-export async function compare(projection: string, before: string): Promise<Job> {
-  return jobOf(await request('POST', 'api/jobs', {projectionId: projection, before, after: 'working-tree', definition: 'head'}))
+/** The working tree, as the server names it among revisions. */
+export const workingTree = 'working-tree'
+
+/** Two revisions to compare: commits, branches or tags, `after` also the working tree. */
+export interface Pair {
+  before: string
+  after: string
 }
 
-/** The branch's recent commits, newest first, without the working tree. */
-export async function revisions(): Promise<Revision[]> {
-  const answer = await request('GET', 'api/revisions?limit=30')
-  const listed = isRecord(answer) && Array.isArray(answer.revisions) ? answer.revisions.filter(isRecord) : []
-  return listed.flatMap(each =>
-    each.kind !== 'working-tree' && each.ref !== 'working-tree' && typeof each.ref === 'string' && typeof each.commit === 'string'
-      ? [
-          {
-            ref: each.ref,
-            commit: each.commit,
-            title: typeof each.title === 'string' ? each.title : each.commit,
-            date: typeof each.date === 'string' ? each.date : undefined,
-          },
-        ]
-      : [],
-  )
+/**
+ * Starts comparing the projection at `pair.before` with `pair.after`, both extracted with the working tree's definition
+ * (`head`): Driftmap writes its definitions to the working tree alone, so no commit defines them.
+ */
+export async function compare(projection: string, pair: Pair): Promise<Job> {
+  return jobOf(await request('POST', 'api/jobs', {projectionId: projection, ...pair, definition: 'head'}))
 }
 
 export async function job(id: string): Promise<Job> {

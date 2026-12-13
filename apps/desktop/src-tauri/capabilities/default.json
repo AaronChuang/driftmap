@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The start page, to open a repository and list the recent ones, and Driftmap's own page, to reach the viewer server and save a diagram",
+  "description": "The start page, to open a repository and list the recent ones, and Driftmap's own page, to reach the viewer server, find where a branch left another and save a diagram",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -10,6 +10,7 @@
     "allow-current-language",
     "allow-note-start-page",
     "allow-viewer-api",
+    "allow-merge-base",
     "allow-save-file"
   ]
 }

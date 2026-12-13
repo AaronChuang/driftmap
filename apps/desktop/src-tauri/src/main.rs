@@ -55,7 +55,8 @@ fn main() {
             save_file,
             current_language,
             note_start_page,
-            page::viewer_api
+            page::viewer_api,
+            page::merge_base
         ])
         .setup(|app| {
             language::load(app.handle());
@@ -290,7 +291,11 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
     let url = app.state::<viewer::Viewer>().start(app, &root, projection.as_deref()).await?;
     *app.state::<Shown>().0.lock().expect("shown lock") = Some(root.clone());
     let url = Url::parse(&url).map_err(|error| format!("The viewer gave an invalid address {url}: {error}"))?;
-    app.state::<page::Server>().set(url, projection);
+    app.state::<page::Server>().set(page::Opened {
+        page: url,
+        projection,
+        root: root.clone(),
+    });
     let window = app.get_webview_window("main").ok_or("The main window is missing")?;
     window
         .navigate(localized(shown_address(app).ok_or("No repository is open")?))

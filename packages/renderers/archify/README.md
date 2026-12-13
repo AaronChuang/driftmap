@@ -32,15 +32,19 @@ sections folds away, remembered for the next visit.
 
 `driftmap/` builds the same view as a page of its own (`npm run build` makes
 `driftmap/dist`), which Driftmap's desktop app shows instead of the viewer's
-page when its File menu says so. It asks the repository's viewer server, through
-the app, to extract the projection at the working tree, shows the last
-extraction meanwhile with how far the new one has got, and draws the view with
-no host frame around it: the app's way back to the repositories and the
-extraction's status sit in its scope bar. The menu at the bar's end compares the
-working tree with a commit of the branch's history instead: the server compares
-the two, and the view opens on the change summary. When the working tree, the
-definitions or the extractor change, the page extracts or compares again on its
-own, the last result staying up meanwhile.
+page unless its File menu says otherwise. It asks the repository's viewer
+server, through the app, to extract the projection at the working tree, shows
+the last extraction meanwhile with how far the new one has got, and draws the
+view with no host frame around it: the app's way back to the repositories and
+the extraction's status sit in its scope bar. The menu at the bar's end compares
+instead: the uncommitted changes, the branch's changes since the default branch,
+a recent commit with the working tree, or any two branches, tags or commits
+named in its form, from where they parted (their merge base, which the app finds
+with Git) unless told otherwise. The server extracts both with the working
+tree's definition and compares them, and the view opens on the change summary.
+When the working tree, the definitions or the extractor change, the page
+extracts or compares again on its own, the last result staying up meanwhile; a
+pair of commits stays as it is.
 
 ## Change summary
 

@@ -1,12 +1,25 @@
-// What Driftmap's own page shows and how it gets there: the projection at the working tree, or compared with a commit,
-// asked of the viewer server as a job and followed until it ends, the last result staying up meanwhile.
+// What Driftmap's own page shows and how it gets there: the projection at the working tree, or a comparison of two
+// revisions, asked of the viewer server as a job and followed until it ends, the last result staying up meanwhile.
 import {useEffect, useState} from 'react'
 import {pollMs, watchRetryMs} from '../constants.js'
 import {t} from '../words.js'
-import {changes, compare, extract, job, last, type Changes, type Compared, type Extracted, type Job, type Progress} from './api.js'
+import {
+  changes,
+  compare,
+  extract,
+  job,
+  last,
+  workingTree,
+  type Changes,
+  type Compared,
+  type Extracted,
+  type Job,
+  type Pair,
+  type Progress,
+} from './api.js'
 
 /** What is drawn: one revision's extraction, or a comparison of two. */
-export type Presented = {kind: 'extraction'; extracted: Extracted} | {kind: 'comparison'; compared: Compared; base: string}
+export type Presented = {kind: 'extraction'; extracted: Extracted} | {kind: 'comparison'; compared: Compared; pair: Pair}
 
 /** What the page shows: what is drawn (the last result while a new one runs), how far that has got, or why not. */
 export interface Shown {
@@ -16,9 +29,9 @@ export interface Shown {
   problem?: string | undefined
 }
 
-/** A job's result as what is drawn: its comparison with `base`, or its extraction. */
-function presentedOf(answer: Job, base: string | null): Presented | undefined {
-  if (base !== null && answer.compared) return {kind: 'comparison', compared: answer.compared, base}
+/** A job's result as what is drawn: its comparison of `pair`, or its extraction. */
+function presentedOf(answer: Job, pair: Pair | null): Presented | undefined {
+  if (pair !== null && answer.compared) return {kind: 'comparison', compared: answer.compared, pair}
   return answer.extracted ? {kind: 'extraction', extracted: answer.extracted} : undefined
 }
 
@@ -58,43 +71,54 @@ export function useStaleness(projection: string): number {
   return count
 }
 
+/** A key naming what a job is for: the working tree alone, or a pair. */
+const keyOf = (pair: Pair | null) => (pair ? `${pair.before}..${pair.after}` : workingTree)
+
+/** Whether what `pair` shows changes with the working tree, so a change there asks for it again. */
+export const followsWorkingTree = (pair: Pair | null) => pair === null || pair.after === workingTree
+
 /**
- * Extracts `projection` at the working tree, or compares `base` with it, and reports each answer until it ends; again
- * each time `staleness` grows.
+ * Extracts `projection` at the working tree, or compares `pair`, and reports each answer until it ends; again each time
+ * `staleness` grows.
  */
-export function useJob(projection: string, base: string | null, staleness: number): Shown {
-  // What the last job answered, and the base it was for: an answer for another base says a new job runs.
-  const [shown, setShown] = useState<Shown & {for?: string | null}>({running: true})
+export function useJob(projection: string, pair: Pair | null, staleness: number): Shown {
+  // What the last job answered, and what it was for: an answer for another pair says a new job runs.
+  const [shown, setShown] = useState<Shown & {for?: string}>({running: true})
+  const key = keyOf(pair)
+  // Read by value, so a new object naming the same revisions asks nothing again.
+  const before = pair?.before
+  const after = pair?.after
   useEffect(() => {
+    const asked = before !== undefined && after !== undefined ? {before, after} : null
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const fail = (error: unknown) => {
       if (!stopped) {
-        setShown(current => ({...current, for: base, running: false, problem: error instanceof Error ? error.message : String(error)}))
+        setShown(current => ({...current, for: key, running: false, problem: error instanceof Error ? error.message : String(error)}))
       }
     }
     const follow = (answer: Job) => {
       if (stopped) return
       const done = answer.status !== 'running'
       setShown(current => ({
-        for: base,
-        presented: presentedOf(answer, base) ?? current.presented,
+        for: key,
+        presented: presentedOf(answer, asked) ?? current.presented,
         running: !done,
         progress: done ? undefined : answer.progress,
         problem: answer.status === 'failed' ? (answer.problem ?? t('抽取失敗。', 'The extraction failed.')) : undefined,
       }))
       if (!done) timer = setTimeout(() => void job(answer.id).then(follow, fail), pollMs)
     }
-    if (base === null) {
+    if (asked === null) {
       void last(projection).then(kept => {
         if (!stopped && kept) setShown(current => ({...current, presented: current.presented ?? {kind: 'extraction', extracted: kept}}))
       })
     }
-    void (base === null ? extract(projection) : compare(projection, base)).then(follow, fail)
+    void (asked === null ? extract(projection) : compare(projection, asked)).then(follow, fail)
     return () => {
       stopped = true
       clearTimeout(timer)
     }
-  }, [projection, base, staleness])
-  return shown.for === base ? shown : {presented: shown.presented, running: true}
+  }, [projection, key, before, after, staleness])
+  return shown.for === key ? shown : {presented: shown.presented, running: true}
 }

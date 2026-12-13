@@ -1,5 +1,5 @@
 // Driftmap's own page for a repository: it asks the viewer server to extract the projection at the working tree, or to
-// compare it with a commit, shows the last result meanwhile, and draws the diagrams itself, with no host frame around them.
+// compare two revisions, shows the last result meanwhile, and draws the diagrams itself, with no host frame around them.
 import {useCallback, useMemo, useState} from 'react'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {createModel} from '@githubnext/projections-renderer-kit'
@@ -7,9 +7,9 @@ import type {RendererEnvironment} from '@githubnext/projections-renderer-sdk/pro
 import {ArchifyView, type ArchifyProps} from '../view.js'
 import {speak, t} from '../words.js'
 import {millisecondsPerSecond} from '../constants.js'
-import {saveFile, source, type Progress} from './api.js'
+import {saveFile, source, workingTree, type Pair, type Progress} from './api.js'
 import {CompareMenu} from './compare-menu.js'
-import {useJob, useStaleness, type Presented, type Shown} from './job.js'
+import {followsWorkingTree, useJob, useStaleness, type Presented, type Shown} from './job.js'
 
 /** The extractions the view draws: an architecture model (`accepts`). */
 type Drawn = Extract<ArchifyProps['init'], {mode: 'extraction'}>['extraction']
@@ -108,17 +108,21 @@ export function App() {
   const {projection, locale} = useMemo(() => settings(), [])
   speak(locale)
   const environment = useMemo(() => environmentOf(locale), [locale])
-  const [base, setBase] = useState<string | null>(null)
-  const shown = useJob(projection, base, useStaleness(projection))
+  const [pair, setPair] = useState<Pair | null>(null)
+  const staleness = useStaleness(projection)
+  // A pair of commits stays as it is whatever the working tree does.
+  const shown = useJob(projection, pair, followsWorkingTree(pair) ? staleness : 0)
   const presented = shown.presented
   const init = useMemo(() => (presented ? initOf(presented, environment) : undefined), [presented, environment])
   const model = useMemo(() => (init ? createModel(init) : undefined), [init])
-  // The revision each side reads its files at: the commit compared, or the working tree.
-  const compared = presented?.kind === 'comparison' ? presented.base : null
+  // The revision each side reads its files at: the pair's, or the working tree.
+  const compared = presented?.kind === 'comparison' ? presented.pair : null
+  const beforeAt = compared?.before ?? workingTree
+  const afterAt = compared?.after ?? workingTree
   // The same function across renders, since the views that read a file read it again when it changes.
   const requestSource = useCallback<ArchifyProps['requestSource']>(
-    range => source(range.side === 'before' && compared !== null ? compared : 'working-tree', range.path, range.from, range.to),
-    [compared],
+    range => source(range.side === 'before' ? beforeAt : afterAt, range.path, range.from, range.to),
+    [beforeAt, afterAt],
   )
   if (!init || !model) {
     return (
@@ -153,7 +157,7 @@ export function App() {
                 {status}
               </span>
             ) : null}
-            <CompareMenu base={base} onChoose={setBase} />
+            <CompareMenu pair={pair} onChoose={setPair} />
           </>
         ),
       }}

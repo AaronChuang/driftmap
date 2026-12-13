@@ -2,6 +2,8 @@
 //! the viewer's page around them, and reaches the viewer server through `viewer_api`. The viewer's page stays a choice
 //! in the File menu, for a projection of the repository's own that another renderer draws.
 
+use std::path::PathBuf;
+use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -19,7 +21,8 @@ pub fn choose(on: bool) {
     CHOSEN.store(on, Ordering::Relaxed);
 }
 
-/// The open repository's viewer: its page's address, which its API sits under, and the projection shown first.
+/// The open repository's viewer: its page's address, which its API sits under, the projection shown first, and the
+/// repository's root.
 #[derive(Default)]
 pub struct Server(Mutex<Option<Opened>>);
 
@@ -27,11 +30,12 @@ pub struct Server(Mutex<Option<Opened>>);
 pub struct Opened {
     pub page: Url,
     pub projection: Option<String>,
+    pub root: PathBuf,
 }
 
 impl Server {
-    pub fn set(&self, page: Url, projection: Option<String>) {
-        *self.0.lock().expect("server lock") = Some(Opened { page, projection });
+    pub fn set(&self, opened: Opened) {
+        *self.0.lock().expect("server lock") = Some(opened);
     }
 
     pub fn clear(&self) {
@@ -105,6 +109,26 @@ pub async fn viewer_api(server: State<'_, Server>, method: String, path: String,
         .map_or_else(|| format!("The viewer answered {status}"), str::to_owned))
 }
 
+/// The commit two revisions of the open repository last share, for Driftmap's own page to compare a branch from where
+/// it left another: the viewer server finds no merge base of two revisions the page names.
+#[tauri::command]
+pub async fn merge_base(server: State<'_, Server>, first: String, second: String) -> Result<String, String> {
+    let opened = server.opened().ok_or("No repository is open")?;
+    if [&first, &second].iter().any(|name| name.is_empty() || name.starts_with('-')) {
+        return Err(format!("Not a revision: {first} or {second}"));
+    }
+    let output = Command::new("git")
+        .args(["merge-base", &first, &second])
+        .current_dir(&opened.root)
+        .envs(crate::environment::login())
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -119,6 +143,7 @@ mod tests {
         let opened = Opened {
             page: page.clone(),
             projection: Some("architecture".into()),
+            root: PathBuf::from("."),
         };
         let start = Url::parse("tauri://localhost/index.html").unwrap();
         choose(false);
