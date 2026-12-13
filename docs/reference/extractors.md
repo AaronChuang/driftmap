@@ -44,8 +44,8 @@ timeout that applies.
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-code-model`](#dotnet-code-model) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`dotnet-feature-model`](#dotnet-feature-model) | `architecture/v0` | `feature-slice` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`feature-model`](#feature-model) | `architecture/v0` | `feature-slice` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`dotnet-feature-model`](#dotnet-feature-model) | `architecture/v0` | `archify` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
+| [`feature-model`](#feature-model) | `architecture/v0` | `archify` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`typescript-code-model`](#typescript-code-model) | `architecture/v0` | `architecture` | No (`none`) |
 | [`source-code-model`](#source-code-model) | `architecture/v0` | `archify` | No (`none`) |
 | [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -924,7 +924,7 @@ A definition to start from:
 **.NET feature model.** C# code models, EF Core columns and DI implementations joined, to follow a flow from entry point to column. See [its page](../builtins/extractors/dotnet-feature-model.md).
 
 - Schema: `architecture/v0`
-- Default renderer: `feature-slice`
+- Default renderer: `archify`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
@@ -958,7 +958,7 @@ A definition to start from:
       "src/App/App.csproj"
     ]
   },
-  "renderer": "feature-slice",
+  "renderer": "archify",
   "title": ".NET feature model"
 }
 ```
@@ -968,7 +968,7 @@ A definition to start from:
 **Feature model.** Code models, database columns and DI implementations of each language joined, to follow a flow from entry point to column. See [its page](../builtins/extractors/feature-model.md).
 
 - Schema: `architecture/v0`
-- Default renderer: `feature-slice`
+- Default renderer: `archify`
 - Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 
@@ -1002,7 +1002,7 @@ A definition to start from:
       ]
     }
   },
-  "renderer": "feature-slice",
+  "renderer": "archify",
   "title": "Feature model"
 }
 ```

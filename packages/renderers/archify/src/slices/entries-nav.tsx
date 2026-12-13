@@ -1,6 +1,6 @@
 import type {ListItem} from './entry-list.js'
 import {onlyShared} from './labels.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** The entries column: the scope switch in a comparison, the search and the list. */
 export function EntriesNav({

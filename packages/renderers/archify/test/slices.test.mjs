@@ -12,8 +12,8 @@ import {
   entrySlice,
   flowTree,
   slices,
-} from '../node_modules/.cache/test/slice.js'
-import {lineDiff} from '../node_modules/.cache/test/diff.js'
+} from '../node_modules/.cache/test/slices/slice.js'
+import {lineDiff} from '../node_modules/.cache/test/slices/diff.js'
 
 const entity = (id, kind, label, data = {}, status = 'unchanged') => ({id, status, item: {id, kind, label, data}})
 const edge = (id, kind, from, to, data = {}, status = 'unchanged') => ({id, status, item: {id, kind, label: '', from, to, data}})

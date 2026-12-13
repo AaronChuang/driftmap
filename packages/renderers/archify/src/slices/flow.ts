@@ -1,7 +1,7 @@
 import {flowStepLimit} from './constants.js'
 import {activeReads, edgeChange, FLOW, memberIn, unchanged, type Edge, type Graph} from './graph.js'
 import type {Slice} from './slices.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** A call's place in its method, the calls without one last. */
 function order(edge: Edge): number {

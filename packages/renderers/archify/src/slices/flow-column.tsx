@@ -1,7 +1,7 @@
 import {Badge, changeOf, entryKind, type Style} from './labels.js'
 import {byType} from './rows.js'
 import type {Graph, Slice, Step} from './slice.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** The flow column: the entries that reach a shared slice, the calls as a tree, and changed data no flow uses. */
 export function FlowColumn({

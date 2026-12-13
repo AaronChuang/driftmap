@@ -1,12 +1,12 @@
 ---
-description: "Architecture, class, sequence, ERD and data-flow diagrams of a code model, drawn with Archify (archify)"
+description: "Architecture, class, sequence, ERD and data-flow diagrams and feature slices of a code model, drawn with Archify (archify)"
 ---
 
 # Archify renderer
 
 Presents a code model (`code-model/v0`) as architecture, class, sequence, ERD
 and data-flow diagrams drawn with [Archify](https://github.com/tt-a1i/archify)'s
-layout and drawing.
+layout and drawing, and as feature slices.
 
 ## Scope and navigation
 
@@ -156,6 +156,24 @@ column: they reach a member that writes a property mapped to it, or an ORM write
 of an entity type mapped to its table. The sequence and data-flow lists can be
 narrowed to the entries that write one table ("寫入資料表"), which the table's
 detail also opens.
+
+## Feature slices
+
+The **功能切片** tab draws a joined feature model
+([`feature-model`](../../extractors/feature-model/README.md)) as slices. In a
+comparison, each entry point (a controller action, a hosted service) that
+reaches a change is one slice; changes no entry reaches form one more. Without a
+comparison, each entry point is a slice of what it calls.
+
+A slice is three columns, tied together by selection:
+
+- **流程**: the calls from the entry, in call order, through the implementations
+  the container picks, to what the changes call on. Changed members and calls
+  are marked.
+- **資料對應**: values copied between members (`source → target`) and constants
+  set (`target = value`) in the slice.
+- **資料庫**: per table, the columns the slice writes, the EF Core operations on
+  it, and raw SQL statements with the tables their text names.
 
 ## Moving between diagrams
 

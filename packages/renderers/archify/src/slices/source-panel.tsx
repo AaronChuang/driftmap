@@ -1,9 +1,9 @@
 import {useEffect, useState, type ReactNode} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
-import type {accepts} from './accepts.js'
+import type {accepts} from '../accepts.js'
 import {lineDiff, type DiffLine} from './diff.js'
 import {declarationText, type Node} from './slice.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 type RequestSource = RendererProps<typeof accepts>['requestSource']
 

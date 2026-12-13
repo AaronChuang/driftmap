@@ -23,9 +23,11 @@ entry point calls on its way to the database.
 
 <!-- generated: extractors -->
 
-| Built-in extractor                                        | Its default `renderer` |
-| --------------------------------------------------------- | ---------------------- |
-| [`source-code-model`](../extractors/source-code-model.md) | `archify`              |
+| Built-in extractor                                              | Its default `renderer` |
+| --------------------------------------------------------------- | ---------------------- |
+| [`dotnet-feature-model`](../extractors/dotnet-feature-model.md) | `archify`              |
+| [`feature-model`](../extractors/feature-model.md)               | `archify`              |
+| [`source-code-model`](../extractors/source-code-model.md)       | `archify`              |
 
 <!-- end generated: extractors -->
 
@@ -39,6 +41,8 @@ entry point calls on its way to the database.
   and the database, in order.
 - **ERD**: the tables of a feature model and their relations.
 - **Data flow**: which columns an entry point's data is written to.
+- **Feature slices**: per entry point that reaches a change, its calls, the
+  values it copies and the columns it writes.
 
 The toolbar saves the diagram shown as a PNG.
 
@@ -48,13 +52,24 @@ The toolbar saves the diagram shown as a PNG.
 
 ```json
 {
-  "extractor": "source-code-model",
-  "id": "source-code-model",
+  "execution": {
+    "environment": [
+      "HOME",
+      "USERPROFILE",
+      "DOTNET_ROOT",
+      "NUGET_PACKAGES"
+    ],
+    "timeoutMs": 300000
+  },
+  "extractor": "dotnet-feature-model",
+  "id": "dotnet-feature-model",
   "inputs": {
-    "language": "java"
+    "projects": [
+      "src/App/App.csproj"
+    ]
   },
   "renderer": "archify",
-  "title": "Source code model"
+  "title": ".NET feature model"
 }
 ```
 
@@ -64,10 +79,6 @@ The toolbar saves the diagram shown as a PNG.
 
 - The diagrams follow the host's locale: Traditional Chinese for `zh` locales,
   English otherwise.
-
-## Related
-
-- [`feature-slice`](feature-slice.md) lists the same model's flows as text.
 
 ## How it works
 

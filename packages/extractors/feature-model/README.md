@@ -8,7 +8,8 @@ One revision's features joined into one `architecture/v0` model with the
 [`code-model/v0`](../../../docs/models/code-model.md) vocabulary, so a flow can
 be followed from an entry point, through the implementations a DI container
 picks, to the columns it writes and the services it calls. The
-[`feature-slice`](../../renderers/feature-slice/README.md) renderer presents it.
+[`archify`](../../renderers/archify/README.md) renderer presents it, its feature
+slices among its diagrams.
 
 It runs no tools itself. Each language's inputs are a group that expands into
 parts, ordinary built-in extractions the runner runs first on the same revision,
@@ -20,7 +21,7 @@ cache entry. A part's name is its language and its name within the language
 {
   "id": "features",
   "extractor": "feature-model",
-  "renderer": "feature-slice",
+  "renderer": "archify",
   "inputs": {
     "dotnet": {
       "projects": ["src/Web/Web.csproj", "src/Common/Common.csproj"],

@@ -1,4 +1,4 @@
-// The feature slice renderer's named sizes, thresholds and limits, grouped by the module that uses them.
+// The feature slices' named sizes, thresholds and limits, grouped by the module that uses them.
 
 // slices.ts
 

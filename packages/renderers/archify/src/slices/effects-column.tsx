@@ -1,6 +1,6 @@
 import {Badge, categoryWords, changeOf} from './labels.js'
 import type {Effects, TableEffect} from './slice.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** The database and outside services column: the tables the flow writes, its raw SQL and its outside calls. */
 export function EffectsColumn({written, lit, name}: {written: Effects; lit: (id: string) => boolean; name: (id: string | null) => string}) {

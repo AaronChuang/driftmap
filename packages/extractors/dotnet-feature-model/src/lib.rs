@@ -19,7 +19,7 @@ pub fn descriptor() -> Descriptor {
         title: ".NET feature model",
         description: "C# code models, EF Core columns and DI implementations joined, to follow a flow from entry point to column",
         schema: "architecture/v0",
-        renderer: "feature-slice",
+        renderer: "archify",
         trust: Trust::WhenExecutingTools,
         access: Access::Checkout,
         determinism: Determinism::Environmental,

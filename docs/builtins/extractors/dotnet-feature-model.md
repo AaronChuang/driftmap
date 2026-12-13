@@ -9,7 +9,7 @@ output are the same.
 - ID: `dotnet-feature-model`
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
-- Drawn by default with: [`feature-slice`](../renderers/feature-slice.md)
+- Drawn by default with: [`archify`](../renderers/archify.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
@@ -61,7 +61,7 @@ nearest project, and every project with a `Program.cs` or `Startup.cs`.
       "src/App/App.csproj"
     ]
   },
-  "renderer": "feature-slice",
+  "renderer": "archify",
   "title": ".NET feature model"
 }
 ```
@@ -71,8 +71,8 @@ nearest project, and every project with a `Program.cs` or `Startup.cs`.
 ## Related
 
 - [`feature-model`](feature-model.md), for more than one language.
-- [`feature-slice`](../renderers/feature-slice.md) and
-  [`archify`](../renderers/archify.md) draw it.
+- [`archify`](../renderers/archify.md) draws it, its feature slices among its
+  diagrams.
 
 ## How it works
 

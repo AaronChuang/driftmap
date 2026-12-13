@@ -56,6 +56,15 @@ export const diagrams: readonly {tab: Tab; label: string; detail: string}[] = [
       return t('入口的資料寫到哪些欄位', 'Which columns an entry writes')
     },
   },
+  {
+    tab: 'slices',
+    get label() {
+      return t('功能切片', 'Feature slices')
+    },
+    get detail() {
+      return t('從入口經過呼叫與資料，到變更寫入的欄位', 'From an entry through calls and data to the columns a change writes')
+    },
+  },
 ]
 
 /** The tabs between diagrams, each with how many of what it lists the scope holds and, in a comparison, changed. */

@@ -1,7 +1,7 @@
 // The entries column's list and what the columns tie together, apart from how they are drawn.
 import {entryDetail, entryKind, onlyShared} from './labels.js'
 import {entrySlice, type Effects, type Flow, type Graph, type Node, type Slice} from './slice.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** One row of the entries column. */
 export interface ListItem {

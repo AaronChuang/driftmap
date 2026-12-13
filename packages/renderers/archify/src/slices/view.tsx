@@ -1,6 +1,8 @@
+// The feature slices tab: the entries a change reaches, and from the one chosen, its flow, the data it fills and what it
+// writes.
 import {useMemo, useState} from 'react'
-import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
-import type {accepts} from './accepts.js'
+import {useDrawnPart, type RendererProps} from '@githubnext/projections-renderer-kit/react'
+import type {accepts} from '../accepts.js'
 import {DataColumn} from './data-column.js'
 import {EffectsColumn} from './effects-column.js'
 import {EntriesNav} from './entries-nav.js'
@@ -9,23 +11,17 @@ import {FlowColumn} from './flow-column.js'
 import {rowsOf} from './rows.js'
 import {SourcePanel} from './source-panel.js'
 import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, type Graph} from './slice.js'
-import {speak} from './words.js'
-
-type Props = RendererProps<typeof accepts>
-
-/**
- * The view's height: each column scrolls on its own, so it has a fixed one, the frame's, or the window's when the host
- * sizes the frame to its content.
- */
-function viewHeight(sizing: ReturnType<typeof useFrameSizing>, viewport: Props['viewport']): string {
-  if (sizing !== 'content') return '100vh'
-  return viewport ? `${viewport.height}px` : '80vh'
+/** What the slices read: the model and comparison the view presents, the item selected in them, and a way to read code. */
+interface Props {
+  model: RendererProps<typeof accepts>['model']
+  comparing: boolean
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+  requestSource: RendererProps<typeof accepts>['requestSource']
 }
 
 export function FeatureSliceView(props: Props) {
-  speak(props.environment.locale)
-  const {model, comparing, selectedId, viewport} = props
-  const height = viewHeight(useFrameSizing(), viewport)
+  const {model, comparing, selectedId} = props
   const graph: Graph = useMemo(
     () => buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow)),
     [model],
@@ -83,7 +79,7 @@ export function FeatureSliceView(props: Props) {
   }
 
   return (
-    <div className="fs-view" style={{height}}>
+    <div className="fs-view">
       <EntriesNav
         comparing={comparing}
         scope={scope}

@@ -1,5 +1,5 @@
 import {fieldAt, textOf} from './fields.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 import type {Graph, Item, Node, Row} from './slice.js'
 
 /** One version of a presented row. */

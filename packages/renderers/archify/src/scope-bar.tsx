@@ -143,7 +143,8 @@ export function centreOf(
   shown: Pick<Place, 'chosen' | 'entryChosen' | 'tableChosen'>,
 ): string | undefined {
   // The architecture centres on its scope, and every table is the scope's own.
-  if (state.tab === 'architecture' || state.tab === 'summary' || (state.tab === 'erd' && shown.tableChosen === null)) return undefined
+  const own = state.tab === 'architecture' || state.tab === 'summary' || state.tab === 'slices'
+  if (own || (state.tab === 'erd' && shown.tableChosen === null)) return undefined
   return centreName(models, {...placeOf(state), ...shown}) ?? undefined
 }
 

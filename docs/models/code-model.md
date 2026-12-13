@@ -7,10 +7,9 @@ Status: **draft**. Two built-in extractors write this model,
 (TypeScript, with Angular's entries), and
 [`feature-model`](../../packages/extractors/feature-model/README.md) joins it
 with the database and dependency-injection models. The
-[feature-slice renderer](../../packages/renderers/feature-slice/README.md)
-presents the joined model. Extractors for other languages (TypeScript first)
-write the same vocabulary, so the joining and the renderer work for them
-unchanged.
+[archify renderer](../../packages/renderers/archify/README.md) presents the
+joined model. Extractors for other languages (TypeScript first) write the same
+vocabulary, so the joining and the renderer work for them unchanged.
 
 The model answers the questions a reviewer of a large change asks before reading
 a diff line by line: which entry points does this change reach, which methods

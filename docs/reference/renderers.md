@@ -14,7 +14,6 @@ custom renderer is. Comparison modes are the ways it presents a comparison, in t
 | [Code statistics](#code-statistics) | `code-statistics` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Database](#database) | `database`, `schema` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Dependency injection](#dependency-injection) | `dependency-injection` | `diff`, `side-by-side`, `animated`, `swipe` |
-| [Feature slice](#feature-slice) | `feature-slice` | `diff` |
 | [File packing](#file-packing) | `file-packing`, `treemap` | `diff`, `side-by-side`, `animated`, `swipe` |
 | [Gallery](#gallery) | `gallery` | `diff`, `side-by-side`, `animated` |
 | [GitHub Actions](#github-actions) | `github-actions` | `diff`, `side-by-side` |
@@ -74,14 +73,6 @@ Built-in Projections dependency-injection renderer: composed registrations with 
 - Comparison modes: `diff`, `side-by-side`, `animated`, `swipe`
 - Package: `@githubnext/projections-renderer-dependency-injection`
 - Example scenarios ([`scenarios.json`](../../packages/renderers/dependency-injection/scenarios.json)): Scoring: a normalizer joins the chain; Scoring: normalizer first (custom order); Orders: pricing replaced, repository shared; Orders: new pricing first (custom order); Orders with long type names; NestJS: a gateway swapped, a logger shared; Spring Boot: a gateway swapped, an audit log shared; Forwarded headers: registrations appended and inserted; Effect: an order service with a scoped database; Orders: one revision; Seventeen command handlers in one wrapped layer; Shop: a singleton captures the DbContext; Shop: the captive DbContext is released; Shop: one service, three registrations; Shop: keyed gateways and an open generic repository; Shop: orders and inventory depend on each other; A shop of 62 services in seven feature modules; An application that registers nothing; A large NestJS container grouped by module
-
-## `feature-slice`
-
-Built-in Projections feature slice renderer: from an entry point through calls and data to the columns a change writes. See [its page](../builtins/renderers/feature-slice.md).
-
-- Handles: `feature-slice`
-- Comparison modes: `diff`
-- Package: `@githubnext/projections-renderer-feature-slice`
 
 ## `file-packing`
 

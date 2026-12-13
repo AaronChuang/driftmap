@@ -10,6 +10,8 @@
     "src/path.ts",
     "src/summary.ts",
     "src/scope.ts",
-    "src/view-state.ts"
+    "src/view-state.ts",
+    "src/slices/slice.ts",
+    "src/slices/diff.ts"
   ]
 }

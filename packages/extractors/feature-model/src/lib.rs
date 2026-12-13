@@ -38,7 +38,7 @@ pub fn descriptor() -> Descriptor {
         title: "Feature model",
         description: "Code models, database columns and DI implementations of each language joined, to follow a flow from entry point to column",
         schema: "architecture/v0",
-        renderer: "feature-slice",
+        renderer: "archify",
         trust: Trust::WhenExecutingTools,
         access: Access::Checkout,
         determinism: Determinism::Environmental,

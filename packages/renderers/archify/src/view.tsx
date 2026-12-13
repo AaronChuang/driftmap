@@ -1,4 +1,4 @@
-import {useMemo, useReducer, useState} from 'react'
+import {useMemo, useReducer, useState, type ReactNode} from 'react'
 import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import type {Scope} from './architecture.js'
@@ -16,6 +16,7 @@ import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
 import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
+import {SlicesPane} from './slices/tab.js'
 import {StructureTree} from './structure-tree.js'
 import {summarize} from './summary.js'
 import {SummaryView} from './summary-view.js'
@@ -59,6 +60,9 @@ function drawnOf(state: ViewState, tabs: Tabs, summary: ReturnType<typeof summar
       return architecture.drawn ? drawnSize(architecture.drawn.diagram.components, architecture.drawn.diagram.connections) : undefined
     case 'erd':
       return erd.drawn?.drawn ? drawnSize(erd.drawn.drawn.diagram.entities, erd.drawn.drawn.diagram.relationships) : undefined
+    case 'slices':
+      // The slices report what they draw themselves.
+      return undefined
     case 'dataflow':
       break
   }
@@ -116,6 +120,7 @@ function SideList({
         <FlowList tab={tabs.dataflow} writers={tabs.sequence.tableWriters} comparing={comparing} state={state} go={go} filter={filter} />
       )
     case 'summary':
+    case 'slices':
       return null
   }
 }
@@ -136,6 +141,7 @@ function DiagramArea({
   state,
   go,
   common,
+  slices,
 }: {
   tabs: Tabs
   models: Models
@@ -143,10 +149,14 @@ function DiagramArea({
   state: ViewState
   go: (change: Change) => void
   common: PaneCommon
+  /** The feature slices, made only while their tab shows. */
+  slices: () => ReactNode
 }) {
   switch (state.tab) {
     case 'summary':
       return summary ? <SummaryView summary={summary} links={summaryLinks(go)} /> : null
+    case 'slices':
+      return slices()
     case 'class':
       return <ClassPane tab={tabs.classes} state={state} go={go} {...common} />
     case 'sequence':
@@ -298,6 +308,7 @@ export function ArchifyView(props: ArchifyProps) {
             state={state}
             go={go}
             common={{comparing, cards: cardsOf(models, state, go)}}
+            slices={() => <SlicesPane model={props.model} comparing={comparing} requestSource={props.requestSource} />}
           />
         </section>
         {detail && panels.detail.hidden ? (

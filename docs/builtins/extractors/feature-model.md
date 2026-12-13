@@ -10,7 +10,7 @@ columns it writes and the services it calls.
 - ID: `feature-model`
 - Extraction schema:
   [`architecture/v0`](../../reference/schemas/architecture.md)
-- Drawn by default with: [`feature-slice`](../renderers/feature-slice.md)
+- Drawn by default with: [`archify`](../renderers/archify.md)
 - Needs `--trust`: When it runs ecosystem tools or repository code
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
@@ -72,7 +72,7 @@ in the extraction's metadata, so the rest still draws.
       ]
     }
   },
-  "renderer": "feature-slice",
+  "renderer": "archify",
   "title": "Feature model"
 }
 ```
@@ -86,8 +86,8 @@ in the extraction's metadata, so the rest still draws.
 
 ## Related
 
-- [`feature-slice`](../renderers/feature-slice.md) and
-  [`archify`](../renderers/archify.md) draw it.
+- [`archify`](../renderers/archify.md) draws it, its feature slices among its
+  diagrams.
 
 ## How it works
 

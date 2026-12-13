@@ -1,5 +1,7 @@
 /* Every visual value is a host theme token; a change's hue comes from the kit's `data-change` and `data-change-hue`. */
+/* The tab fills the diagram's place beside the structure, each of its columns scrolling on its own. */
 .fs-view {
+  height: 100%;
   display: grid;
   grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
@@ -269,4 +271,10 @@
 
 .fs-reachers .fs-entry-kind {
   margin-inline-end: var(--projections-space-2);
+}
+
+/* The tab's place in the view's grid. */
+.ad-slices {
+  min-height: 0;
+  height: 100%;
 }

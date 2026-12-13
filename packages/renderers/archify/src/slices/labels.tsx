@@ -1,6 +1,6 @@
 // The words and marks the view's columns share: statuses, entry kinds and outside-call categories.
 import type {CSSProperties} from 'react'
-import {t} from './words.js'
+import {t} from '../words.js'
 import type {Node} from './slice.js'
 
 /** Inline styles with custom properties. */

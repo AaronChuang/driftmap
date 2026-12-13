@@ -4,7 +4,7 @@
 import type {Drill, Scope} from './architecture.js'
 import {historyLimit} from './constants.js'
 
-export type Tab = 'summary' | 'class' | 'sequence' | 'architecture' | 'erd' | 'dataflow'
+export type Tab = 'summary' | 'class' | 'sequence' | 'architecture' | 'erd' | 'dataflow' | 'slices'
 
 /** A list's filter: the changed items or all of them in a comparison, and the words searched for. */
 export interface ListFilter {

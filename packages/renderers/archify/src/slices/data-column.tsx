@@ -1,6 +1,6 @@
 import {Badge, changeOf, shortValue} from './labels.js'
 import type {DataGroup, Graph} from './slice.js'
-import {t} from './words.js'
+import {t} from '../words.js'
 
 /** The data mapping column: the values the flow puts into each type's members, and the tables those map to. */
 export function DataColumn({
