@@ -11,6 +11,7 @@
     "src/summary.ts",
     "src/scope.ts",
     "src/relations.ts",
+    "src/jump.ts",
     "src/view-state.ts",
     "src/slices/slice.ts",
     "src/slices/diff.ts"

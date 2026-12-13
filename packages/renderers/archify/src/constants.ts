@@ -51,6 +51,13 @@ export const relationshipStrength = {inheritance: 4, realization: 3, association
 /** How many related types each side of the relations panel lists before the reader asks for all of them. */
 export const relationsLimit = 12
 
+// jump.ts
+
+/** How many names ⌘K lists for a query. */
+export const jumpLimit = 50
+/** How well a name matches a query, best first: whole, at its start, at a word in it, anywhere, only where it is. */
+export const matchRank = {whole: 0, start: 1, word: 2, inside: 3, place: 4} as const
+
 // class-diagram.ts
 
 /** How many types a class diagram draws at most, its focus among them. */

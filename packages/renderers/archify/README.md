@@ -209,6 +209,15 @@ detail, drilling down, setting a focus), is a step the toolbar's back button
 returns from, naming the diagram and what it centred on; picking a card is not a
 step.
 
+## Finding by name
+
+⌘K (Ctrl+K), or **搜尋** in the scope bar, opens a box to type a name in: it
+finds the model's types, entries, tables, namespaces and projects, every word of
+the query in the name or where the item is, whole names first, then names that
+start with it, then names with a word that does. Enter goes there: a type to its
+class diagram, an entry to its sequence diagram, a table to the ERD, a namespace
+or project to its architecture. In a comparison the box opens on what changed.
+
 ## Reading a large diagram
 
 Every diagram opens fitted to the pane and centred. It zooms from 10% to 300%

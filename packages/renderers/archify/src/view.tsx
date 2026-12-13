@@ -16,6 +16,7 @@ import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
 import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
+import {useJump} from './jump-palette.js'
 import {RelationsPanel} from './relations-panel.js'
 import {SlicesPane} from './slices/tab.js'
 import {StructureTree} from './structure-tree.js'
@@ -198,6 +199,7 @@ export function ArchifyView(props: ArchifyProps) {
   const models = useModels(props.model, comparing)
   const [state, dispatch] = useReducer(viewReducer, comparing, initialView)
   const go = (change: Change) => dispatch({type: 'change', change: keepingInScope(models, change)})
+  const jump = useJump(models, comparing, go, props.chrome)
   useHistoryKeys(dispatch)
   // A comparison opens on its summary; the summary goes when the comparison does.
   const [comparedFor, setComparedFor] = useState(comparing)
@@ -275,7 +277,7 @@ export function ArchifyView(props: ArchifyProps) {
           comparing={comparing}
           counts={counts}
           centre={centre}
-          chrome={props.chrome}
+          chrome={jump.chrome}
           go={go}
           step={way => dispatch({type: way})}
         />
@@ -347,6 +349,7 @@ export function ArchifyView(props: ArchifyProps) {
           </div>
         ) : null}
       </div>
+      {jump.palette}
     </SavingContext>
   )
 }

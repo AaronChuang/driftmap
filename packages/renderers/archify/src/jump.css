@@ -1,0 +1,104 @@
+/* ⌘K: the button in the scope bar, and the box over the view to find a name in. */
+.ad-jump-open {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--projections-space-2);
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-jump-open:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.ad-jump-open kbd {
+  font-family: inherit;
+  font-size: var(--projections-font-size-sm);
+}
+.ad-jump-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 12vh var(--projections-space-4) var(--projections-space-4);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+}
+.ad-jump {
+  display: flex;
+  flex-direction: column;
+  width: min(44rem, 100%);
+  max-height: 70vh;
+  min-height: 0;
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius);
+  overflow: hidden;
+}
+.ad-jump input {
+  flex: none;
+  font: inherit;
+  font-size: 1.1em;
+  color: var(--text);
+  background: none;
+  border: none;
+  border-block-end: 1px solid var(--border);
+  padding: var(--projections-space-3) var(--projections-space-4);
+  outline: none;
+}
+.ad-jump ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--projections-space-1);
+  list-style: none;
+}
+.ad-jump li button {
+  display: grid;
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  background: none;
+  grid-template-columns: 5em minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--projections-space-3);
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-jump li button[aria-current='true'] {
+  background: var(--accent-soft);
+}
+.ad-jump li button[data-change] {
+  border-color: var(--pk-change-strong);
+}
+.ad-jump-kind,
+.ad-jump-detail,
+.ad-jump-empty {
+  color: var(--muted);
+  font-size: var(--projections-font-size-sm);
+}
+.ad-jump-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.ad-jump-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-jump-empty {
+  margin: 0;
+  padding: var(--projections-space-3) var(--projections-space-4);
+}
