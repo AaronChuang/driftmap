@@ -43,6 +43,7 @@ pub mod sizes;
 mod source;
 mod stale_outputs;
 mod temporary;
+mod typescript_scope;
 mod unprepared;
 mod upstream;
 mod verify;

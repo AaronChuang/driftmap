@@ -43,7 +43,14 @@ reused when every part of its key matches:
   extraction whose item IDs an extractor now writes differently is never reused
 - the definition digest
 - the examined revision's Git tree (either a commit's tree or the working tree's
-  identity, described below)
+  identity, described below), or only the files the extraction depends on: a
+  verified or enforced scope's ([scopes](execution.md#scopes)), the files a .NET
+  built-in's project build reads, or those a TypeScript built-in's program reads
+  (`typescript-code-model`: the folders its tsconfig and the configs it extends
+  or references put in the program, the folders its `paths` map to, every folder
+  a relative path in those files reaches, and the package manifests and
+  lockfiles above them; the whole tree when the repository links its own
+  packages into `node_modules`)
 - the definition revision's tree, when a custom program comes from another
   revision
 - the access mode and container isolation setting

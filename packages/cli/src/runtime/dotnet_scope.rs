@@ -86,12 +86,12 @@ fn is_project(path: &str) -> bool {
     [".csproj", ".fsproj", ".vbproj"].iter().any(|extension| path.ends_with(extension))
 }
 
-fn parent(path: &str) -> &str {
+pub(super) fn parent(path: &str) -> &str {
     path.rsplit_once('/').map_or("", |(directory, _)| directory)
 }
 
 /// The directories from `directory` up to the root (`""`).
-fn ancestors(directory: &str) -> impl Iterator<Item = &str> {
+pub(super) fn ancestors(directory: &str) -> impl Iterator<Item = &str> {
     let mut next = Some(directory);
     std::iter::from_fn(move || {
         let current = next?;
@@ -100,7 +100,7 @@ fn ancestors(directory: &str) -> impl Iterator<Item = &str> {
     })
 }
 
-fn join(directory: &str, name: &str) -> String {
+pub(super) fn join(directory: &str, name: &str) -> String {
     if directory.is_empty() {
         name.to_owned()
     } else {
@@ -110,7 +110,7 @@ fn join(directory: &str, name: &str) -> String {
 
 /// `path` resolved against `directory` as a repository path; None for an MSBuild property, an absolute path or one
 /// that leaves the repository.
-fn normalize(directory: &str, path: &str) -> Option<String> {
+pub(super) fn normalize(directory: &str, path: &str) -> Option<String> {
     let path = path.replace('\\', "/");
     if path.contains("$(") || path.starts_with('/') || path.contains(':') {
         return None;

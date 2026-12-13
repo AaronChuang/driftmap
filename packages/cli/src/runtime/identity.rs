@@ -181,14 +181,19 @@ impl Runner {
 
     /// The tree an extraction is keyed by: the scope's subtrees when the scope
     /// is enforced (a built-in reading files through the SDK) or `check`
-    /// verified it, or the files a .NET built-in's project build reads, so an
-    /// edit outside them is a hit; otherwise the whole tree.
+    /// verified it, or the files a .NET built-in's project build or a
+    /// TypeScript built-in's program reads, so an edit outside them is a hit;
+    /// otherwise the whole tree.
     fn keyed_tree(&self, examined: &Revision, definition: &Value, digest: &str, files_only: bool) -> Result<String> {
         if effective_scope(definition).is_some() && (files_only || self.scope_verified(definition, digest)?) {
             return self.scoped_tree(examined, definition);
         }
-        if let Some(scope) = self.dotnet_scope(examined, definition)? {
-            // The files the project build reads, as the definition's own scope would name them.
+        let built_from = match self.dotnet_scope(examined, definition)? {
+            Some(scope) => Some(scope),
+            None => self.typescript_scope(examined, definition)?,
+        };
+        if let Some(scope) = built_from {
+            // The files the project build or the program reads, as the definition's own scope would name them.
             let mut scoped = definition.clone();
             scoped["execution"]["scope"] = json!(scope);
             return self.scoped_tree(examined, &scoped);
