@@ -182,6 +182,12 @@ A slice is three columns, tied together by selection:
 - **資料庫**: per table, the columns the slice writes, the EF Core operations on
   it, and raw SQL statements with the tables their text names.
 
+A click on an item picks it where it was clicked, frames the same member where
+the flow shows it again in dashes and what its data flows into or out of in a
+thin line, and picks it in the view as well: a member's type with the member, a
+table with the column. The details beside the diagram then show it, with its
+code at the revision shown.
+
 ## Moving between diagrams
 
 The side navigation switches between the three diagrams and, in a comparison,

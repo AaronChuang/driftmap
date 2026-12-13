@@ -1,4 +1,4 @@
-import {declaredOf} from './declaration.js'
+import {declaredOf} from '../source.js'
 import {t} from '../words.js'
 
 // The graph a feature model's rows make: entities as nodes, relationships as edges both ways, and the data members

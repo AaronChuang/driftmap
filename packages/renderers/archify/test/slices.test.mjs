@@ -5,8 +5,6 @@ import {
   changedMembers,
   dataFlows,
   dataGroups,
-  declarationText,
-  declaredOf,
   effects,
   entriesOf,
   entrySlice,
@@ -14,7 +12,7 @@ import {
   slices,
   slicesInside,
 } from '../node_modules/.cache/test/slices/slice.js'
-import {lineDiff} from '../node_modules/.cache/test/slices/diff.js'
+import {declarationText, declaredOf, lineDiff} from '../node_modules/.cache/test/source.js'
 
 const entity = (id, kind, label, data = {}, status = 'unchanged') => ({id, status, item: {id, kind, label, data}})
 const edge = (id, kind, from, to, data = {}, status = 'unchanged') => ({id, status, item: {id, kind, label: '', from, to, data}})

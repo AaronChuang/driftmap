@@ -1,17 +1,18 @@
-import {Badge, changeOf, shortValue} from './labels.js'
+import {Badge, changeOf, shortValue, type Mark} from './labels.js'
 import type {DataGroup, Graph} from './slice.js'
+import {Name} from '../name.js'
 import {t} from '../words.js'
 
 /** The data mapping column: the values the flow puts into each type's members, and the tables those map to. */
 export function DataColumn({
   graph,
   groups,
-  lit,
+  mark,
   name,
 }: {
   graph: Graph
   groups: readonly DataGroup[]
-  lit: (id: string) => boolean
+  mark: (id: string) => Mark | undefined
   name: (id: string | null) => string
 }) {
   return (
@@ -23,7 +24,7 @@ export function DataColumn({
             key={group.type ?? 'other'}
             className="fs-table"
             data-entity-id={group.type ?? undefined}
-            data-lit={group.type && lit(group.type) ? '' : undefined}
+            data-mark={group.type ? mark(group.type) : undefined}
           >
             <p className="fs-table-name">
               {group.label}
@@ -40,9 +41,11 @@ export function DataColumn({
                   className="fs-assign"
                   data-entity-id={flow.id}
                   data-change={changeOf(flow.status)}
-                  data-lit={lit(flow.id) ? '' : undefined}
+                  data-mark={mark(flow.id)}
                 >
-                  <span className="fs-name">{member}</span>
+                  <span className="fs-name">
+                    <Name text={member} />
+                  </span>
                   <span className="fs-name">{flow.kind === 'assigns' ? `← ${name(flow.source)}` : `= ${shortValue(flow.value)}`}</span>
                   <span className="fs-where-inline" title={name(flow.in)}>
                     （{graph.nodes.get(flow.in)?.label ?? name(flow.in)}）

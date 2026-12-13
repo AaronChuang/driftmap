@@ -14,8 +14,3 @@ export const sharedMin = 5
 
 /** The most steps a flow tree lists. */
 export const flowStepLimit = 400
-
-// diff.ts
-
-/** Above this many line pairs, the whole Before is shown removed and the whole After added. */
-export const diffPairLimit = 4_000_000

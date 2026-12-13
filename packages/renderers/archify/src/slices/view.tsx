@@ -8,22 +8,27 @@ import {EffectsColumn} from './effects-column.js'
 import {EntriesNav} from './entries-nav.js'
 import {emptyText, linksOf, listItems, sliceOf} from './entry-list.js'
 import {FlowColumn} from './flow-column.js'
+import type {Mark} from './labels.js'
 import {rowsOf} from './rows.js'
-import {SourcePanel} from './source-panel.js'
 import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, slicesInside, type Graph} from './slice.js'
-/** What the slices read: the model and comparison the view presents, the item selected in them, and a way to read code. */
+/** An item picked in the slices: its ID, and where the flow shows it when it shows it more than once (`Step.key`). */
+export interface Picked {
+  id: string
+  at: string | null
+}
+
+/** What the slices read: the model and comparison the view presents, and the item picked in them. */
 interface Props {
   model: RendererProps<typeof accepts>['model']
   comparing: boolean
-  selectedId: string | null
-  onSelect: (id: string | null) => void
-  requestSource: RendererProps<typeof accepts>['requestSource']
+  selected: Picked | null
+  onSelect: (picked: Picked | null) => void
   /** Whether a member lies in the view's scope, when the scope leaves some out. */
   inside?: ((member: string) => boolean) | undefined
 }
 
 export function FeatureSliceView(props: Props) {
-  const {model, comparing, selectedId, inside} = props
+  const {model, comparing, selected, inside} = props
   const graph: Graph = useMemo(
     () => buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow)),
     [model],
@@ -64,9 +69,13 @@ export function FeatureSliceView(props: Props) {
       ),
     [groups, written],
   )
-  const lit = (id: string) => selectedId !== null && (id === selectedId || (links.get(selectedId)?.has(id) ?? false))
+  // The item clicked stands out; the same member elsewhere in the flow, and what its data flows into or out of, less so.
+  const mark = (id: string, at?: string): Mark | undefined => {
+    if (!selected) return undefined
+    if (id === selected.id) return (at ?? null) === selected.at ? 'picked' : 'same'
+    return links.get(selected.id)?.has(id) ? 'linked' : undefined
+  }
   const name = (id: string | null) => (id ? (graph.nodes.get(id)?.name ?? id) : '')
-  const selected = selectedId ? graph.nodes.get(selectedId) : undefined
   const choose = (key: string) => {
     setChosen(key)
     // The code panel shows the selection of the slice it was made in.
@@ -104,7 +113,7 @@ export function FeatureSliceView(props: Props) {
             graph={graph}
             slice={slice}
             steps={steps}
-            lit={lit}
+            mark={mark}
             name={name}
             onReacher={id => {
               setScope('all')
@@ -112,9 +121,8 @@ export function FeatureSliceView(props: Props) {
               choose(id)
             }}
           />
-          <DataColumn graph={graph} groups={groups} lit={lit} name={name} />
-          <EffectsColumn written={written} lit={lit} name={name} />
-          {selected ? <SourcePanel node={selected} requestSource={props.requestSource} /> : null}
+          <DataColumn graph={graph} groups={groups} mark={mark} name={name} />
+          <EffectsColumn written={written} mark={mark} name={name} />
         </div>
       ) : (
         <div className="fs-empty" data-projections-content="">

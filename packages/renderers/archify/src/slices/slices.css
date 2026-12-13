@@ -55,7 +55,7 @@
 .fs-entry-name {
   flex: 1;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .fs-entry-count {
   color: var(--muted);
@@ -67,7 +67,7 @@
 .fs-columns {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   gap: var(--projections-space-3);
   min-width: 0;
@@ -106,13 +106,21 @@
 .fs-step[data-touched] .fs-name {
   font-weight: var(--projections-font-weight-semibold);
 }
-[data-lit] {
+/* The item clicked; the same member elsewhere in the flow; what its data flows into or out of. */
+[data-mark='picked'] {
   outline: var(--projections-focus-ring-width) solid var(--accent);
+  background: var(--accent-soft);
+}
+[data-mark='same'] {
+  outline: 1px dashed var(--accent);
+}
+[data-mark='linked'] {
+  outline: 1px solid var(--accent);
 }
 .fs-name {
   min-width: 0;
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .fs-via,
 .fs-count,
@@ -151,32 +159,6 @@
   color: var(--muted);
   font-weight: normal;
 }
-/* The selected member's code, under the columns, scrolling on its own. */
-.fs-source {
-  grid-column: 1 / -1;
-  max-height: 45vh;
-  overflow: auto;
-  padding: var(--projections-space-2);
-  border: var(--projections-border-width) solid var(--divider);
-  border-radius: var(--projections-radius);
-  background: var(--raised);
-}
-.fs-code {
-  margin: 0;
-  font-family: var(--font-mono);
-  white-space: pre;
-}
-.fs-code-line {
-  display: block;
-}
-.fs-code-line[data-line='added'] {
-  background: var(--pk-region-fill);
-}
-.fs-code-line[data-line='removed'] {
-  color: var(--muted);
-  text-decoration: line-through;
-}
-
 /* A column's heading stays at its top while the column scrolls. */
 .fs-column > .fs-heading,
 .fs-entries > .fs-heading {

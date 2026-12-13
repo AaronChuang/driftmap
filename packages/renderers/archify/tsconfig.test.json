@@ -14,6 +14,6 @@
     "src/jump.ts",
     "src/view-state.ts",
     "src/slices/slice.ts",
-    "src/slices/diff.ts"
+    "src/source.ts"
   ]
 }

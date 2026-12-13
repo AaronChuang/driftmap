@@ -1,15 +1,24 @@
-import {Badge, categoryWords, changeOf} from './labels.js'
+import {Badge, categoryWords, changeOf, type Mark} from './labels.js'
+import {Name} from '../name.js'
 import type {Effects, TableEffect} from './slice.js'
 import {t} from '../words.js'
 
 /** The database and outside services column: the tables the flow writes, its raw SQL and its outside calls. */
-export function EffectsColumn({written, lit, name}: {written: Effects; lit: (id: string) => boolean; name: (id: string | null) => string}) {
+export function EffectsColumn({
+  written,
+  mark,
+  name,
+}: {
+  written: Effects
+  mark: (id: string) => Mark | undefined
+  name: (id: string | null) => string
+}) {
   const nothing = !written.tables.length && !written.statements.length && !written.externals.length
   return (
     <section className="fs-column" aria-label={t('資料庫與外部服務', 'Database and outside services')}>
       <p className="fs-heading">{t('資料庫與外部服務', 'Database and outside services')}</p>
       {written.tables.map(table => (
-        <TableCard key={table.table} table={table} lit={lit} name={name} />
+        <TableCard key={table.table} table={table} mark={mark} name={name} />
       ))}
       {written.statements.length ? (
         <div className="fs-table">
@@ -21,7 +30,7 @@ export function EffectsColumn({written, lit, name}: {written: Effects; lit: (id:
                 className="fs-column-item"
                 data-entity-id={statement.id}
                 data-change={changeOf(statement.status)}
-                data-lit={lit(statement.id) ? '' : undefined}
+                data-mark={mark(statement.id)}
               >
                 <span className="fs-name" title={statement.label}>
                   {statement.tables.length ? statement.tables.join(t('、', ', ')) : t('（表名未知）', '(table unknown)')}
@@ -44,7 +53,7 @@ export function EffectsColumn({written, lit, name}: {written: Effects; lit: (id:
                 className="fs-column-item"
                 data-entity-id={external.id}
                 data-change={changeOf(external.status)}
-                data-lit={lit(external.id) ? '' : undefined}
+                data-mark={mark(external.id)}
               >
                 <span className="fs-entry-kind">{categoryWords()[external.category] ?? external.category}</span>
                 <span className="fs-name" title={external.label}>
@@ -67,14 +76,9 @@ export function EffectsColumn({written, lit, name}: {written: Effects; lit: (id:
 }
 
 /** One table the flow writes: its EF operations and the columns written, each with who writes it. */
-function TableCard({table, lit, name}: {table: TableEffect; lit: (id: string) => boolean; name: (id: string | null) => string}) {
+function TableCard({table, mark, name}: {table: TableEffect; mark: (id: string) => Mark | undefined; name: (id: string | null) => string}) {
   return (
-    <div
-      className="fs-table"
-      data-entity-id={table.table}
-      data-change={changeOf(table.status)}
-      data-lit={lit(table.table) ? '' : undefined}
-    >
+    <div className="fs-table" data-entity-id={table.table} data-change={changeOf(table.status)} data-mark={mark(table.table)}>
       <p className="fs-table-name">
         {table.label}
         <Badge status={table.status} />
@@ -100,13 +104,13 @@ function TableCard({table, lit, name}: {table: TableEffect; lit: (id: string) =>
             className="fs-column-item"
             data-entity-id={column.id}
             data-change={changeOf(column.status)}
-            data-lit={lit(column.id) ? '' : undefined}
+            data-mark={mark(column.id)}
           >
             <span
               className="fs-name"
               title={t(`寫入者：${column.by.map(name).join('、')}`, `Written by ${column.by.map(name).join(', ')}`)}
             >
-              {column.label}
+              <Name text={column.label} />
             </span>
             <Badge status={column.status} />
           </li>

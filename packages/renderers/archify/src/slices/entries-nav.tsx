@@ -1,5 +1,6 @@
 import type {ListItem} from './entry-list.js'
 import {onlyShared} from './labels.js'
+import {Name} from '../name.js'
 import {t} from '../words.js'
 
 /** The entries column: the scope switch in a comparison, the search and the list. */
@@ -68,7 +69,7 @@ export function EntriesNav({
               >
                 <span className="fs-entry-kind">{each.kind}</span>
                 <span className="fs-entry-name">
-                  {each.label}
+                  <Name text={each.label} />
                   {each.detail === onlyShared() ? <span className="fs-entry-note">{onlyShared()}</span> : null}
                 </span>
                 {comparing && each.count !== undefined && each.count > 0 ? <span className="fs-entry-count">{each.count}</span> : null}

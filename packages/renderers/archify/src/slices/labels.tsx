@@ -42,3 +42,9 @@ export const entryDetail = (entry: Node | undefined) =>
 
 /** `Type.Member` of a constant or enum value: the member is enough beside the target it is set to. */
 export const shortValue = (value: string | null) => (value ? (value.split('.').pop() ?? value) : t('常數', 'constant'))
+
+/**
+ * How an item is tied to the selection: the item clicked (`picked`), the same member where the flow shows it again
+ * (`same`), or an item the selection's data flows into or out of (`linked`).
+ */
+export type Mark = 'picked' | 'same' | 'linked'

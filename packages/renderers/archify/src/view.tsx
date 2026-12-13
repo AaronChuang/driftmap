@@ -18,7 +18,7 @@ import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab}
 import {SideDetail} from './side-detail.js'
 import {useJump} from './jump-palette.js'
 import {RelationsPanel} from './relations-panel.js'
-import {SlicesPane} from './slices/tab.js'
+import {pickingItem, SlicesPane} from './slices/tab.js'
 import {StructureTree} from './structure-tree.js'
 import {summarize} from './summary.js'
 import {SummaryView} from './summary-view.js'
@@ -318,7 +318,7 @@ export function ArchifyView(props: ArchifyProps) {
             go={go}
             common={{comparing, cards: cardsOf(models, state, go)}}
             slices={() => (
-              <SlicesPane model={props.model} comparing={comparing} requestSource={props.requestSource} inside={memberInside} />
+              <SlicesPane model={props.model} comparing={comparing} inside={memberInside} onPick={id => go(pickingItem(models, id))} />
             )}
           />
           {state.tab === 'slices' ? null : <RelationsPanel models={models} state={state} comparing={comparing} go={go} />}

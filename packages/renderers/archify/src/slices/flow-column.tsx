@@ -1,4 +1,5 @@
-import {Badge, changeOf, entryKind, type Style} from './labels.js'
+import {Badge, changeOf, entryKind, type Mark, type Style} from './labels.js'
+import {Name} from '../name.js'
 import {byType} from './rows.js'
 import type {Graph, Slice, Step} from './slice.js'
 import {t} from '../words.js'
@@ -8,14 +9,15 @@ export function FlowColumn({
   graph,
   slice,
   steps,
-  lit,
+  mark,
   name,
   onReacher,
 }: {
   graph: Graph
   slice: Slice
   steps: readonly Step[]
-  lit: (id: string) => boolean
+  /** How a step ties to the selection, by its member and where the flow shows it (`Step.key`). */
+  mark: (id: string, at?: string) => Mark | undefined
   name: (id: string | null) => string
   /** Shows the flow of an entry that reaches the shared changes. */
   onReacher: (id: string) => void
@@ -43,7 +45,7 @@ export function FlowColumn({
       ) : null}
       <ol className="fs-flow">
         {steps.map(step => (
-          <StepRow key={step.key} graph={graph} slice={slice} step={step} lit={lit(step.id)} />
+          <StepRow key={step.key} graph={graph} slice={slice} step={step} mark={mark(step.id, step.key)} />
         ))}
       </ol>
       {slice.data.length ? <UnusedData graph={graph} data={slice.data} /> : null}
@@ -58,7 +60,7 @@ const viaWords = (): Partial<Record<Step['via'], string>> => ({
   reads: t('讀取', 'reads'),
 })
 
-function StepRow({graph, slice, step, lit}: {graph: Graph; slice: Slice; step: Step; lit: boolean}) {
+function StepRow({graph, slice, step, mark}: {graph: Graph; slice: Slice; step: Step; mark: Mark | undefined}) {
   const node = graph.nodes.get(step.id)
   if (!node) return null
   const style: Style = {'--fs-depth': step.depth}
@@ -69,13 +71,14 @@ function StepRow({graph, slice, step, lit}: {graph: Graph; slice: Slice; step: S
       className="fs-step"
       style={style}
       data-entity-id={step.id}
+      data-occurrence={step.key}
       data-change={changeOf(node.status)}
       data-touched={slice.changed.has(step.id) ? '' : undefined}
-      data-lit={lit ? '' : undefined}
+      data-mark={mark}
     >
       {via ? <span className="fs-via">{via}</span> : null}
       <span className="fs-name" title={typeof node.data.signature === 'string' ? node.data.signature : node.name}>
-        {node.name}
+        <Name text={node.name} />
       </span>
       {step.count > 1 ? <span className="fs-count">×{step.count}</span> : null}
       {step.repeat ? <span className="fs-repeat">{t('（同上）', '(as above)')}</span> : null}
