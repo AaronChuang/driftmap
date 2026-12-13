@@ -110,8 +110,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .accelerator("CmdOrCtrl+Shift+O")
         .build(app)?;
     let rewrite = MenuItemBuilder::with_id("rewrite", text("重新產生這個專案的設定…", "Set Up This Repository Again…")).build(app)?;
-    let own = CheckMenuItemBuilder::with_id("own-page", text("用 Driftmap 自己的頁面顯示（實驗）", "Show on Driftmap's Own Page (Experimental)"))
-        .checked(page::chosen())
+    let own = CheckMenuItemBuilder::with_id("own-page", text("改用 viewer 的頁面顯示", "Show on the Viewer's Page"))
+        .checked(!page::chosen())
         .build(app)?;
     let chinese = language::chinese();
     let zh = CheckMenuItemBuilder::with_id("language-zh", "繁體中文")
@@ -196,7 +196,7 @@ fn shown_address(app: &AppHandle) -> Option<Url> {
     Some(page::address(&opened, start.as_ref()))
 }
 
-/// Turns Driftmap's own page on or off, and shows the open repository on the page now chosen.
+/// Switches between Driftmap's own page and the viewer's, and shows the open repository on the page now chosen.
 fn choose_own_page(app: &AppHandle) {
     page::choose(!page::chosen());
     if let Ok(menu) = menu(app) {
@@ -292,7 +292,9 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
     let url = Url::parse(&url).map_err(|error| format!("The viewer gave an invalid address {url}: {error}"))?;
     app.state::<page::Server>().set(url, projection);
     let window = app.get_webview_window("main").ok_or("The main window is missing")?;
-    window.navigate(localized(shown_address(app).ok_or("No repository is open")?)).map_err(|error| error.to_string())?;
+    window
+        .navigate(localized(shown_address(app).ok_or("No repository is open")?))
+        .map_err(|error| error.to_string())?;
     let name = root
         .file_name()
         .map_or_else(|| root.display().to_string(), |name| name.to_string_lossy().into_owned());

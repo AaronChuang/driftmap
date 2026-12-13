@@ -100,12 +100,11 @@ function Problems({error, onDismissError, viewer, bare, invalid, failures, pair}
 /**
  * The view as it is, or, while it shows the last extractions kept (`stale`), under a veil that says it is updating and
  * how far the extraction has got, which takes the pointer and the keyboard until the chosen extractions replace them.
- * The veil is the one status meanwhile: a renderer still loading under it shows no status of its own (styles.css).
  */
 function LastShown({stale, progress, children}: {stale: boolean; progress: InspectorJob['progress']; children: ReactNode}) {
   // The same elements either way, so the view isn't mounted again when the veil lifts.
   return (
-    <div className="pi-last-shown pj:relative pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col" data-stale={stale || undefined}>
+    <div className="pi-last-shown pj:relative pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">
       <div inert={stale} className="pj:flex pj:min-h-0 pj:min-w-0 pj:flex-1 pj:flex-col">
         {children}
       </div>

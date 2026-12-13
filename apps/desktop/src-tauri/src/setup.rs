@@ -1,8 +1,9 @@
-//! A repository's first open: when it defines no projections, Driftmap writes its own two to `.projections/`, each in
-//! its own folder (the architecture diagrams and the feature slices of one feature model), and keeps them out of Git
+//! A repository's first open: when it defines no projections, Driftmap writes its own to `.projections/`, in its own
+//! folder (the architecture diagrams and feature slices of one feature model), and keeps it out of Git
 //! through the repository's `info/exclude`, so the repository's files and history stay as they were. It notes which
 //! version wrote them, and writes them again when another version opens the repository, so a fix to what they ask for
-//! reaches repositories opened before it, and the flat files earlier versions wrote move into the folders.
+//! reaches repositories opened before it; what earlier versions wrote besides (flat files, the feature slices' own
+//! projection) goes.
 
 use std::path::Path;
 use std::process::Command;
@@ -114,18 +115,15 @@ async fn write_definitions(app: &AppHandle, root: &Path, version: &str, status: 
     status(text("正在寫入專案的 projections…", "Writing the repository's projections…"));
     let directory = root.join(OWN_DIRECTORY);
     std::fs::create_dir_all(&directory).map_err(|error| format!("{} could not be created: {error}", directory.display()))?;
-    for (id, title, renderer) in [
-        ("architecture", text("架構", "Architecture"), "archify"),
-        ("feature-slices", text("功能切片", "Feature slices"), "feature-slice"),
-    ] {
-        let path = written::definition_path(&directory, id);
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder).map_err(|error| format!("{} could not be created: {error}", folder.display()))?;
-        }
-        let content = serde_json::to_string_pretty(&definition(id, title, renderer, &inputs)).expect("a definition is JSON");
-        std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    let id = "architecture";
+    let path = written::definition_path(&directory, id);
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder).map_err(|error| format!("{} could not be created: {error}", folder.display()))?;
     }
-    written::remove_flat(&directory)?;
+    let content =
+        serde_json::to_string_pretty(&definition(id, text("架構", "Architecture"), "archify", &inputs)).expect("a definition is JSON");
+    std::fs::write(&path, content + "\n").map_err(|error| format!("{} could not be written: {error}", path.display()))?;
+    written::remove_earlier(&directory)?;
     written::note(&directory, version)?;
     exclude(root, ".projections/")?;
     if !javascript.is_empty() {

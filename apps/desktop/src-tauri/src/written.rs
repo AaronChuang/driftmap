@@ -6,7 +6,11 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 /// The projections Driftmap writes, by ID, in the order their IDs sort.
-pub const OWN_PROJECTIONS: [&str; 2] = ["architecture", "feature-slices"];
+pub const OWN_PROJECTIONS: [&str; 1] = ["architecture"];
+
+/// The projections earlier versions wrote as well, which a newer one removes as it writes its own again: the feature
+/// slices, now a tab of the architecture's view.
+const RETIRED_PROJECTIONS: [&str; 1] = ["feature-slices"];
 
 /// A projection's definition in its folder, the layout the CLI reads.
 const DEFINITION: &str = "projection.json";
@@ -58,30 +62,42 @@ fn defined(directory: &Path) -> Vec<String> {
     ids
 }
 
-/// Whether `directory` holds exactly the definitions Driftmap writes, in either layout: its two projections, each a
-/// feature model, and no other definition.
+/// Whether the definition at `path` is a feature model, as every one Driftmap writes is.
+fn is_feature_model(path: &Path) -> bool {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
+        .is_some_and(|definition| definition["extractor"] == "feature-model")
+}
+
+/// Whether `directory` holds only definitions Driftmap writes, in either layout: its projections, and any an earlier
+/// version wrote too, each a feature model, and no other definition.
 pub fn by_driftmap(directory: &Path) -> bool {
-    defined(directory) == OWN_PROJECTIONS
-        && OWN_PROJECTIONS.iter().all(|id| {
+    let ids = defined(directory);
+    let ours = |id: &str| OWN_PROJECTIONS.contains(&id) || RETIRED_PROJECTIONS.contains(&id);
+    OWN_PROJECTIONS.iter().all(|id| ids.iter().any(|each| each == id))
+        && ids.iter().all(|id| ours(id))
+        && ids.iter().all(|id| {
             [definition_path(directory, id), flat_path(directory, id)]
                 .iter()
                 .filter(|path| path.is_file())
-                .all(|path| {
-                    std::fs::read_to_string(path)
-                        .ok()
-                        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
-                        .is_some_and(|definition| definition["extractor"] == "feature-model")
-                })
+                .all(|path| is_feature_model(path))
         })
 }
 
-/// Removes the flat definitions a version before the folder layout wrote, so each projection is defined once: the CLI
-/// refuses a projection defined in both layouts.
-pub fn remove_flat(directory: &Path) -> Result<(), String> {
-    for id in OWN_PROJECTIONS {
+/// Removes what earlier versions wrote that this one doesn't: flat definitions from before the folder layout (the CLI
+/// refuses a projection defined in both layouts), and the retired projections in either layout.
+pub fn remove_earlier(directory: &Path) -> Result<(), String> {
+    for id in OWN_PROJECTIONS.iter().chain(&RETIRED_PROJECTIONS) {
         let path = flat_path(directory, id);
         if path.is_file() {
             std::fs::remove_file(&path).map_err(|error| format!("{} could not be removed: {error}", path.display()))?;
+        }
+    }
+    for id in RETIRED_PROJECTIONS {
+        let folder = directory.join(id);
+        if is_feature_model(&folder.join(DEFINITION)) {
+            std::fs::remove_dir_all(&folder).map_err(|error| format!("{} could not be removed: {error}", folder.display()))?;
         }
     }
     Ok(())
@@ -115,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn only_driftmaps_own_two_feature_models_count_as_written_by_it() {
+    fn only_driftmaps_own_feature_models_count_as_written_by_it() {
         let model = r#"{"id": "x", "extractor": "feature-model"}"#;
         let ours = directory_of(
             "ours",
@@ -168,9 +184,16 @@ mod tests {
             std::fs::create_dir_all(moving.join(id)).unwrap();
             std::fs::write(definition_path(&moving, id), model).unwrap();
         }
-        assert!(by_driftmap(&moving), "both layouts at once, while a newer version moves them");
-        remove_flat(&moving).unwrap();
+        std::fs::create_dir_all(moving.join("feature-slices")).unwrap();
+        std::fs::write(definition_path(&moving, "feature-slices"), model).unwrap();
+        assert!(
+            by_driftmap(&moving),
+            "both layouts at once, and a retired projection, while a newer version moves them"
+        );
+        remove_earlier(&moving).unwrap();
         assert!(!moving.join("architecture.json").exists());
+        assert!(!moving.join("feature-slices.json").exists());
+        assert!(!moving.join("feature-slices").exists(), "the retired projection's folder");
         assert!(by_driftmap(&moving));
         for directory in [folders, moving] {
             let _ = std::fs::remove_dir_all(directory);

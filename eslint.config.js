@@ -66,6 +66,8 @@ export default defineConfig(
       ...vendored,
       // Archify, vendored as published (packages/renderers/archify/VENDOR.md).
       'packages/renderers/archify/vendor/**',
+      // Driftmap's own page as the desktop app bundles it, copied from the archify renderer's build.
+      'apps/desktop/src/driftmap/**',
       // Local work files, never committed.
       'ai-work/**',
     ],

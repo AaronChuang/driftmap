@@ -59,6 +59,9 @@ allow:
   - path: packages/integrations/vscode/src/viewing/recent-commits.ts
     count: 1
     reason: Fetches a sweep thumbnail; on failure, the cell renders without an image.
+  - path: packages/renderers/archify/src/driftmap/api.ts
+    count: 1
+    reason: Reads the last extraction kept, to show while the projection extracts again; without it the page waits for the new extraction, whose failure it reports.
   - path: tools/cli/src/commands/link.ts
     count: 1
     reason: Checks whether the link path exists before writing it.

@@ -1,6 +1,6 @@
 //! Driftmap's own page for a repository (packages/renderers/archify/driftmap): it draws the diagrams itself, without
-//! the viewer's page around them, and reaches the viewer server through `viewer_api`. Chosen from the File menu while
-//! it is tried out; the viewer's page stays the default.
+//! the viewer's page around them, and reaches the viewer server through `viewer_api`. The viewer's page stays a choice
+//! in the File menu, for a projection of the repository's own that another renderer draws.
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +9,7 @@ use serde_json::Value;
 use tauri::{State, Url};
 
 /// Whether repositories open on Driftmap's own page rather than the viewer's.
-static CHOSEN: AtomicBool = AtomicBool::new(false);
+static CHOSEN: AtomicBool = AtomicBool::new(true);
 
 pub fn chosen() -> bool {
     CHOSEN.load(Ordering::Relaxed)
@@ -112,8 +112,14 @@ mod tests {
     #[test]
     fn the_api_is_under_the_page_without_its_query() {
         let page = Url::parse("http://127.0.0.1:4100/token?driftmap-locale=zh-TW").unwrap();
-        assert_eq!(api_base(&page).join("api/jobs").unwrap().as_str(), "http://127.0.0.1:4100/token/api/jobs");
-        let opened = Opened { page: page.clone(), projection: Some("architecture".into()) };
+        assert_eq!(
+            api_base(&page).join("api/jobs").unwrap().as_str(),
+            "http://127.0.0.1:4100/token/api/jobs"
+        );
+        let opened = Opened {
+            page: page.clone(),
+            projection: Some("architecture".into()),
+        };
         let start = Url::parse("tauri://localhost/index.html").unwrap();
         choose(false);
         assert_eq!(address(&opened, Some(&start)), page);
@@ -121,6 +127,5 @@ mod tests {
         let own = address(&opened, Some(&start));
         assert_eq!(own.as_str(), "tauri://localhost/driftmap/index.html?projection=architecture");
         assert!(is_own(&own));
-        choose(false);
     }
 }

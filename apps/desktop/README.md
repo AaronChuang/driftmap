@@ -9,11 +9,15 @@ sidecar. Opening a repository:
 
 1. asks once whether to trust it, since extracting builds its projects with
    their own toolchains;
-2. when it defines no projections, writes Driftmap's two to `.projections/`
+2. when it defines no projections, writes Driftmap's own to `.projections/`
    (architecture diagrams and feature slices of one feature model, from its C#
    projects, TypeScript programs, Maven and Gradle projects, Python projects and
    Go modules) and adds `.projections/` to the repository's `info/exclude`;
-3. starts `projections view --trust` in it and shows the viewer in the window.
+3. starts `projections view --trust` in it and shows the repository on
+   Driftmap's own page, which reaches the viewer server through the app and
+   draws the diagrams with no viewer frame around them
+   (packages/renderers/archify/driftmap). **File → Show on the Viewer's Page**
+   shows the viewer's own page instead.
 
 **File → Open Repository…** (Cmd/Ctrl+O) opens another; **File → Start Page**
 returns to the list of recent ones.
