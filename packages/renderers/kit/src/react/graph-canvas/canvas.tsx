@@ -28,6 +28,7 @@ import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
+import {useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
 /**
@@ -75,7 +76,9 @@ interface Laid {
  * only a callback that returns something else lays the graph out again.
  */
 export function GraphCanvas(props: GraphCanvasProps) {
-  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups(props)))
+  // A card's kind line says the definition's word for its kind first, then the renderer's (`useKindLabel`).
+  const kindLabel = useKindLabel(props.kindLabel)
+  const latest = useIdenticalGroups(useMassFolds(useNeighbourGroups({...props, kindLabel})))
   return <Canvas props={useSettledCallbacks(latest)} latest={latest} />
 }
 
