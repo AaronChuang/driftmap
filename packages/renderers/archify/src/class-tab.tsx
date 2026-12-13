@@ -124,6 +124,7 @@ export function ClassPane({
       edges={drawn.diagram.relationships}
       centre="t0"
       select={cards.select(drawn.typeOf)}
+      mark={cards.mark(drawn.typeOf)}
       onPick={cards.pick(drawn.typeOf)}
       nameOf={cards.names(drawn.typeOf)}
       controls={

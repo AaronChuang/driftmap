@@ -7,6 +7,7 @@ import {
   fitArchitecture,
   trailOf,
 } from '../node_modules/.cache/test/architecture.js'
+import {cardHolding} from '../node_modules/.cache/test/architecture-scope.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -226,4 +227,16 @@ test('a component whose lines are all quieter than the drawn ones still keeps it
     diagram.components.map(each => each.pos),
   )
   assert.doesNotMatch(onBusy3.diagram.components.find(each => each.id === busy3?.id)?.sublabel ?? '', /未畫/u)
+})
+
+test('a type is framed in its own card, else the card of the project or namespace that holds it', () => {
+  const services = {level: 'namespace', project: web, namespace: 'Web.Services'}
+  const keys = architectureDiagram(model, services).keys
+  const own = cardHolding(model, services, keys, 'Svc')
+  assert.equal(keys.get(own), 'type:Svc')
+  const controllers = cardHolding(model, services, keys, 'Ctl')
+  assert.equal(keys.get(controllers), 'namespace:Web.Controllers')
+  const projects = architectureDiagram(model, {level: 'projects'}).keys
+  assert.equal(projects.get(cardHolding(model, {level: 'projects'}, projects, 'Mail')), `project:${web}`)
+  assert.equal(cardHolding(model, services, keys, 'nowhere'), undefined)
 })

@@ -8,7 +8,7 @@ import {projectLabel, relativeNamespace} from './architecture-scope.js'
 import type {Type} from './model.js'
 import {entriesThrough} from './sequence.js'
 import type {Models} from './view-models.js'
-import {following, picking, showingClass, showingEntry, showingTable, type Change, type ViewState} from './view-state.js'
+import {following, showingClass, showingEntry, showingTable, type Change, type ViewState} from './view-state.js'
 
 /** What the shown diagrams centre on, which a link to the same place leaves out. */
 export interface Shown {
@@ -82,7 +82,6 @@ export function SideDetail({
   // Which entries pass through each type, worked out once a type is picked.
   const picksType = type !== undefined
   const through = useMemo(() => (picksType ? entriesThrough(flows) : undefined), [flows, picksType])
-  const close = () => go(picking(null))
   if (type) {
     return (
       <TypeDetail
@@ -94,7 +93,6 @@ export function SideDetail({
         onMember={member => go(() => ({pickedMember: member}))}
         links={typeLinks(type, {models, comparing, state, shown, go})}
         requestSource={requestSource}
-        onClose={close}
       />
     )
   }
@@ -117,7 +115,6 @@ export function SideDetail({
       }}
       openFlow={id => go(showingEntry('dataflow', id))}
       writersOfTable={() => go(() => ({tab: 'sequence', entries: {scope: 'all', query: ''}, writesTo: table.id, entryChosen: null}))}
-      onClose={close}
     />
   )
 }

@@ -105,6 +105,7 @@ export function DataflowPane({tab, models, go, cards}: {tab: DataflowTab; models
       rendered={drawn.rendered}
       edges={made.diagram.flows}
       select={cards.select(made.subjectOf)}
+      mark={cards.mark(made.subjectOf)}
       onPick={cards.pick(made.subjectOf)}
       nameOf={cards.names(made.subjectOf)}
       controls={

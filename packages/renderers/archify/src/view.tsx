@@ -16,6 +16,7 @@ import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
 import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
 import {SideDetail} from './side-detail.js'
+import {RelationsPanel} from './relations-panel.js'
 import {SlicesPane} from './slices/tab.js'
 import {StructureTree} from './structure-tree.js'
 import {summarize} from './summary.js'
@@ -82,6 +83,7 @@ function cardsOf({code, database}: Models, state: ViewState, go: (change: Change
   }
   return {
     select: cards => cardIn(cards, state.picked),
+    mark: cards => cardIn(cards, state.marked),
     pick: cards => card => {
       const subject = card ? cards.get(card) : undefined
       if (subject) go(picking(subject))
@@ -317,6 +319,7 @@ export function ArchifyView(props: ArchifyProps) {
               <SlicesPane model={props.model} comparing={comparing} requestSource={props.requestSource} inside={memberInside} />
             )}
           />
+          {state.tab === 'slices' ? null : <RelationsPanel models={models} state={state} comparing={comparing} go={go} />}
         </section>
         {detail && panels.detail.hidden ? (
           <Reveal edge="end" label={t('顯示細節', 'Show the details')} onShow={() => setPanel('detail', {hidden: false})} />

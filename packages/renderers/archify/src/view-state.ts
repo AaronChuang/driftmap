@@ -28,6 +28,8 @@ export interface ViewState {
   picked: string | null
   pickedMember: string | null
   pickedColumn: string | null
+  /** A type the reader is looking for in the diagram, framed where it is drawn without picking it. */
+  marked: string | null
   /** Class diagram: the focus chosen, and what it shows. */
   chosen: string | null
   allMembers: boolean
@@ -68,6 +70,7 @@ export function initialView(comparing: boolean): ViewState {
     picked: null,
     pickedMember: null,
     pickedColumn: null,
+    marked: null,
     chosen: null,
     allMembers: false,
     dimUnused: true,
@@ -142,7 +145,7 @@ function forward(state: ViewState): ViewState {
 export const picking =
   (picked: string | null): Change =>
   state =>
-    picked === state.picked ? {} : {picked, pickedMember: null, pickedColumn: null}
+    picked === state.picked ? {marked: null} : {picked, pickedMember: null, pickedColumn: null, marked: null}
 
 /** Focuses the class diagram on a type and picks it. */
 export const choosing =

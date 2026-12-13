@@ -3,4 +3,4 @@
 # categorical rather than a change. Each entry excuses its file and says why. An entry that no longer matches fails.
 allow:
   - path: packages/renderers/archify/src/palette.css
-    reason: Archify's component and arrow kinds (back end, database, security), a left-out note and a key column's badge are categories, not changes
+    reason: Archify's component and arrow kinds (back end, database, security), a left-out note, a key column's badge and the frame on the type the reader looks for are categories, not changes

@@ -46,6 +46,11 @@ export const fitAttempts = 12
 /** How strongly each relationship ties two types: the strongest one per direction is drawn, and scores the types around a focus. */
 export const relationshipStrength = {inheritance: 4, realization: 3, association: 2, dependency: 1} as const
 
+// relations-panel.tsx
+
+/** How many related types each side of the relations panel lists before the reader asks for all of them. */
+export const relationsLimit = 12
+
 // class-diagram.ts
 
 /** How many types a class diagram draws at most, its focus among them. */

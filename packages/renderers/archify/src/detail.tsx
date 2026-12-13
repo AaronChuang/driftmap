@@ -44,7 +44,6 @@ export function TypeDetail({
   onMember,
   links,
   requestSource,
-  onClose,
 }: {
   type: Type
   comparing: boolean
@@ -56,7 +55,6 @@ export function TypeDetail({
   onMember: (id: string | null) => void
   links: DetailLinks
   requestSource: RequestSource
-  onClose: () => void
 }) {
   const members = useMemo(
     () => (comparing ? type.members.toSorted((a, b) => Number(b.status !== 'unchanged') - Number(a.status !== 'unchanged')) : type.members),
@@ -90,9 +88,6 @@ export function TypeDetail({
             </p>
           ) : null}
         </div>
-        <button type="button" className="ad-detail-close" onClick={onClose} aria-label={t('關閉細節', 'Close details')}>
-          ✕
-        </button>
       </div>
 
       {located ? (

@@ -66,6 +66,8 @@ export type NameOf = (card: string) => {name: string; detail?: string | undefine
 export interface Cards {
   /** The card a diagram draws for the picked type or table. */
   select: (cards: ReadonlyMap<string, string>) => string | undefined
+  /** The card a diagram draws for the type the reader is looking for (`ViewState.marked`). */
+  mark: (cards: ReadonlyMap<string, string>) => string | undefined
   /** Picks the type or table a card stands for. */
   pick: (cards: ReadonlyMap<string, string>) => (card: string | null) => void
   names: (cards: ReadonlyMap<string, string>) => NameOf

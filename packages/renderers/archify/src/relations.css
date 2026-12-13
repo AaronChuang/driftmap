@@ -1,0 +1,130 @@
+/*
+ * The picked type's relationships under the diagram: a fixed height while open, so picking another type doesn't move
+ * the diagram, and two lists side by side, each scrolling on its own.
+ */
+.ad-relations {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-block-start: var(--projections-space-2);
+  padding: var(--projections-space-1) var(--projections-space-2) 0;
+  border-block-start: 1px solid var(--border);
+}
+.ad-relations > .ad-fold[open] {
+  display: flex;
+  flex-direction: column;
+  height: min(30vh, 16rem);
+  min-height: 0;
+}
+.ad-relations-sides {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--projections-space-4);
+  min-height: 0;
+}
+.ad-relations-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.ad-relations-side h3 {
+  flex: none;
+  margin: var(--projections-space-1) 0;
+  font-size: var(--projections-font-size-sm);
+  font-weight: normal;
+  color: var(--muted);
+}
+.ad-relations-count {
+  font-variant-numeric: tabular-nums;
+}
+.ad-relations-side ul {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-relations-side li {
+  display: flex;
+  align-items: stretch;
+  gap: var(--projections-space-1);
+}
+.ad-relations-row {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--projections-space-2);
+  min-width: 0;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: 2px var(--projections-space-1);
+  cursor: pointer;
+}
+.ad-relations-row:hover {
+  background: var(--hover);
+}
+.ad-relations-row[data-change] {
+  border-color: var(--pk-change-strong);
+  background: var(--pk-region-fill);
+}
+.ad-relations-row[data-change='removed'] {
+  border-style: dashed;
+}
+.ad-relations-go {
+  flex: none;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-2);
+  cursor: pointer;
+  visibility: hidden;
+}
+.ad-relations-side li:hover .ad-relations-go,
+.ad-relations-side li[data-marked] .ad-relations-go,
+.ad-relations-go:focus-visible {
+  visibility: visible;
+}
+.ad-relations-go:hover {
+  color: var(--text);
+  border-color: var(--border);
+}
+.ad-relations-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+}
+.ad-relations-kind,
+.ad-relations-place,
+.ad-relations-none {
+  color: var(--muted);
+  font-size: var(--projections-font-size-sm);
+}
+.ad-relations-none {
+  padding-inline: var(--projections-space-1);
+}
+.ad-relations-place {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ad-relations-more {
+  font: inherit;
+  font-size: var(--projections-font-size-sm);
+  color: var(--accent);
+  background: none;
+  border: none;
+  padding: 2px var(--projections-space-1);
+  cursor: pointer;
+}

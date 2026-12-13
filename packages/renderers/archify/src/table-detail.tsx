@@ -22,7 +22,6 @@ export function TableDetail({
   properties,
   openFlow,
   writersOfTable,
-  onClose,
 }: {
   table: Table
   comparing: boolean
@@ -39,7 +38,6 @@ export function TableDetail({
   openFlow: (entry: string) => void
   /** Lists the entries whose flow writes it, in the sequence diagram. */
   writersOfTable: () => void
-  onClose: () => void
 }) {
   const columns = useMemo(
     () =>
@@ -65,9 +63,6 @@ export function TableDetail({
           </h2>
           {table.context ? <p className="ad-detail-place">{table.context}</p> : null}
         </div>
-        <button type="button" className="ad-detail-close" onClick={onClose} aria-label={t('關閉細節', 'Close details')}>
-          ✕
-        </button>
       </div>
 
       <section aria-label={t('在其他圖查看', 'In other diagrams')}>

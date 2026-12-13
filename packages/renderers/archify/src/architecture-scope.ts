@@ -12,6 +12,17 @@ export function keyOfType(model: ArchitectureModel, scope: Scope, type: string):
   return `type:${type}`
 }
 
+/**
+ * The card of a drawing (`keys`, each card's component) that holds a type: its own, else its project's or namespace's,
+ * else the box of the rest of the scope's components or of those elsewhere; none where no box holds it.
+ */
+export function cardHolding(model: ArchitectureModel, scope: Scope, keys: ReadonlyMap<string, string>, type: string): string | undefined {
+  const key = keyOfType(model, scope, type)
+  if (!key) return undefined
+  const cardOf = (wanted: string) => [...keys].find(([, each]) => each === wanted)?.[0]
+  return cardOf(key) ?? cardOf(isInner(scope, key) ? 'rest' : 'elsewhere')
+}
+
 /** Whether a component is what `scope` is about rather than something it reaches. */
 export function isInner(scope: Scope, key: string): boolean {
   if (key === 'rest') return true

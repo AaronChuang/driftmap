@@ -121,6 +121,7 @@ export function ErdPane({tab, go, cards}: {tab: ErdTab; go: (change: Change) => 
       edges={drawn.drawn?.diagram.relationships ?? []}
       centre={tab.focus && drawn.drawn ? cardIn(tab.tableOf, tab.focus) : undefined}
       select={cards.select(tab.tableOf)}
+      mark={cards.mark(tab.tableOf)}
       onPick={cards.pick(tab.tableOf)}
       nameOf={cards.names(tab.tableOf)}
       controls={rest ? <span className="ad-note">{t(`另有 ${rest} 張相關的表沒有畫出`, `${rest} related tables not drawn`)}</span> : null}

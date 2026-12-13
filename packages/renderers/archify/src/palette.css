@@ -1,6 +1,6 @@
 /*
  * Colors that name a kind, not a change: Archify's component and arrow kinds (a back end, a database, a security
- * line), a note that something was left out, and a key column's badge.
+ * line), a note that something was left out, a key column's badge, and the frame on the type the reader looks for.
  */
 .ad-canvas {
   --arrow-security: var(--red-strong);
@@ -21,4 +21,13 @@
 .ad-key {
   border-color: var(--amber-border);
   color: var(--amber-strong);
+}
+/* The type the reader looks for from the relationships under the diagram: its frame there and its row, one colour. */
+.ad-mark {
+  outline-color: var(--amber-strong);
+  box-shadow: 0 0 0 6px var(--amber-soft);
+}
+.ad-relations-row[aria-pressed='true'] {
+  border-color: var(--amber-strong);
+  background: var(--amber-soft);
 }

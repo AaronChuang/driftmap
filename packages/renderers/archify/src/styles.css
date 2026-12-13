@@ -38,10 +38,6 @@
   padding: 0 var(--projections-space-1);
   cursor: pointer;
 }
-/* Beside the details' close button. */
-.ad-hide[data-edge='end'] {
-  inset-inline-end: calc(var(--projections-space-2) + 1.75rem);
-}
 .ad-hide:hover {
   color: var(--text);
   background: var(--hover);

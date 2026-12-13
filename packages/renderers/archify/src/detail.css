@@ -13,7 +13,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--projections-space-2);
-  /* Room for the control that hides the details, beside the close button. */
+  /* Room for the control that hides the details. */
   padding-inline-end: 1.75rem;
 }
 .ad-detail-head > div {

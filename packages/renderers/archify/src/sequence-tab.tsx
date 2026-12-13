@@ -181,6 +181,7 @@ export function SequencePane({
       rendered={drawn.rendered}
       edges={drawn.diagram.messages}
       select={cards.select(drawn.typeOf)}
+      mark={cards.mark(drawn.typeOf)}
       onPick={cards.pick(drawn.typeOf)}
       nameOf={cards.names(drawn.typeOf)}
       controls={

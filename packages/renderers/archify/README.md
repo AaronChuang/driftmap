@@ -195,6 +195,15 @@ with its file and line. The detail also opens the whole file the type is
 declared in, scrolled to its declaration, as the file's line diff in a
 comparison (the first 2,000 lines, the most the host reads at once).
 
+Under the diagram, a picked type's relationships list the types that use it and
+the types it uses, each with the kind of relationship and where it is, changed
+relationships first, each list scrolling on its own. A click on one frames where
+the diagram draws it (its own card, else the card of the namespace, project or
+"other" box that holds it) and scrolls it into view, leaving the pick, the
+details and the panel as they are; its arrow, or a double click, goes to it: it
+is picked, or in the class diagram becomes the focus. The panel keeps its height
+while open, folds away, and stays folded on later visits.
+
 Every change of diagram, or of what one centres on (a list, a link from the
 detail, drilling down, setting a focus), is a step the toolbar's back button
 returns from, naming the diagram and what it centred on; picking a card is not a

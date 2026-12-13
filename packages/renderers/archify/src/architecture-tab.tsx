@@ -2,6 +2,7 @@
 import {useEffect, useMemo, useState} from 'react'
 import {childrenOf, type ArchitectureModel, type Drill, type FoldedPart, type Scope} from './architecture.js'
 import {drawArchitecture, drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
+import {cardHolding} from './architecture-scope.js'
 import {architectureLines, Legend} from './legend.js'
 import {ListHeading} from './list-heading.js'
 import {Name} from './name.js'
@@ -62,9 +63,11 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
     () => new Map(drawn ? [...drawn.drill].flatMap(([card, drill]) => ('type' in drill ? [[card, drill.type] as const] : [])) : []),
     [drawn],
   )
+  // The card that holds the type the reader is looking for.
+  const marked = drawn && state.marked ? cardHolding(structure, scope, drawn.keys, state.marked) : undefined
   // Another focus redraws the same view: the reader's zoom and place stay.
   const view = drawingKey(scope, comparing, undefined)
-  return {children, changed, listed, drawn, drawing, types, focusOn, view}
+  return {children, changed, listed, drawn, drawing, types, focusOn, view, marked}
 }
 
 export type ArchitectureTab = ReturnType<typeof useArchitectureTab>
@@ -160,6 +163,7 @@ export function ArchitecturePane({
       edges={drawn.diagram.connections}
       view={tab.view}
       select={drawn.focused ?? cards.select(tab.types)}
+      mark={tab.marked}
       onPick={card => {
         cards.pick(tab.types)(card)
         tab.focusOn(card)

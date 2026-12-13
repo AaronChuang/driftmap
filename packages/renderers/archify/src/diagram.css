@@ -344,3 +344,11 @@
 .ad-canvas [data-node-id] {
   cursor: pointer;
 }
+/* The card the reader is looking for, from the relationships under the diagram: framed apart from the selection. */
+.ad-mark {
+  position: absolute;
+  pointer-events: none;
+  outline: 3px solid;
+  outline-offset: 2px;
+  border-radius: var(--projections-radius);
+}
