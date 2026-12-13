@@ -12,6 +12,7 @@ import {
   entrySlice,
   flowTree,
   slices,
+  slicesInside,
 } from '../node_modules/.cache/test/slices/slice.js'
 import {lineDiff} from '../node_modules/.cache/test/slices/diff.js'
 
@@ -58,6 +59,26 @@ test('a change reaches the entries that call it, and only those', () => {
   assert.equal(all.length, 1)
   assert.equal(all[0].entry, 'save')
   assert.ok(all[0].members.has('iput') && all[0].members.has('put') && all[0].members.has('log'))
+})
+
+test('a scope keeps the slices whose entry or changes it holds', () => {
+  const all = slices(graph, changedMembers(graph))
+  const ids = inside => slicesInside(all, inside).map(item => item.entry)
+  assert.deepEqual(
+    ids(id => id === 'save'),
+    ['save'],
+    'the entry inside',
+  )
+  assert.deepEqual(
+    ids(id => id === 'put'),
+    ['save'],
+    'a change on its way inside, the entry outside',
+  )
+  assert.deepEqual(
+    ids(id => id === 'name'),
+    [],
+    'neither inside',
+  )
 })
 
 test('a slice shows its calls in order, its data and the columns it writes', () => {

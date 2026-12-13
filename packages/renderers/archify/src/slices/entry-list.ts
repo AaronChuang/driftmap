@@ -118,8 +118,13 @@ export function linksOf(flows: readonly Flow[], written: Effects): Map<string, S
   return map
 }
 
-/** What the view says when it has nothing to draw. */
-export function emptyText(comparing: boolean, changes: number): string {
+/** What the view says when it has nothing to draw; `outside` when the scope leaves out everything it has. */
+export function emptyText(comparing: boolean, changes: number, outside = false): string {
+  if (outside) {
+    return comparing
+      ? t('這個範圍裡沒有受這次變更影響的入口。', 'No entry in this scope is affected by these changes.')
+      : t('這個範圍裡沒有入口。', 'This scope holds no entries.')
+  }
   if (!comparing) {
     return t(
       '找不到入口：沒有 Controller action、背景服務或畫面事件。',

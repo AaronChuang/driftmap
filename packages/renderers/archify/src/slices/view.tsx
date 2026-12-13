@@ -10,7 +10,7 @@ import {emptyText, linksOf, listItems, sliceOf} from './entry-list.js'
 import {FlowColumn} from './flow-column.js'
 import {rowsOf} from './rows.js'
 import {SourcePanel} from './source-panel.js'
-import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, type Graph} from './slice.js'
+import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, slicesInside, type Graph} from './slice.js'
 /** What the slices read: the model and comparison the view presents, the item selected in them, and a way to read code. */
 interface Props {
   model: RendererProps<typeof accepts>['model']
@@ -18,18 +18,22 @@ interface Props {
   selectedId: string | null
   onSelect: (id: string | null) => void
   requestSource: RendererProps<typeof accepts>['requestSource']
+  /** Whether a member lies in the view's scope, when the scope leaves some out. */
+  inside?: ((member: string) => boolean) | undefined
 }
 
 export function FeatureSliceView(props: Props) {
-  const {model, comparing, selectedId} = props
+  const {model, comparing, selectedId, inside} = props
   const graph: Graph = useMemo(
     () => buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow)),
     [model],
   )
   const changed = useMemo(() => (comparing ? changedMembers(graph) : new Set<string>()), [graph, comparing])
   // A comparison without changes has no slices; every entry with nothing changed would only be noise.
-  const all = useMemo(() => (comparing && !changed.size ? [] : slices(graph, changed)), [graph, changed, comparing])
-  const entries = useMemo(() => entriesOf(graph), [graph])
+  const every = useMemo(() => (comparing && !changed.size ? [] : slices(graph, changed)), [graph, changed, comparing])
+  const allEntries = useMemo(() => entriesOf(graph), [graph])
+  const all = useMemo(() => (inside ? slicesInside(every, inside) : every), [every, inside])
+  const entries = useMemo(() => (inside ? allEntries.filter(entry => inside(entry.id)) : allEntries), [allEntries, inside])
   // In a comparison, the list is the affected entries or, to follow any flow, every entry.
   const [scope, setScope] = useState<'affected' | 'all'>('affected')
   const [query, setQuery] = useState('')
@@ -69,8 +73,9 @@ export function FeatureSliceView(props: Props) {
     props.onSelect(null)
   }
 
-  const empty = emptyText(comparing, changed.size)
-  if (!entries.length && !all.length) {
+  const outside = affected ? !all.length && every.length > 0 : !entries.length && allEntries.length > 0
+  const empty = emptyText(comparing, changed.size, outside)
+  if (!allEntries.length && !every.length) {
     return (
       <div className="fs-empty" data-projections-content="">
         {empty}

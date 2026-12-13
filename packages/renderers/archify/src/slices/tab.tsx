@@ -8,11 +8,12 @@ import {FeatureSliceView} from './view.js'
 /** The controls a click on an item leaves to themselves. */
 const controls = 'button, a[href], input, select, textarea, summary, label'
 
-export function SlicesPane({
-  model,
-  comparing,
-  requestSource,
-}: Pick<RendererProps<typeof accepts>, 'model' | 'comparing' | 'requestSource'>) {
+/** What the tab shows: the view's model and comparison, and the members its scope holds. */
+type Props = Pick<RendererProps<typeof accepts>, 'model' | 'comparing' | 'requestSource'> & {
+  inside?: ((member: string) => boolean) | undefined
+}
+
+export function SlicesPane({model, comparing, requestSource, inside}: Props) {
   const [selected, setSelected] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
   // An item's element selects it, or clears it when it is selected; the background clears the selection.
@@ -29,7 +30,14 @@ export function SlicesPane({
   }, [])
   return (
     <div className="ad-slices" ref={box}>
-      <FeatureSliceView model={model} comparing={comparing} selectedId={selected} onSelect={setSelected} requestSource={requestSource} />
+      <FeatureSliceView
+        model={model}
+        comparing={comparing}
+        selectedId={selected}
+        onSelect={setSelected}
+        requestSource={requestSource}
+        inside={inside}
+      />
     </div>
   )
 }

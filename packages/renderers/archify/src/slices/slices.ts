@@ -103,6 +103,14 @@ function name(graph: Graph, id: string | null): string {
   return id ? (graph.nodes.get(id)?.name ?? id) : ''
 }
 
+/**
+ * The slices that touch a scope: an entry's when the entry or a change on its way lies inside, one without an entry when
+ * a change of it does. `inside` says whether a member lies inside.
+ */
+export function slicesInside(all: readonly Slice[], inside: (member: string) => boolean): Slice[] {
+  return all.filter(item => (item.entry !== null && inside(item.entry)) || [...item.changed, ...item.data].some(inside))
+}
+
 /** The entry points, by name. */
 export function entriesOf(graph: Graph): Node[] {
   return [...graph.nodes.values()]

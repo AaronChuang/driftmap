@@ -163,7 +163,10 @@ The **功能切片** tab draws a joined feature model
 ([`feature-model`](../../extractors/feature-model/README.md)) as slices. In a
 comparison, each entry point (a controller action, a hosted service) that
 reaches a change is one slice; changes no entry reaches form one more. Without a
-comparison, each entry point is a slice of what it calls.
+comparison, each entry point is a slice of what it calls. Below the projects,
+the tab lists the slices the scope touches: an entry's when the entry or a
+change on its way lies in the scope, one without an entry when a change of it
+does; "全部專案" lists them all.
 
 A slice is three columns, tied together by selection:
 

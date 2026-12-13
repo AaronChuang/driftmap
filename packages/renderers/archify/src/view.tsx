@@ -211,6 +211,11 @@ export function ArchifyView(props: ArchifyProps) {
   // The lists' reach: the scope, or every project when the reader widens them.
   const reach = state.everywhere ? everyProject : state.scope
   const inside = useMemo(() => insideOf({structure}, reach), [structure, reach])
+  // The slices read members; every project holds them all.
+  const memberInside = useMemo(
+    () => (reach.level === 'projects' ? undefined : (member: string) => inside(flows.owner.get(member) ?? '')),
+    [reach, inside, flows],
+  )
   const tablesIn = useMemo(() => tablesInside({database}, reach, inside), [database, reach, inside])
   const counts = useMemo(() => scopeCounts(models, state.scope, comparing), [models, state.scope, comparing])
   const classes = useClassTab(code, comparing, state, inside)
@@ -308,7 +313,9 @@ export function ArchifyView(props: ArchifyProps) {
             state={state}
             go={go}
             common={{comparing, cards: cardsOf(models, state, go)}}
-            slices={() => <SlicesPane model={props.model} comparing={comparing} requestSource={props.requestSource} />}
+            slices={() => (
+              <SlicesPane model={props.model} comparing={comparing} requestSource={props.requestSource} inside={memberInside} />
+            )}
           />
         </section>
         {detail && panels.detail.hidden ? (
