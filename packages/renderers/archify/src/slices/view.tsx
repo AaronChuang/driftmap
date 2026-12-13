@@ -9,6 +9,7 @@ import {EntriesNav} from './entries-nav.js'
 import {emptyText, linksOf, listItems, sliceOf} from './entry-list.js'
 import {FlowColumn} from './flow-column.js'
 import type {Mark} from './labels.js'
+import {t} from '../words.js'
 import {rowsOf} from './rows.js'
 import {buildGraph, changedMembers, dataGroups, effects, entriesOf, flowTree, slices, slicesInside, type Graph} from './slice.js'
 /** An item picked in the slices: its ID, and where the flow shows it when it shows it more than once (`Step.key`). */
@@ -43,6 +44,8 @@ export function FeatureSliceView(props: Props) {
   const [scope, setScope] = useState<'affected' | 'all'>('affected')
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
+  // The entries folded to a sliver, for the columns to have the room.
+  const [entriesHidden, setEntriesHidden] = useState(false)
   const affectedCount = useMemo(
     () => new Map(all.flatMap(item => (item.entry ? [[item.entry, item.changed.size + item.data.length] as const] : []))),
     [all],
@@ -93,20 +96,33 @@ export function FeatureSliceView(props: Props) {
   }
 
   return (
-    <div className="fs-view">
-      <EntriesNav
-        comparing={comparing}
-        scope={scope}
-        affected={all.filter(each => each.kind === 'entry').length}
-        total={entries.length}
-        query={query}
-        items={items}
-        item={item}
-        empty={empty}
-        onScope={setScope}
-        onQuery={setQuery}
-        onChoose={choose}
-      />
+    <div className="fs-view" data-entries={entriesHidden ? 'hidden' : undefined}>
+      {entriesHidden ? (
+        <button
+          type="button"
+          className="fs-entries-show"
+          title={t('顯示入口清單', 'Show the entries')}
+          aria-label={t('顯示入口清單', 'Show the entries')}
+          onClick={() => setEntriesHidden(false)}
+        >
+          »
+        </button>
+      ) : (
+        <EntriesNav
+          comparing={comparing}
+          scope={scope}
+          affected={all.filter(each => each.kind === 'entry').length}
+          total={entries.length}
+          query={query}
+          items={items}
+          item={item}
+          empty={empty}
+          onScope={setScope}
+          onQuery={setQuery}
+          onChoose={choose}
+          onHide={() => setEntriesHidden(true)}
+        />
+      )}
       {slice ? (
         <div className="fs-columns" data-projections-content="">
           <FlowColumn

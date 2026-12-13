@@ -31,11 +31,27 @@ export function isInner(scope: Scope, key: string): boolean {
   return key.startsWith('type:')
 }
 
+/**
+ * A project by a short name: a C# project's file name, else the folder its build file is in (`ClientApp` for
+ * `src/Web/ClientApp/tsconfig.json`); the whole path is its title where it is shown.
+ */
 export function projectLabel(project: string): string {
   // A project whose build file is at the repository's root (`pom.xml`), or a model of the whole repository (`.`).
   if (!project.includes('/') && !project.endsWith('.csproj')) return t('根目錄', '(root)')
   if (project.endsWith('.csproj')) return (project.split('/').at(-1) ?? project).replace(/\.csproj$/u, '')
-  return project.split('/').slice(0, -1).join('/') || project
+  // The folder the build file is in: the path's last part before the file.
+  return project.split('/').slice(0, -1).at(-1) ?? project
+}
+
+/** The language a project is in, by its build file; none where the file doesn't say. */
+export function projectLanguage(project: string): string | undefined {
+  const file = project.split('/').at(-1) ?? project
+  if (file.endsWith('.csproj')) return 'C#'
+  if (/^tsconfig.*\.json$/u.test(file)) return 'TS'
+  if (file === 'pom.xml' || file.startsWith('build.gradle')) return 'Java'
+  if (file === 'pyproject.toml' || file === 'setup.py') return 'Python'
+  if (file === 'go.mod') return 'Go'
+  return undefined
 }
 
 /** A namespace by its last two parts: `Shop.Api.Services` reads `Api.Services`, `src/app/core` reads `app/core`. */

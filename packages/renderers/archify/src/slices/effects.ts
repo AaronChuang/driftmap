@@ -11,12 +11,15 @@ export interface TableEffect {
   operations: {name: string; by: string; status: string}[]
 }
 
-/** A call that leaves the process: an HTTP request, a sent mail or an awaited call into another service's package. */
+/**
+ * A call that leaves the process: an HTTP request, a sent mail or an awaited call into another service's package, once
+ * however many members on the flow make it, with each of them.
+ */
 export interface External {
   id: string
   label: string
   category: string
-  by: string
+  by: string[]
   status: string
 }
 
@@ -50,7 +53,7 @@ export function effects(graph: Graph, slice: Slice): Effects {
     } else target.columns.push({id, label: node.label, status: node.status, by: [by]})
   }
   const statements: Effects['statements'] = []
-  const externals: External[] = []
+  const externals = new Map<string, External>()
   for (const member of slice.members) {
     for (const edge of graph.out.get(member) ?? []) {
       if (edge.kind === 'writes') {
@@ -83,12 +86,21 @@ export function effects(graph: Graph, slice: Slice): Effects {
         const node = graph.nodes.get(edge.to)
         if (!node) continue
         const category = typeof node.data.category === 'string' ? node.data.category : 'package'
-        externals.push({id: node.id, label: node.label, category, by: member, status: node.status})
+        const key = `${category}\n${node.label}`
+        const known = externals.get(key)
+        if (!known) externals.set(key, {id: node.id, label: node.label, category, by: [member], status: node.status})
+        else {
+          if (!known.by.includes(member)) known.by.push(member)
+          // The call stands as changed where any of its makers' calls changed.
+          if (rank(node.status) < rank(known.status)) known.status = node.status
+        }
       }
     }
   }
   const sorted = [...tables.values()].toSorted((a, b) => a.label.localeCompare(b.label))
   for (const table of sorted) table.columns.sort((a, b) => rank(a.status) - rank(b.status) || a.label.localeCompare(b.label))
-  externals.sort((a, b) => rank(a.status) - rank(b.status) || a.category.localeCompare(b.category) || a.label.localeCompare(b.label))
-  return {tables: sorted, statements, externals}
+  const calls = [...externals.values()].toSorted(
+    (a, b) => rank(a.status) - rank(b.status) || a.category.localeCompare(b.category) || a.label.localeCompare(b.label),
+  )
+  return {tables: sorted, statements, externals: calls}
 }

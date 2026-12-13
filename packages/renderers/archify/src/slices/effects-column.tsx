@@ -49,18 +49,17 @@ export function EffectsColumn({
           <ul className="fs-list">
             {written.externals.map(external => (
               <li
-                key={`${external.id}-${external.by}`}
+                key={`${external.category}-${external.label}`}
                 className="fs-column-item"
                 data-entity-id={external.id}
                 data-change={changeOf(external.status)}
                 data-mark={mark(external.id)}
               >
                 <span className="fs-entry-kind">{categoryWords()[external.category] ?? external.category}</span>
-                <span className="fs-name" title={external.label}>
-                  {external.label}
-                </span>
+                <CallName label={external.label} />
+                {external.by.length > 1 ? <span className="fs-count">×{external.by.length}</span> : null}
                 <Badge status={external.status} />
-                <span className="fs-where">{t(`在 ${name(external.by)}`, `In ${name(external.by)}`)}</span>
+                <span className="fs-where">{t(`在 ${external.by.map(name).join('、')}`, `In ${external.by.map(name).join(', ')}`)}</span>
               </li>
             ))}
           </ul>
@@ -72,6 +71,27 @@ export function EffectsColumn({
         </p>
       ) : null}
     </section>
+  )
+}
+
+/** A request's method and address (`GET https://host/path`): the host muted, the path what is read first. */
+const request = /^(?<method>[A-Z]+)\s+(?<host>[a-z][a-z0-9+.-]*:\/\/[^/\s]+)(?<path>\/\S*)?$/u
+
+/** An outside call's name: a request by its method, quiet host and path; anything else as it is. */
+function CallName({label}: {label: string}) {
+  const parts = request.exec(label)?.groups
+  if (!parts) {
+    return (
+      <span className="fs-name" title={label}>
+        {label}
+      </span>
+    )
+  }
+  return (
+    <span className="fs-name fs-call" title={label}>
+      <span className="fs-call-method">{parts.method}</span> <span className="fs-call-path">{parts.path ?? '/'}</span>
+      <span className="fs-call-host">{parts.host}</span>
+    </span>
   )
 }
 

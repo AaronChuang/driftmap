@@ -173,12 +173,15 @@ function DiagramArea({
   }
 }
 
-/** The grid's columns: the list, the diagram, and the details where there are any, each hidden to a sliver. */
-function columnsOf(panels: Panels, detail: boolean): string {
+/**
+ * The grid's columns: the list, the diagram and the details, each side hidden to a sliver. The details keep their column
+ * with nothing picked, so picking and clearing a pick never moves the diagram.
+ */
+function columnsOf(panels: Panels): string {
   return [
     panels.side.hidden ? 'auto' : `${panels.side.width}px`,
     'minmax(0, 1fr)',
-    ...(detail ? [panels.detail.hidden ? 'auto' : `${panels.detail.width}px`] : []),
+    panels.detail.hidden ? 'auto' : `${panels.detail.width}px`,
   ].join(' ')
 }
 
@@ -262,7 +265,16 @@ export function ArchifyView(props: ArchifyProps) {
       go={go}
       requestSource={props.requestSource}
     />
-  ) : null
+  ) : (
+    <aside className="ad-detail ad-detail-none" aria-label={t('細節', 'Details')}>
+      <p>
+        {t(
+          '點選型別或資料表，這裡會顯示它的原始碼、成員和經過它的入口。',
+          'Pick a type or table to see its code, members and the entries through it here.',
+        )}
+      </p>
+    </aside>
+  )
   const centre = centreOf(models, state, {
     chosen: classes.focus,
     entryChosen: state.tab === 'dataflow' ? dataflow.entry : sequence.entry,
@@ -270,7 +282,7 @@ export function ArchifyView(props: ArchifyProps) {
   })
   return (
     <SavingContext value={saving}>
-      <div className="ad-view" style={{height, gridTemplateColumns: columnsOf(panels, detail !== null)}}>
+      <div className="ad-view" style={{height, gridTemplateColumns: columnsOf(panels)}}>
         <ScopeBar
           models={models}
           state={state}
@@ -323,10 +335,10 @@ export function ArchifyView(props: ArchifyProps) {
           />
           {state.tab === 'slices' ? null : <RelationsPanel models={models} state={state} comparing={comparing} go={go} />}
         </section>
-        {detail && panels.detail.hidden ? (
+        {panels.detail.hidden ? (
           <Reveal edge="end" label={t('顯示細節', 'Show the details')} onShow={() => setPanel('detail', {hidden: false})} />
         ) : null}
-        {detail && !panels.detail.hidden ? (
+        {panels.detail.hidden ? null : (
           <div className="ad-detail-wrap">
             <ResizeHandle
               edge="start"
@@ -347,7 +359,7 @@ export function ArchifyView(props: ArchifyProps) {
             </button>
             {detail}
           </div>
-        ) : null}
+        )}
       </div>
       {jump.palette}
     </SavingContext>

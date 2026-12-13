@@ -65,11 +65,14 @@
   color: var(--muted);
   padding-inline-end: var(--projections-space-1);
 }
-.ad-tree-prefix {
+/* A project's language beside its name. */
+.ad-tree-language {
+  flex: none;
+  font-size: var(--projections-font-size-xs);
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
 }
 /* Whether the list holds the scope's items or every project's. */
 .ad-reach {

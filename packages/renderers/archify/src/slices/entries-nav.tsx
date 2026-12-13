@@ -16,6 +16,7 @@ export function EntriesNav({
   onScope,
   onQuery,
   onChoose,
+  onHide,
 }: {
   comparing: boolean
   scope: 'affected' | 'all'
@@ -30,10 +31,21 @@ export function EntriesNav({
   onScope: (scope: 'affected' | 'all') => void
   onQuery: (query: string) => void
   onChoose: (key: string) => void
+  /** Folds the column to a sliver. */
+  onHide: () => void
 }) {
   return (
     <nav className="fs-entries" aria-label={t('入口', 'Entries')}>
       <div className="fs-heading">
+        <button
+          type="button"
+          className="fs-entries-hide"
+          title={t('收起入口清單', 'Hide the entries')}
+          aria-label={t('收起入口清單', 'Hide the entries')}
+          onClick={onHide}
+        >
+          «
+        </button>
         {comparing ? (
           <div className="fs-scope" role="group" aria-label={t('列出哪些入口', 'Which entries to list')}>
             <button type="button" aria-pressed={scope === 'affected'} onClick={() => onScope('affected')}>

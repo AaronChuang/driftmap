@@ -114,7 +114,7 @@ export function linksOf(flows: readonly Flow[], written: Effects): Map<string, S
     for (const operation of table.operations) tie(table.table, operation.by)
   }
   for (const statement of written.statements) tie(statement.id, statement.by)
-  for (const external of written.externals) tie(external.id, external.by)
+  for (const external of written.externals) for (const by of external.by) tie(external.id, by)
   return map
 }
 

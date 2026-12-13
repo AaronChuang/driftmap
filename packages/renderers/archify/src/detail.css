@@ -252,3 +252,8 @@
   outline: 1px solid var(--accent);
   background: var(--accent-soft);
 }
+/* The details' column with nothing picked: what will show there. */
+.ad-detail-none p {
+  margin: var(--projections-space-4) 0 0;
+  color: var(--muted);
+}

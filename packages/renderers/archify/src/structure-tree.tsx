@@ -3,8 +3,7 @@
 // scope; a type opens its class diagram.
 import {useEffect, useRef, useState} from 'react'
 import {childrenOf, type ArchitectureModel, type Child, type Scope} from './architecture.js'
-import {relativeNamespace} from './architecture-scope.js'
-import {treeToggleWidth} from './constants.js'
+import {projectLanguage, relativeNamespace} from './architecture-scope.js'
 import {Name} from './name.js'
 import {scoping, showingClass, type Change} from './view-state.js'
 import {t} from './words.js'
@@ -28,6 +27,14 @@ function isScope(scope: Scope, child: Child): boolean {
 function labelOf(child: Child): string {
   const drill = child.drill
   return 'scope' in drill && drill.scope.level === 'namespace' ? relativeNamespace(drill.scope.project, drill.scope.namespace) : child.label
+}
+
+/** A node's whole name: a project's build file, a namespace in full, a type's name. */
+function wholeName(child: Child): string {
+  const drill = child.drill
+  if (!('scope' in drill)) return child.label
+  if (drill.scope.level === 'project') return drill.scope.project
+  return drill.scope.level === 'namespace' ? drill.scope.namespace : child.label
 }
 
 /** The leading folders or namespace parts every name shares (`src/app/pages/`), which the tree says once above them. */
@@ -76,11 +83,12 @@ function Node({child, depth, prefix, context}: {child: Child; depth: number; pre
           type="button"
           className="ad-tree-name"
           aria-current={current ? 'location' : undefined}
-          title={child.label}
+          title={wholeName(child)}
           onClick={() => go('scope' in child.drill ? scoping(child.drill.scope) : showingClass(child.drill.type))}
         >
           <Name text={labelOf(child).slice(prefix.length)} />
         </button>
+        {'scope' in child.drill && child.drill.scope.level === 'project' ? <Language project={child.drill.scope.project} /> : null}
         {holds ? (
           <span className="ad-tree-count" title={t(`${child.types} 個型別`, `${child.types} types`)}>
             {child.types}
@@ -92,17 +100,18 @@ function Node({child, depth, prefix, context}: {child: Child; depth: number; pre
   )
 }
 
-/** What a scope holds, the part of their names they all share said once above them. */
+/** A project's language, as a tag beside its name. */
+function Language({project}: {project: string}) {
+  const language = projectLanguage(project)
+  return language ? <span className="ad-tree-language">{language}</span> : null
+}
+
+/** What a scope holds, without the part of their names they all share (each name's title is whole). */
 function Children({scope, depth, context}: {scope: Scope; depth: number; context: TreeContext}) {
   const children = childrenOf(context.structure, scope, false)
   const prefix = sharedPrefix(children.map(labelOf))
   return (
     <ul>
-      {prefix ? (
-        <li className="ad-tree-prefix" style={{paddingInlineStart: `${depth + treeToggleWidth}rem`}} title={prefix}>
-          {prefix}…
-        </li>
-      ) : null}
       {children.map(each => (
         <Node key={each.key} child={each} depth={depth} prefix={prefix} context={context} />
       ))}

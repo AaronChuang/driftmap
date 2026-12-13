@@ -7,7 +7,7 @@ import {
   fitArchitecture,
   trailOf,
 } from '../node_modules/.cache/test/architecture.js'
-import {cardHolding} from '../node_modules/.cache/test/architecture-scope.js'
+import {cardHolding, projectLabel, projectLanguage} from '../node_modules/.cache/test/architecture-scope.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -239,4 +239,13 @@ test('a type is framed in its own card, else the card of the project or namespac
   const projects = architectureDiagram(model, {level: 'projects'}).keys
   assert.equal(projects.get(cardHolding(model, {level: 'projects'}, projects, 'Mail')), `project:${web}`)
   assert.equal(cardHolding(model, services, keys, 'nowhere'), undefined)
+})
+
+test("a project goes by its C# project's name or its build file's folder, tagged with its language", () => {
+  assert.equal(projectLabel('src/Moda.Iam.Web/Moda.Iam.Web.csproj'), 'Moda.Iam.Web')
+  assert.equal(projectLabel('src/Moda.Onboarding.Web/ClientApp/tsconfig.app.json'), 'ClientApp')
+  assert.deepEqual(
+    ['a/B.csproj', 'web/tsconfig.json', 'svc/pom.xml', 'tool/pyproject.toml', 'cmd/go.mod', 'x/package.json'].map(projectLanguage),
+    ['C#', 'TS', 'Java', 'Python', 'Go', undefined],
+  )
 })

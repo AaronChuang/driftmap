@@ -23,10 +23,14 @@ moves the scope to its namespace; picking something never does. Back and forward
 
 The structure beside the diagrams lists the projects, open along the way to the
 scope down to its namespace's types; choosing a project or namespace there makes
-it the scope, and a type opens its class diagram. Below all projects, the lists
-can hold every project's items instead of the scope's ("全部專案"). The details
-of a picked type say where it is relative to its project, and each of their
-sections folds away, remembered for the next visit.
+it the scope, and a type opens its class diagram. A project goes by a short
+name, its C# project's or its build file's folder (`ClientApp`), tagged with its
+language (C#, TS, Java, Python, Go); a namespace by what it adds to its project,
+less what all its siblings share; each whole name is its title. Below all
+projects, the lists can hold every project's items instead of the scope's
+("全部專案"). The details keep their column with nothing picked, so picking
+never moves the diagram; those of a picked type say where it is relative to its
+project, and each of their sections folds away, remembered for the next visit.
 
 ## Driftmap's own page
 
@@ -180,7 +184,14 @@ A slice is three columns, tied together by selection:
 - **資料對應**: values copied between members (`source → target`) and constants
   set (`target = value`) in the slice.
 - **資料庫**: per table, the columns the slice writes, the EF Core operations on
-  it, and raw SQL statements with the tables their text names.
+  it, and raw SQL statements with the tables their text names; an outside call
+  once however many members make it, a request by its method and path with its
+  host quieter.
+
+The flow gets twice the room of the other two columns, and the entries fold to a
+sliver. Its tree is indented at most eight levels, with a guide line per level,
+and keeps each step on one line, a long name cut short with its whole name as
+its title.
 
 A click on an item picks it where it was clicked, frames the same member where
 the flow shows it again in dashes and what its data flows into or out of in a

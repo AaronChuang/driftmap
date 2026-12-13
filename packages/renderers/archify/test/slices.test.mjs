@@ -208,7 +208,24 @@ test('a call that leaves the process is an effect of the member making it', () =
   const [slice] = slices(outside, changed)
   assert.deepEqual(
     effects(outside, slice).externals.map(item => [item.label, item.category, item.by]),
-    [['GET https://sso.test/api/me', 'http', 'verify']],
+    [['GET https://sso.test/api/me', 'http', ['verify']]],
+  )
+})
+
+test('an outside call several members make is listed once, with each of them', () => {
+  const outside = buildGraph(
+    [
+      entity('run', 'member', 'Run', {entry: 'http'}),
+      entity('a', 'member', 'A'),
+      entity('b', 'member', 'B'),
+      entity('x', 'external', 'GET https://sso.test/api/{path}', {category: 'http'}),
+    ],
+    [edge('c1', 'calls', 'run', 'a'), edge('c2', 'calls', 'run', 'b'), edge('c3', 'contacts', 'a', 'x'), edge('c4', 'contacts', 'b', 'x')],
+  )
+  const [slice] = slices(outside, new Set())
+  assert.deepEqual(
+    effects(outside, slice).externals.map(item => [item.label, item.by.toSorted()]),
+    [['GET https://sso.test/api/{path}', ['a', 'b']]],
   )
 })
 

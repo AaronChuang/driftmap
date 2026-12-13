@@ -239,9 +239,6 @@ export const historyLimit = 50
 /** How many times a class diagram's overlapping labels are moved or left out before Archify's complaint is shown. */
 export const clearLabelAttempts = 8
 
-/** The width of a structure tree node's open and close control, in rem: what lines a note up with the names after it. */
-export const treeToggleWidth = 1.25
-
 /** How often Driftmap's own page asks the viewer server how far a running extraction has got, in milliseconds. */
 export const pollMs = 700
 

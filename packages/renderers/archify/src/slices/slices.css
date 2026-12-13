@@ -3,13 +3,38 @@
 .fs-view {
   height: 100%;
   display: grid;
-  grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+  grid-template-columns: minmax(10rem, 13rem) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   box-sizing: border-box;
   padding-block-end: var(--pk-stage-padding-bottom, 0);
   gap: var(--projections-space-3);
   min-width: 0;
   font-size: var(--projections-font-size-xs);
+}
+.fs-view[data-entries='hidden'] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+/* The entries' fold, at their heading's end, and the sliver that brings them back. */
+.fs-entries-hide,
+.fs-entries-show {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
+  cursor: pointer;
+}
+.fs-entries-hide {
+  float: inline-end;
+}
+.fs-entries-show {
+  align-self: start;
+}
+.fs-entries-hide:hover,
+.fs-entries-show:hover {
+  color: var(--text);
+  background: var(--hover);
 }
 .fs-empty,
 .fs-none {
@@ -66,7 +91,8 @@
 }
 .fs-columns {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The flow, a tree read across, gets twice the room of the data and what is written. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
   gap: var(--projections-space-3);
@@ -76,7 +102,7 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  padding: var(--projections-space-2);
+  padding: 0 var(--projections-space-2) var(--projections-space-2);
   border: var(--projections-border-width) solid var(--divider);
   border-radius: var(--projections-radius);
   background: var(--raised);
@@ -93,15 +119,39 @@
   border-inline-start: var(--projections-border-width-thick) solid transparent;
   border-radius: var(--projections-radius-sm);
 }
+/*
+ * A step indented by its depth, at most `--fs-indent-depths` levels so a deep flow keeps room for its names, with a
+ * guide line per level; one line, its name cut short (its title whole) rather than broken.
+ */
 .fs-step {
-  padding-inline-start: calc(var(--projections-space-2) + var(--fs-depth, 0) * var(--projections-space-3));
+  --fs-indent-depths: 8;
+  --fs-indent: calc(min(var(--fs-depth, 0), var(--fs-indent-depths)) * var(--projections-space-3));
+  flex-wrap: nowrap;
+  padding-inline-start: calc(var(--projections-space-2) + var(--fs-indent));
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--projections-space-3) - 1px),
+    var(--divider) calc(var(--projections-space-3) - 1px) var(--projections-space-3)
+  );
+  background-repeat: no-repeat;
+  background-position: var(--projections-space-2) 0;
+  background-size: var(--fs-indent) 100%;
+}
+.fs-step > * {
+  flex: none;
+}
+.fs-step > .fs-name {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .fs-step[data-change],
 .fs-flow-item[data-change],
 .fs-assign[data-change],
 .fs-column-item[data-change] {
   border-inline-start-color: var(--pk-region-edge);
-  background: var(--pk-region-fill);
+  background-color: var(--pk-region-fill);
 }
 .fs-step[data-touched] .fs-name {
   font-weight: var(--projections-font-weight-semibold);
@@ -109,7 +159,7 @@
 /* The item clicked; the same member elsewhere in the flow; what its data flows into or out of. */
 [data-mark='picked'] {
   outline: var(--projections-focus-ring-width) solid var(--accent);
-  background: var(--accent-soft);
+  background-color: var(--accent-soft);
 }
 [data-mark='same'] {
   outline: 1px dashed var(--accent);
@@ -159,7 +209,10 @@
   color: var(--muted);
   font-weight: normal;
 }
-/* A column's heading stays at its top while the column scrolls. */
+/*
+ * A column's heading stays at its top while the column scrolls, over the column's own padding too, so nothing that
+ * scrolled past shows above it.
+ */
 .fs-column > .fs-heading,
 .fs-entries > .fs-heading {
   position: sticky;
@@ -259,4 +312,14 @@
 .ad-slices {
   min-height: 0;
   height: 100%;
+}
+/* A request's method and path first, its host quieter after them. */
+.fs-call-method,
+.fs-call-host {
+  color: var(--muted);
+}
+.fs-call-host {
+  display: block;
+  font-size: var(--projections-font-size-xs);
+  overflow-wrap: anywhere;
 }

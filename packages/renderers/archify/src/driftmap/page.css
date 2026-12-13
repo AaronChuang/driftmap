@@ -16,17 +16,31 @@ body,
 .dm-back:hover {
   background: var(--hover);
 }
+/*
+ * How the extraction is going, floated over the view's lower corner rather than in the scope bar, so it coming and
+ * going moves nothing. One line however long the server's message: the whole of it is the title.
+ */
 .dm-status {
-  flex: 0 1 auto;
-  min-width: 0;
-  /* One line however long the server's message: the whole of it is the title. */
-  max-width: min(28rem, 30vw);
+  position: fixed;
+  z-index: 15;
+  inset-block-end: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-3);
+  max-width: min(36rem, 60vw);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-3);
+  pointer-events: none;
 }
 .dm-status[data-problem] {
+  /* A failure is read whole, and may be selected and copied. */
+  white-space: normal;
+  pointer-events: auto;
+  user-select: text;
   color: var(--pk-change-strong);
 }
 .dm-waiting {
