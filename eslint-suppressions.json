@@ -54,11 +54,6 @@
       "count": 2
     }
   },
-  "packages/extractors/typescript-support/src/nestjs/entities.ts": {
-    "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    }
-  },
   "packages/extractors/typescript-support/src/nestjs/identity.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
@@ -175,7 +170,7 @@
   },
   "packages/extractors/typescript-support/test/support.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/extractors/typescript-support/test/toolchain.test.ts": {
