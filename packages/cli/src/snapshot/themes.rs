@@ -233,7 +233,7 @@ pub(super) fn others(
 /// One snapshot for each theme, the request's first; every one has the same size, notices and warnings, apart from
 /// whether it settled and whether it is complete.
 pub async fn render_themes(request: Request, also: &[Theme], browsers: &browser::Pool) -> Result<Vec<Snapshot>> {
-    let hug = request.frame == Frame::Card;
+    let hug = request.frame != Frame::Page;
     let mut prepared = prepare(request).await?;
     let host = prepared.host;
     let notices = std::mem::take(&mut prepared.notices);
