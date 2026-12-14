@@ -1,6 +1,6 @@
 import {useMemo, useState} from 'react'
 import {detailListFirst} from './constants.js'
-import type {Table} from './database.js'
+import type {Column, Table} from './database.js'
 import {changeWords, listToggle} from './detail-words.js'
 import {Name} from './name.js'
 import type {Entry} from './sequence.js'
@@ -22,6 +22,7 @@ export function TableDetail({
   properties,
   openFlow,
   writersOfTable,
+  foreignKeys,
 }: {
   table: Table
   comparing: boolean
@@ -38,12 +39,19 @@ export function TableDetail({
   openFlow: (entry: string) => void
   /** Lists the entries whose flow writes it, in the sequence diagram. */
   writersOfTable: () => void
+  /** Its columns that are a foreign key (by name), marked and ordered as the diagram marks and orders them. */
+  foreignKeys: ReadonlySet<string>
 }) {
-  const columns = useMemo(
-    () =>
-      comparing ? table.columns.toSorted((a, b) => Number(b.status !== 'unchanged') - Number(a.status !== 'unchanged')) : table.columns,
-    [table, comparing],
-  )
+  // In the diagram's order (primary keys, then foreign keys, then the rest as declared), the changed ones first in a
+  // comparison: the list and the card read alike.
+  const columns = useMemo(() => {
+    const rank = (each: Column) => {
+      if (each.primaryKey) return 0
+      return foreignKeys.has(each.label) ? 1 : 2
+    }
+    const keyed = table.columns.toSorted((a, b) => rank(a) - rank(b))
+    return comparing ? keyed.toSorted((a, b) => Number(b.status !== 'unchanged') - Number(a.status !== 'unchanged')) : keyed
+  }, [table, comparing, foreignKeys])
   const changed = comparing ? table.columns.filter(each => each.status !== 'unchanged').length : 0
   const shown = columns.find(each => each.id === column)
   const written = useMemo(() => (shown ? writers(shown.id) : []), [shown, writers])
@@ -94,7 +102,7 @@ export function TableDetail({
           {t('欄位', 'Columns')} ({table.columns.length}
           {changed ? t(`，${changed} 個有變更`, `, ${changed} changed`) : ''})
         </p>
-        <ul className="ad-detail-list ad-detail-members">
+        <ul className="ad-detail-list ad-detail-columns">
           {columns.map(each => (
             <li key={each.id}>
               <button
@@ -104,7 +112,16 @@ export function TableDetail({
                 onClick={() => onColumn(each.id === shown?.id ? null : each.id)}
               >
                 <span className="ad-detail-item" title={`${each.label} ${each.type}`}>
-                  {each.primaryKey ? <span className="ad-key">PK</span> : null}
+                  {each.primaryKey ? (
+                    <span className="ad-key" data-key="pk">
+                      PK
+                    </span>
+                  ) : null}
+                  {foreignKeys.has(each.label) ? (
+                    <span className="ad-key" data-key="fk">
+                      FK
+                    </span>
+                  ) : null}
                   {each.label}
                 </span>
                 <span className="ad-detail-where">{comparing && each.status !== 'unchanged' ? changeWords()[each.status] : each.type}</span>

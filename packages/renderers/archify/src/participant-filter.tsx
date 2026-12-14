@@ -15,10 +15,13 @@ const roleWords = (): Partial<Record<Role, string>> => ({
  */
 export function ParticipantFilter({
   reached,
+  always = 0,
   overrides,
   setOverrides,
 }: {
   reached: readonly Reached[]
+  /** How many participants are drawn whatever the choice (the entry's own type, a changed one), counted with the rest. */
+  always?: number
   overrides: ReadonlyMap<string, boolean>
   setOverrides: (overrides: Map<string, boolean>) => void
 }) {
@@ -43,7 +46,7 @@ export function ParticipantFilter({
   return (
     <div className="ad-filter" ref={box}>
       <button type="button" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
-        {t('參與者', 'Participants')} ({reached.filter(each => each.shown).length}/{reached.length}) ▾
+        {t('參與者', 'Participants')} ({always + reached.filter(each => each.shown).length}/{always + reached.length}) ▾
       </button>
       {open ? (
         <div className="ad-filter-panel" role="group" aria-label={t('要畫出的參與者', 'Participants to draw')}>

@@ -2,31 +2,37 @@ import {useMemo, useReducer, useState, type ReactNode} from 'react'
 import {useDrawnPart, useFrameSizing, type RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
 import type {Scope} from './architecture.js'
-import {ArchitectureList, ArchitecturePane, useArchitectureTab, type ArchitectureTab} from './architecture-tab.js'
+import {ArchitecturePane, useArchitectureTab, type ArchitectureTab} from './architecture-tab.js'
 import {ClassList, ClassPane, useClassTab, type ClassTab} from './class-tab.js'
-import {DataflowPane, FlowList, useDataflowTab, type DataflowTab} from './dataflow-tab.js'
+import {DataflowPane, useDataflowTab, type DataflowTab} from './dataflow-tab.js'
+import {DetailColumn, detailsFold} from './detail-column.js'
 import {diagrams} from './diagram-nav.js'
 import {drawnSize} from './drawn.js'
 import {ErdPane, TableList, useErdTab, type ErdTab} from './erd-tab.js'
 import {SavingContext} from './export.js'
 import {FailedParts, failedParts} from './failed.js'
 import {ListReach} from './list-heading.js'
-import {Reveal, ResizeHandle, limits, usePanels, type Panels} from './panels.js'
+import {Reveal, ResizeHandle, fittedPanels, limits, useNarrow, usePanels, type Panels} from './panels.js'
 import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
 import {centreOf, ScopeBar, useHistoryKeys, type Chrome} from './scope-bar.js'
 import {EntryList, SequencePane, useSequenceTab, writesFilter, type SequenceTab} from './sequence-tab.js'
-import {SideDetail} from './side-detail.js'
-import {AnalysisView} from './analysis-view.js'
+import type {Analysis} from './analysis.js'
+import {useAnalysis, type Analysed} from './analysis-model.js'
+import {analysisCount, cycleTally, dependencyTally} from './analysis-tally.js'
+import {AnalysisList, AnalysisView} from './analysis-view.js'
+import {recentOf} from './jump.js'
 import {useJump} from './jump-palette.js'
-import {RelationsPanel} from './relations-panel.js'
 import {pickingItem, SlicesPane} from './slices/tab.js'
 import {StructureTree} from './structure-tree.js'
 import {summarize} from './summary.js'
+import type {ReviewQueue} from './review-queue.js'
+import {ReviewChip, useReviewKeys} from './review-chip.js'
+import {ReviewQueueView, useReviewQueue} from './review-queue-view.js'
 import {SummaryView} from './summary-view.js'
 import {useModels, type Models} from './view-models.js'
 import {summaryDrawn} from './view-places.js'
 import {cardIn, typePlace, type Cards, type PaneCommon} from './view-shared.js'
-import {comparingChange, filtering, initialView, picking, viewReducer, type Change, type ViewState} from './view-state.js'
+import {comparingChange, filtering, initialView, picking, readsWholeModel, viewReducer, type Change, type ViewState} from './view-state.js'
 import {speak, t} from './words.js'
 
 const everyProject: Scope = {level: 'projects'}
@@ -101,12 +107,15 @@ function cardsOf({code, database}: Models, state: ViewState, go: (change: Change
 function SideList({
   tabs,
   models,
+  analysed,
   comparing,
   state,
   go,
 }: {
   tabs: Tabs
   models: Models
+  /** The view's analysis, whose findings the analysis tab lists. */
+  analysed: Analysed | undefined
   comparing: boolean
   state: ViewState
   go: (change: Change) => void
@@ -114,20 +123,20 @@ function SideList({
   const filter = writesFilter(tabs.sequence, state, models.database.tables.size > 0, go)
   switch (state.tab) {
     case 'class':
-      return <ClassList tab={tabs.classes} code={models.code} comparing={comparing} state={state} go={go} />
+      return <ClassList tab={tabs.classes} code={models.code} places={models.structure.types} comparing={comparing} state={state} go={go} />
     case 'architecture':
-      return <ArchitectureList tab={tabs.architecture} comparing={comparing} state={state} go={go} />
+      // The structure tree above already lists the scope's projects, namespaces or types, with their changes.
+      return null
     case 'sequence':
+    case 'dataflow':
+    case 'slices':
+      // The three views of an entry share one list of entries.
       return <EntryList tab={tabs.sequence} comparing={comparing} state={state} go={go} filter={filter} />
     case 'erd':
       return <TableList tab={tabs.erd} comparing={comparing} state={state} go={go} />
-    case 'dataflow':
-      return (
-        <FlowList tab={tabs.dataflow} writers={tabs.sequence.tableWriters} comparing={comparing} state={state} go={go} filter={filter} />
-      )
-    case 'summary':
-    case 'slices':
     case 'analysis':
+      return analysed ? <AnalysisList models={models} analysed={analysed} comparing={comparing} state={state} go={go} /> : null
+    case 'summary':
       return null
   }
 }
@@ -138,13 +147,19 @@ const summaryLinks = (go: (change: Change) => void) => ({
   class: () => go(state => ({tab: 'class', ...filtering('types', {scope: 'changed'})(state)})),
   erd: () => go(state => ({tab: 'erd', tableChosen: null, ...filtering('tables', {scope: 'changed'})(state)})),
   entry: (id: string) => go(state => ({tab: 'sequence', entryChosen: id, ...filtering('entries', {scope: 'changed'})(state)})),
+  analysis: () => go(() => ({tab: 'analysis'})),
 })
+
+/** What the summary's cycle and dependency cards count, from the analysis. */
+const structuralOf = (analysis: Analysis) => ({cycles: cycleTally(analysis), dependencies: dependencyTally(analysis)})
 
 /** The diagram of the tab shown, or the summary. */
 function DiagramArea({
   tabs,
   models,
   summary,
+  queue,
+  analysed,
   state,
   go,
   common,
@@ -153,6 +168,10 @@ function DiagramArea({
   tabs: Tabs
   models: Models
   summary: ReturnType<typeof summarize> | undefined
+  /** In a comparison, the summary's changes to look at first. */
+  queue: ReviewQueue | undefined
+  /** The view's analysis, when the analysis tab shows or in a comparison. */
+  analysed: Analysed | undefined
   state: ViewState
   go: (change: Change) => void
   common: PaneCommon
@@ -161,11 +180,18 @@ function DiagramArea({
 }) {
   switch (state.tab) {
     case 'summary':
-      return summary ? <SummaryView summary={summary} links={summaryLinks(go)} /> : null
+      return summary ? (
+        <SummaryView
+          summary={summary}
+          structural={analysed ? structuralOf(analysed.analysis) : undefined}
+          links={summaryLinks(go)}
+          review={<ReviewQueueView queue={queue} models={models} reviewed={state.reviewed} go={go} />}
+        />
+      ) : null
     case 'slices':
       return slices()
     case 'analysis':
-      return <AnalysisView models={models} comparing={common.comparing} go={go} />
+      return analysed ? <AnalysisView models={models} analysed={analysed} comparing={common.comparing} state={state} go={go} /> : null
     case 'class':
       return <ClassPane tab={tabs.classes} state={state} go={go} {...common} />
     case 'sequence':
@@ -208,7 +234,7 @@ export function ArchifyView(props: ArchifyProps) {
   const models = useModels(props.model, comparing)
   const [state, dispatch] = useReducer(viewReducer, comparing, initialView)
   const go = (change: Change) => dispatch({type: 'change', change: keepingInScope(models, change)})
-  const jump = useJump(models, comparing, go, props.chrome)
+  const jump = useJump(models, comparing, go, props.chrome, recentOf(state.history))
   useHistoryKeys(dispatch)
   // A comparison opens on its summary; the summary goes when the comparison does.
   const [comparedFor, setComparedFor] = useState(comparing)
@@ -217,6 +243,7 @@ export function ArchifyView(props: ArchifyProps) {
     dispatch({type: 'change', change: comparingChange(comparing)})
   }
   const [panels, setPanels] = usePanels()
+  const narrow = useNarrow()
   const setPanel = (name: 'side' | 'detail', change: Partial<{width: number; hidden: boolean}>) =>
     setPanels(current => ({...current, [name]: {...current[name], ...change}}))
 
@@ -230,13 +257,23 @@ export function ArchifyView(props: ArchifyProps) {
     [reach, inside, flows],
   )
   const tablesIn = useMemo(() => tablesInside({database}, reach, inside), [database, reach, inside])
-  const counts = useMemo(() => scopeCounts(models, state.scope, comparing), [models, state.scope, comparing])
-  const classes = useClassTab(code, comparing, state, inside)
+  const analysed = useAnalysis(models, comparing, state.tab === 'analysis')
+  const queue = useReviewQueue(analysed, models)
+  useReviewKeys(queue, state, go)
+  // In a comparison the analysis tab says, as every tab does, how much of what it lists changed: its cycles.
+  const counts = useMemo(() => {
+    const scoped = scopeCounts(models, state.scope, comparing)
+    // Only when the change touched a cycle: a bare total of cycles beside the others' changes read as that many changes.
+    const cycles = comparing && analysed ? analysisCount(analysed.analysis) : undefined
+    return cycles !== undefined && cycles.changed > 0 ? {...scoped, analysis: cycles} : scoped
+  }, [models, state.scope, comparing, analysed])
+  const classes = useClassTab(code, comparing, state, inside, flows)
   const sequence = useSequenceTab(models, comparing, state, inside)
   const architecture = useArchitectureTab(structure, comparing, state)
   const erd = useErdTab(database, comparing, state, tablesIn)
-  const dataflow = useDataflowTab(models, comparing, state, sequence.listed, inside)
+  const dataflow = useDataflowTab(models, comparing, state, sequence.entry)
   const tabs: Tabs = {classes, sequence, architecture, erd, dataflow}
+  const resigned = useMemo(() => new Set(flows.entries.flatMap(entry => (entry.replaces ? [entry.id] : []))), [flows])
   const showsSummary = state.tab === 'summary' && comparing
   const summary = useMemo(
     () => (showsSummary ? summarize(code, structure, database, flows) : undefined),
@@ -261,25 +298,11 @@ export function ArchifyView(props: ArchifyProps) {
       </div>
     )
   }
-  const picksSomething = state.picked !== null && (code.types.has(state.picked) || database.tables.has(state.picked))
-  const detail = picksSomething ? (
-    <SideDetail
-      models={models}
-      comparing={comparing}
-      state={state}
-      shown={{focus: classes.focus, entry: sequence.entry, table: erd.focus}}
-      go={go}
-      requestSource={props.requestSource}
-    />
-  ) : (
-    <aside className="ad-detail ad-detail-none" aria-label={t('細節', 'Details')}>
-      <p>
-        {t(
-          '點選型別或資料表，這裡會顯示它的原始碼、成員和經過它的入口。',
-          'Pick a type or table to see its code, members and the entries through it here.',
-        )}
-      </p>
-    </aside>
+  const shown = {focus: classes.focus, entry: sequence.entry, table: erd.focus, component: architecture.component}
+  const fitted = fittedPanels(panels, narrow)
+  const laidOut = detailsFold(models, state, shown, narrow) ? {...fitted, detail: {...fitted.detail, hidden: true}} : fitted
+  const detail = (
+    <DetailColumn models={models} comparing={comparing} state={state} shown={shown} go={go} requestSource={props.requestSource} />
   )
   const centre = centreOf(models, state, {
     chosen: classes.focus,
@@ -288,7 +311,7 @@ export function ArchifyView(props: ArchifyProps) {
   })
   return (
     <SavingContext value={saving}>
-      <div className="ad-view" style={{height, gridTemplateColumns: columnsOf(panels)}}>
+      <div className="ad-view" data-comparing={comparing ? '' : undefined} style={{height, gridTemplateColumns: columnsOf(laidOut)}}>
         <ScopeBar
           models={models}
           state={state}
@@ -306,7 +329,7 @@ export function ArchifyView(props: ArchifyProps) {
           <ResizeHandle
             edge="end"
             label={t('左側清單的寬度', 'Width of the list')}
-            width={panels.side.width}
+            width={fitted.side.width}
             {...limits.side}
             onResize={width => setPanel('side', {width})}
           />
@@ -321,37 +344,45 @@ export function ArchifyView(props: ArchifyProps) {
             «
           </button>
           <FailedParts parts={failed} />
-          <StructureTree structure={structure} scope={state.scope} go={go} />
-          {state.scope.level !== 'projects' && state.tab !== 'architecture' && state.tab !== 'summary' ? (
+          <StructureTree structure={structure} scope={state.scope} comparing={comparing} go={go} folded={readsWholeModel(state.tab)} />
+          {state.scope.level !== 'projects' && state.tab !== 'architecture' && !readsWholeModel(state.tab) ? (
             <ListReach everywhere={state.everywhere} setEverywhere={everywhere => go(() => ({everywhere}))} />
           ) : null}
-          <SideList tabs={tabs} models={models} comparing={comparing} state={state} go={go} />
+          <SideList tabs={tabs} models={models} analysed={analysed} comparing={comparing} state={state} go={go} />
         </aside>
         <section className="ad-diagram" aria-label={diagramName} data-projections-content="">
+          <ReviewChip queue={queue} state={state} go={go} models={models} />
           <DiagramArea
             tabs={tabs}
             models={models}
             summary={summary}
+            queue={queue}
+            analysed={analysed}
             state={state}
             go={go}
             common={{comparing, cards: cardsOf(models, state, go)}}
             slices={() => (
-              <SlicesPane model={props.model} comparing={comparing} inside={memberInside} onPick={id => go(pickingItem(models, id))} />
+              <SlicesPane
+                model={props.model}
+                comparing={comparing}
+                inside={memberInside}
+                onPick={id => go(pickingItem(models, id))}
+                entry={sequence.entry}
+                onEntry={id => go(() => ({entryChosen: id}))}
+                resigned={resigned}
+              />
             )}
           />
-          {state.tab === 'slices' || state.tab === 'analysis' ? null : (
-            <RelationsPanel models={models} state={state} comparing={comparing} go={go} />
-          )}
         </section>
         {panels.detail.hidden ? (
           <Reveal edge="end" label={t('顯示細節', 'Show the details')} onShow={() => setPanel('detail', {hidden: false})} />
         ) : null}
-        {panels.detail.hidden ? null : (
+        {laidOut.detail.hidden ? null : (
           <div className="ad-detail-wrap">
             <ResizeHandle
               edge="start"
               label={t('細節欄的寬度', 'Width of the details')}
-              width={panels.detail.width}
+              width={fitted.detail.width}
               {...limits.detail}
               onResize={width => setPanel('detail', {width})}
             />

@@ -1,12 +1,13 @@
 // The model's structure beside the diagrams: the projects, a project's namespaces and a namespace's types, open along
 // the way to the scope, so where the reader is shows among its neighbours. A project or namespace chosen becomes the
 // scope; a type opens its class diagram.
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useId, useRef, useState, type FocusEvent} from 'react'
 import {childrenOf, type ArchitectureModel, type Child, type Scope} from './architecture.js'
 import {projectLanguage, relativeNamespace} from './architecture-scope.js'
 import {Name} from './name.js'
+import {onTreeKey} from './tree-keys.js'
 import {scoping, showingClass, type Change} from './view-state.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
 
 /** Whether a node is on the way to the scope: its project, or its namespace in that project. */
 function onPath(scope: Scope, child: Child): boolean {
@@ -51,28 +52,64 @@ function sharedPrefix(names: readonly string[]): string {
 interface TreeContext {
   structure: ArchitectureModel
   scope: Scope
+  /** Whether this is a comparison, whose changed nodes say how many of what they count changed. */
+  comparing: boolean
   /** The nodes the reader opened or closed against their default, by key. */
   toggled: ReadonlySet<string>
   toggle: (key: string) => void
+  /** The row the tree's one tab stop is on, by its path; none for the scope's row. */
+  active: string | null
+  setActive: (path: string) => void
+  /** Closes a row; the tab stop moves to it when it was on a row the row holds, which closing hides. */
+  close: (key: string, path: string, hidesStop: boolean) => void
   go: (change: Change) => void
 }
 
-/** A node and, when open, the nodes it holds; `prefix` is what its name shares with its siblings, left out. */
-function Node({child, depth, prefix, context}: {child: Child; depth: number; prefix: string; context: TreeContext}) {
-  const {scope, toggled, toggle, go} = context
+/** The root row's path: all projects. */
+const rootPath = 'root'
+
+/** Makes a row the tree's tab stop when focus lands on it or on a control in it, not on a row it holds. */
+const focusing = (path: string, setActive: (path: string) => void) => (event: FocusEvent<HTMLDivElement>) => {
+  if (event.target instanceof Element && event.target.closest('[role="treeitem"]') === event.currentTarget) setActive(path)
+}
+
+/** Whether a row holds the tab stop below it: the row focus was last on, or else the scope's (when the scope is inside it). */
+const holdsStop = (active: string | null, path: string, scopeInside: boolean) =>
+  active === null ? scopeInside : active.startsWith(`${path}>`)
+
+/** Whether a row is the tree's tab stop: the row focus was last on, else the scope's. */
+const tabStop = (active: string | null, path: string, current: boolean) => (active === null ? current : active === path)
+
+/**
+ * A node and, when open, the nodes it holds; `prefix` is what its name shares with its siblings, left out. The row is
+ * the tree item (the tab stop and what the keys move between); its toggle and name stay for the pointer, out of the tab
+ * order, and the keys reach them (see tree-keys.ts).
+ */
+function Node({child, depth, prefix, path, context}: {child: Child; depth: number; prefix: string; path: string; context: TreeContext}) {
+  const {scope, comparing, toggled, toggle, active, setActive, close, go} = context
+  const id = useId()
   const holds = 'scope' in child.drill
   const open = holds && onPath(scope, child) !== toggled.has(child.key)
   const current = isScope(scope, child)
+  const changed = holds && comparing && child.changedTypes > 0
   return (
-    <li>
+    <div
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-selected={current}
+      aria-expanded={holds ? open : undefined}
+      aria-labelledby={changed ? `${id}-name ${id}-changed` : `${id}-name`}
+      tabIndex={tabStop(active, path, current) ? 0 : -1}
+      onFocus={focusing(path, setActive)}
+    >
       <div className="ad-tree-row" style={{paddingInlineStart: `${depth}rem`}} data-current={current ? '' : undefined}>
         {holds ? (
           <button
             type="button"
             className="ad-tree-toggle"
-            aria-expanded={open}
-            aria-label={open ? t('收合', 'Collapse') : t('展開', 'Expand')}
-            onClick={() => toggle(child.key)}
+            tabIndex={-1}
+            aria-hidden="true"
+            onClick={() => (open ? close(child.key, path, holdsStop(active, path, onPath(scope, child) && !current)) : toggle(child.key))}
           >
             {open ? '▾' : '▸'}
           </button>
@@ -81,7 +118,9 @@ function Node({child, depth, prefix, context}: {child: Child; depth: number; pre
         )}
         <button
           type="button"
+          id={`${id}-name`}
           className="ad-tree-name"
+          tabIndex={-1}
           aria-current={current ? 'location' : undefined}
           title={wholeName(child)}
           onClick={() => go('scope' in child.drill ? scoping(child.drill.scope) : showingClass(child.drill.type))}
@@ -90,13 +129,33 @@ function Node({child, depth, prefix, context}: {child: Child; depth: number; pre
         </button>
         {'scope' in child.drill && child.drill.scope.level === 'project' ? <Language project={child.drill.scope.project} /> : null}
         {holds ? (
-          <span className="ad-tree-count" title={t(`${child.types} 個型別`, `${child.types} types`)}>
+          <span className="ad-tree-count" title={t(`${child.types} 個型別`, nounCount(child.types, 'type'))}>
             {child.types}
           </span>
         ) : null}
+        {changed ? (
+          <Changed
+            id={`${id}-changed`}
+            count={child.changedTypes}
+            title={t(`${child.changedTypes} 個型別有變更`, `${nounCount(child.changedTypes, 'type')} changed`)}
+          />
+        ) : null}
       </div>
-      {open && 'scope' in child.drill ? <Children scope={child.drill.scope} depth={depth + 1} context={context} /> : null}
-    </li>
+      {open && 'scope' in child.drill ? <Children scope={child.drill.scope} depth={depth + 1} path={path} context={context} /> : null}
+    </div>
+  )
+}
+
+/**
+ * How many of what a row counts changed, after its count, as the diagram tabs say it (`∼2`, U+223C, which unlike `~` doesn't read as a minus at the small size): in the hue of a change
+ * and with its sign, so it never rests on colour alone. Nothing when none changed.
+ */
+function Changed({id, count, title}: {id: string; count: number; title: string}) {
+  if (!count) return null
+  return (
+    <span id={id} className="ad-tree-changed" data-change-hue="modified" title={title} aria-label={title}>
+      ∼{count}
+    </span>
   )
 }
 
@@ -107,19 +166,26 @@ function Language({project}: {project: string}) {
 }
 
 /** What a scope holds, without the part of their names they all share (each name's title is whole). */
-function Children({scope, depth, context}: {scope: Scope; depth: number; context: TreeContext}) {
+function Children({scope, depth, path, context}: {scope: Scope; depth: number; path: string; context: TreeContext}) {
   const children = childrenOf(context.structure, scope, false)
   const prefix = sharedPrefix(children.map(labelOf))
   return (
-    <ul>
+    <div role="group">
       {children.map(each => (
-        <Node key={each.key} child={each} depth={depth} prefix={prefix} context={context} />
+        <Node key={each.key} child={each} depth={depth} prefix={prefix} path={`${path}>${each.key}`} context={context} />
       ))}
-    </ul>
+    </div>
   )
 }
 
-export function StructureTree({structure, scope, go}: {structure: ArchitectureModel; scope: Scope; go: (change: Change) => void}) {
+interface TreeProps {
+  structure: ArchitectureModel
+  scope: Scope
+  comparing: boolean
+  go: (change: Change) => void
+}
+
+export function StructureTree({structure, scope, comparing, go, folded = false}: TreeProps & {folded?: boolean}) {
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const toggle = (key: string) =>
     setToggled(current => {
@@ -127,37 +193,72 @@ export function StructureTree({structure, scope, go}: {structure: ArchitectureMo
       if (!next.delete(key)) next.add(key)
       return next
     })
-  const tree = useRef<HTMLUListElement>(null)
+  // The row focus was last on, for the scope it was on: a new scope puts the tab stop back on the scope's row.
+  const [focused, setFocused] = useState<{path: string; scope: Scope} | null>(null)
+  const active = focused?.scope === scope ? focused.path : null
+  const setActive = (path: string) => setFocused({path, scope})
+  const close = (key: string, path: string, hidesStop: boolean) => {
+    toggle(key)
+    if (hidesStop) setActive(path)
+  }
+  const id = useId()
+  const tree = useRef<HTMLDivElement>(null)
   // The scope's node in view whenever the scope moves.
   useEffect(() => {
     tree.current?.querySelector('[aria-current="location"]')?.scrollIntoView({block: 'nearest'})
   }, [scope])
   const projects = childrenOf(structure, {level: 'projects'}, false)
-  const context = {structure, scope, toggled, toggle, go}
+  const context = {structure, scope, comparing, toggled, toggle, active, setActive, close, go}
+  const atRoot = scope.level === 'projects'
+  const changedProjects = comparing ? projects.filter(project => project.changed).length : 0
   return (
-    <details className="ad-tree" open>
+    // Folded on the tabs that read the whole model, where a scope changes nothing; open wherever it does. Each tab kind
+    // starts its own way, and the reader's toggle holds until the kind changes.
+    <details className="ad-tree" key={folded ? 'folded' : 'open'} open={!folded}>
       <summary>{t('結構', 'Structure')}</summary>
-      <ul ref={tree}>
-        <li>
-          <div className="ad-tree-row" data-current={scope.level === 'projects' ? '' : undefined}>
+      <div
+        ref={tree}
+        className="ad-tree-items"
+        role="tree"
+        aria-label={t('結構', 'Structure')}
+        // The rows are the tab stops; the tree itself only takes the keys they send.
+        tabIndex={-1}
+        onKeyDown={onTreeKey}
+      >
+        <div
+          role="treeitem"
+          aria-level={1}
+          aria-selected={atRoot}
+          aria-labelledby={changedProjects ? `${id}-name ${id}-changed` : `${id}-name`}
+          tabIndex={tabStop(active, rootPath, atRoot) ? 0 : -1}
+          onFocus={focusing(rootPath, setActive)}
+        >
+          <div className="ad-tree-row" data-current={atRoot ? '' : undefined}>
             <span className="ad-tree-toggle" aria-hidden="true" />
             <button
               type="button"
-              className="ad-tree-name"
-              aria-current={scope.level === 'projects' ? 'location' : undefined}
+              id={`${id}-name`}
+              className="ad-tree-name ad-tree-root"
+              tabIndex={-1}
+              aria-current={atRoot ? 'location' : undefined}
               onClick={() => go(scoping({level: 'projects'}))}
             >
               {t('全部專案', 'All projects')}
             </button>
-            <span className="ad-tree-count" title={t(`${projects.length} 個專案`, `${projects.length} projects`)}>
+            <span className="ad-tree-count" title={t(`${projects.length} 個專案`, nounCount(projects.length, 'project'))}>
               {projects.length}
             </span>
+            <Changed
+              id={`${id}-changed`}
+              count={changedProjects}
+              title={t(`${changedProjects} 個專案有變更`, `${nounCount(changedProjects, 'project')} changed`)}
+            />
           </div>
-        </li>
+        </div>
         {projects.map(child => (
-          <Node key={child.key} child={child} depth={0} prefix="" context={context} />
+          <Node key={child.key} child={child} depth={0} prefix="" path={child.key} context={context} />
         ))}
-      </ul>
+      </div>
     </details>
   )
 }

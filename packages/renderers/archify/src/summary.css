@@ -7,6 +7,17 @@
   overflow-y: auto;
   padding-inline-end: var(--projections-space-2);
 }
+/*
+ * The summary scrolls as one page: nothing in it shrinks to fit the view, and the affected entries' tree, which scrolls
+ * on its own in the entry tabs' list, grows to its rows here, or a tall summary would squeeze it to nothing.
+ */
+.ad-summary > *,
+.ad-summary .ad-entries {
+  flex: none;
+}
+.ad-summary .ad-entries {
+  overflow-y: visible;
+}
 .ad-summary-heading {
   margin: 0;
   font-size: var(--projections-font-size-sm);
@@ -14,11 +25,14 @@
 }
 .ad-summary-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  /* The cards share the row's width, however many the change touched, rather than leaving empty tracks after them. */
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--projections-space-2);
 }
 .ad-summary-card {
   display: grid;
+  /* Every card's count at the same height, however many lines its neighbours hold. */
+  align-content: start;
   gap: var(--projections-space-1);
   padding: var(--projections-space-2) var(--projections-space-3);
   border: 1px solid var(--border);
@@ -35,14 +49,24 @@
 .ad-summary-label {
   color: var(--muted);
 }
+/*
+ * A layer's count, the one number the reader takes in at a glance: the type scale's largest step, the only place the
+ * view uses it, in ink (its added, modified and removed words below carry the change hues).
+ */
 .ad-summary-count {
-  color: var(--pk-change-strong);
-  font-size: 1.75em;
+  font-size: var(--projections-font-size-xl);
   font-weight: var(--projections-font-weight-semibold);
-  line-height: 1.1;
+  line-height: var(--projections-line-height-tight);
 }
 .ad-summary-card[data-none] .ad-summary-count {
   color: var(--muted);
+}
+/* A card counting nothing opens nothing: no pointer, no hover. */
+.ad-summary-card[data-none] {
+  cursor: default;
+}
+.ad-summary-card[data-none]:hover {
+  background: var(--surface);
 }
 .ad-summary-split {
   display: flex;
@@ -109,7 +133,7 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--projections-radius-sm);
-  padding: 2px var(--projections-space-1);
+  padding: calc(var(--projections-space-1) / 2) var(--projections-space-1);
 }
 .ad-writes-count {
   flex-basis: 100%;

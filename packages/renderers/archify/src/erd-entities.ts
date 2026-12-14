@@ -1,7 +1,7 @@
 // An ERD's table cards: their columns, keys first, and what each foreign key refers to.
 import type {Column, Table} from './database-model.js'
 import type {ErdDiagram} from './database.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
 
 export interface CardContext {
   /** Each drawn foreign-key column's target, `t3.Id`, by `table|column`. */
@@ -39,7 +39,9 @@ export function tableCard(table: Table, id: string, row: number, col: number, co
   return {
     id,
     label: table.label,
-    ...(columns.length < table.columns.length ? {sublabel: t(`${table.columns.length} 個欄位`, `${table.columns.length} columns`)} : {}),
+    ...(columns.length < table.columns.length
+      ? {sublabel: t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column'))}
+      : {}),
     row,
     col,
     ...(comparing && table.status === 'unchanged' && table.changed ? {change: 'modified'} : changeOf(comparing, table.status)),

@@ -1,0 +1,364 @@
+/*
+ * The entry list the three entry views share, as a tree: kinds, then the types the entries belong to, then the
+ * entries, each with its route under its name. One tab stop, its rows ringed inside their own edge on keyboard focus,
+ * where the scrolling list can't clip them.
+ */
+.ad-entries {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.pk .ad-entries [role='treeitem']:focus-visible {
+  outline: none;
+}
+.pk .ad-entries [role='treeitem']:focus-visible > .ad-tree-row {
+  box-shadow: inset 0 0 0 var(--projections-focus-ring-width) var(--focus);
+}
+.ad-entries .ad-tree-row:not(.ad-group-leaf)[data-level='1'] .ad-tree-name {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-entries .ad-tree-row:not(.ad-group-leaf)[data-level='2'] {
+  padding-inline-start: var(--projections-space-3);
+}
+.ad-entries .ad-tree-row:not(.ad-group-leaf)[data-level='2'] .ad-tree-name {
+  font-family: var(--font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* An item's row, indented one step past its group's, its name in Mono over what is said under it. */
+.ad-group-leaf[data-level='2'] {
+  padding-inline-start: var(--projections-space-3);
+}
+.ad-group-leaf[data-level='3'] {
+  padding-inline-start: var(--projections-space-5);
+}
+.ad-group-leaf .ad-tree-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  font-family: var(--font-mono);
+}
+.ad-entry-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-1);
+}
+.ad-entry-route {
+  font-family: var(--projections-font-family);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The entry's details: what triggers it and what it writes, as a short list of facts; headings at the view's size. */
+.ad-entry-detail h3 {
+  font-size: inherit;
+}
+.ad-entry-name {
+  font-family: var(--font-mono);
+}
+.ad-entry-mono {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-entry-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--projections-space-1) var(--projections-space-3);
+  margin: 0;
+}
+.ad-entry-facts dt {
+  color: var(--muted);
+}
+.ad-entry-facts dd {
+  margin: 0;
+}
+.ad-entry-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+}
+.ad-entry-chips button {
+  font: inherit;
+  font-family: var(--font-mono);
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
+  cursor: pointer;
+}
+.ad-entry-chips button:hover {
+  background: var(--hover);
+}
+.ad-detail-links button[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* The card inspected, under the entry after a rule, with its own close; its part in the flow, then its own details. */
+.ad-inspect {
+  display: flex;
+  flex-direction: column;
+  gap: var(--projections-space-2);
+  border-block-start: 1px solid var(--border-strong);
+  padding-block-start: var(--projections-space-3);
+}
+.ad-inspect-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-2);
+}
+.ad-inspect-name {
+  flex: 1;
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-inspect-close {
+  flex: none;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
+  cursor: pointer;
+}
+.ad-inspect-close:hover {
+  background: var(--hover);
+}
+.ad-entry-calls {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-entry-call-other {
+  font-family: var(--font-mono);
+}
+.ad-entry-call-label {
+  color: var(--muted);
+}
+
+/*
+ * Details inside the column's own (an inspected card's, or a type's with its relationships): the column scrolls and
+ * frames them, so they drop their own frame and scroll.
+ */
+.ad-detail .ad-detail {
+  padding: 0;
+  border: none;
+  overflow: visible;
+  min-height: auto;
+}
+.ad-detail-stack {
+  gap: var(--projections-space-3);
+}
+/* A type's relationships in the narrow column: the two sides one above the other, each as tall as it needs. */
+.ad-detail .ad-relations {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.ad-detail .ad-relations > .ad-fold[open] {
+  height: auto;
+}
+.ad-detail .ad-relations-sides {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--projections-space-2);
+}
+.ad-detail .ad-relations-side ul {
+  max-height: 14rem;
+}
+/* An entry the comparison added or removed, said in words in its change's mark before its route. */
+.ad-entry-route[data-change] {
+  color: var(--pk-change-strong);
+}
+/* A type nothing in the model refers to, dimmed with its tag, as in the diagrams. */
+.ad-entry-line[data-unused] {
+  opacity: 0.55;
+}
+
+/* What changed about the entry: a row per change with its mark and words, a re-signed one with its signature diff. */
+.ad-entry-changes {
+  display: grid;
+  gap: var(--projections-space-1);
+  margin: 0 0 var(--projections-space-2);
+  padding: 0;
+  list-style: none;
+}
+.ad-entry-changes button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--projections-space-2);
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  background: none;
+  border: 1px solid var(--border);
+  border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-entry-changes button:hover {
+  background: var(--hover);
+}
+.ad-change-name {
+  min-width: 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* A signature before and after: what it lost struck through in muted ink, what it gained in the added mark's tint (the kit's mark, set by `data-change`). */
+.ad-signature-diff {
+  display: block;
+  margin-block-start: var(--projections-space-1);
+  padding-inline-start: var(--projections-space-2);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.ad-signature-diff del {
+  color: var(--muted);
+}
+.ad-signature-diff ins {
+  /* Underlined in the mark's edge as well as tinted, so the gain reads where the tint is faint (the dark sheet). */
+  text-decoration: underline;
+  text-decoration-color: var(--pk-region-edge);
+  text-underline-offset: 0.2em;
+  color: var(--text);
+  background: var(--pk-region-fill);
+  border-radius: var(--projections-radius-sm);
+}
+/* The change summary's "look at these first": a row per change, its kind and status over its name. */
+.ad-review {
+  display: grid;
+  gap: var(--projections-space-1);
+  margin-block-end: var(--projections-space-3);
+}
+.ad-review-what {
+  display: grid;
+  min-width: 0;
+}
+/* Rows no wider than a line is read at, so a change's reach stays beside its name on a wide window. */
+.ad-review .ad-entry-changes {
+  max-width: 48rem;
+}
+/*
+ * Where the reader is in the queue while stepping through it away from the summary: a Raised bar laid over the
+ * diagram column's foot (not the window's, where a page's own floats sit), its place and the item's Mono name, then the
+ * way to the previous and next and back to the summary.
+ */
+.ad-review-chip {
+  /* Over the diagram's lower start corner, inside the column: it moves nothing as it comes and goes (Still-Sheet). */
+  position: absolute;
+  z-index: 4;
+  inset-block-end: var(--projections-space-3);
+  inset-inline-start: var(--projections-space-2);
+  max-width: calc(100% - 2 * var(--projections-space-3));
+  display: flex;
+  align-items: center;
+  gap: var(--projections-space-2);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius);
+}
+.ad-review-chip-where {
+  display: grid;
+  min-width: 0;
+  margin-inline-end: auto;
+}
+.ad-review-chip-where .ad-change-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ad-review-chip button {
+  flex: none;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ad-review-chip button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ad-review-chip button:disabled {
+  color: var(--subtle);
+  cursor: default;
+}
+.ad-review-chip .ad-review-chip-close {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+/* How many the reader has opened, quietly beside the heading. */
+.ad-review-seen {
+  margin-inline-start: var(--projections-space-2);
+  font-weight: var(--projections-font-weight-normal);
+  color: var(--muted);
+}
+/* A row already opened: its name in the muted ink, its mark kept, so the place in the list never moves. */
+.ad-review [data-seen] .ad-change-name {
+  color: var(--muted);
+}
+
+/*
+ * Keyboard focus on a tree's row reads apart from the selection: the selection is a solid accent edge with its fill,
+ * the focus a dashed ring, so a row both chosen and focused shows both, and a focused row elsewhere isn't taken for
+ * the chosen one.
+ */
+.pk .ad-tree [role='treeitem']:focus-visible > .ad-tree-row,
+.pk .ad-entries [role='treeitem']:focus-visible > .ad-tree-row {
+  box-shadow: none;
+  outline: var(--projections-focus-ring-width) dashed var(--focus);
+  outline-offset: calc(-1 * var(--projections-focus-ring-width));
+}
+
+/* The keys' sheet: each place's keys, a key in its cap beside what it does. */
+.ad-keys {
+  display: grid;
+  gap: var(--projections-space-3);
+  padding: var(--projections-space-3) var(--projections-space-4);
+  max-width: 36rem;
+}
+.ad-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ad-keys h2 {
+  margin: 0;
+  font-size: var(--projections-font-size-sm);
+}
+.ad-keys h3 {
+  margin: 0 0 var(--projections-space-1);
+  font-size: inherit;
+  font-weight: var(--projections-font-weight-semibold);
+  color: var(--muted);
+}
+.ad-keys dl {
+  display: grid;
+  gap: var(--projections-space-1);
+  margin: 0;
+}
+.ad-keys dl > div {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--projections-space-3);
+}
+.ad-keys dd {
+  margin: 0;
+}
+.ad-keys kbd {
+  font-family: var(--font-mono);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+  padding: 0 var(--projections-space-1);
+  white-space: nowrap;
+}

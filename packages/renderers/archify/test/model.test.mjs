@@ -316,3 +316,25 @@ test("Archify draws a focus diagram with the browser's replacements for Node", a
   dimmed.validateClassDiagram()
   assert.match(dimmed.renderSvg(), /cl-member"[^>]*style="opacity: 0\.4">_options/u, 'a private field nothing reads is drawn faintly')
 })
+
+test('an interface "implementing" another is drawn as the inheritance it is, as Archify draws realization only to an interface', () => {
+  const type = (id, label, data = {}) => row(id, 'type', label, {typeKind: 'class', ...data})
+  const model = buildModel(
+    [
+      type('Page', 'Page', {typeKind: 'interface'}),
+      type('Listing', 'Listing', {typeKind: 'interface'}),
+      type('Store', 'Store'),
+      type('Shop', 'Shop'),
+    ],
+    [link('m1', 'implements', 'Page', 'Listing'), link('m2', 'implements', 'Store', 'Listing'), link('m3', 'implements', 'Shop', 'Store')],
+  )
+  const kinds = focusDiagram(model, 'Listing').diagram.relationships.map(each => [each.from, each.to, each.kind])
+  const byLabel = new Map(focusDiagram(model, 'Listing').diagram.types.map(each => [each.id, each.name ?? each.label]))
+  const named = kinds.map(([from, to, kind]) => [byLabel.get(from), byLabel.get(to), kind]).toSorted()
+  assert.deepEqual(named, [
+    ['Page', 'Listing', 'inheritance'],
+    ['Store', 'Listing', 'realization'],
+  ])
+  const onClass = focusDiagram(model, 'Store').diagram.relationships.find(each => each.kind !== 'realization')
+  assert.equal(onClass?.kind, 'inheritance', 'a type "implementing" a class inherits it')
+})

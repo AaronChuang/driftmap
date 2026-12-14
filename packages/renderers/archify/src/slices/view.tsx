@@ -26,14 +26,29 @@ interface Props {
   onSelect: (picked: Picked | null) => void
   /** Whether a member lies in the view's scope, when the scope leaves some out. */
   inside?: ((member: string) => boolean) | undefined
+  /**
+   * The entry the view's entry list chose, which the slices follow instead of a list of their own; undefined where
+   * the slices stand alone and list their entries themselves.
+   */
+  entry?: string | null | undefined
+  /** Chooses another entry in the view's list, as a reacher in the flow does. */
+  onEntry?: ((id: string) => void) | undefined
+  /** The entries whose signature changed (the view pairs each with the removed one it replaces). */
+  resigned?: ReadonlySet<string> | undefined
 }
 
 export function FeatureSliceView(props: Props) {
   const {model, comparing, selected, inside} = props
-  const graph: Graph = useMemo(
-    () => buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow)),
-    [model],
-  )
+  const {resigned} = props
+  const graph: Graph = useMemo(() => {
+    const built = buildGraph(rowsOf(model.entities, model.entityRow), rowsOf(model.relationships, model.entityRow))
+    // An entry the view pairs with the removed one it replaces (its signature changed) reads re-signed, not new.
+    for (const id of resigned ?? []) {
+      const node = built.nodes.get(id)
+      if (node?.status === 'added') built.nodes.set(id, {...node, status: 'resigned'})
+    }
+    return built
+  }, [model, resigned])
   const changed = useMemo(() => (comparing ? changedMembers(graph) : new Set<string>()), [graph, comparing])
   // A comparison without changes has no slices; every entry with nothing changed would only be noise.
   const every = useMemo(() => (comparing && !changed.size ? [] : slices(graph, changed)), [graph, changed, comparing])
@@ -50,12 +65,14 @@ export function FeatureSliceView(props: Props) {
     () => new Map(all.flatMap(item => (item.entry ? [[item.entry, item.changed.size + item.data.length] as const] : []))),
     [all],
   )
-  const affected = comparing && scope === 'affected'
+  // Following the view's list, every entry has its slice, the change marked in it.
+  const shared = props.entry !== undefined
+  const affected = comparing && scope === 'affected' && !shared
   const items = useMemo(
     () => listItems({graph, affected, all, entries, affectedCount, query}),
     [graph, affected, all, entries, affectedCount, query],
   )
-  const item = items.find(each => each.key === chosen) ?? items[0]
+  const item = shared ? items.find(each => each.key === props.entry) : (items.find(each => each.key === chosen) ?? items[0])
   const slice = useMemo(() => sliceOf(item, graph, changed), [item, graph, changed])
   // What the slice draws, for the host: each member and unused changed data once, the changed ones as changes.
   useDrawnPart(
@@ -86,7 +103,9 @@ export function FeatureSliceView(props: Props) {
   }
 
   const outside = affected ? !all.length && every.length > 0 : !entries.length && allEntries.length > 0
-  const empty = emptyText(comparing, changed.size, outside)
+  const empty = shared
+    ? t('這個入口沒有可畫的功能切片。', 'This entry has no feature slice to draw.')
+    : emptyText(comparing, changed.size, outside)
   if (!allEntries.length && !every.length) {
     return (
       <div className="fs-empty" data-projections-content="">
@@ -95,34 +114,37 @@ export function FeatureSliceView(props: Props) {
     )
   }
 
+  // The entries' own list, unless the slices follow the view's.
+  const nav = entriesHidden ? (
+    <button
+      type="button"
+      className="fs-entries-show"
+      title={t('顯示入口清單', 'Show the entries')}
+      aria-label={t('顯示入口清單', 'Show the entries')}
+      onClick={() => setEntriesHidden(false)}
+    >
+      »
+    </button>
+  ) : (
+    <EntriesNav
+      comparing={comparing}
+      scope={scope}
+      affected={all.filter(each => each.kind === 'entry').length}
+      total={entries.length}
+      query={query}
+      items={items}
+      item={item}
+      empty={empty}
+      onScope={setScope}
+      onQuery={setQuery}
+      onChoose={choose}
+      onHide={() => setEntriesHidden(true)}
+    />
+  )
+
   return (
-    <div className="fs-view" data-entries={entriesHidden ? 'hidden' : undefined}>
-      {entriesHidden ? (
-        <button
-          type="button"
-          className="fs-entries-show"
-          title={t('顯示入口清單', 'Show the entries')}
-          aria-label={t('顯示入口清單', 'Show the entries')}
-          onClick={() => setEntriesHidden(false)}
-        >
-          »
-        </button>
-      ) : (
-        <EntriesNav
-          comparing={comparing}
-          scope={scope}
-          affected={all.filter(each => each.kind === 'entry').length}
-          total={entries.length}
-          query={query}
-          items={items}
-          item={item}
-          empty={empty}
-          onScope={setScope}
-          onQuery={setQuery}
-          onChoose={choose}
-          onHide={() => setEntriesHidden(true)}
-        />
-      )}
+    <div className="fs-view" data-entries={entriesHidden || shared ? 'hidden' : undefined}>
+      {shared ? null : nav}
       {slice ? (
         <div className="fs-columns" data-projections-content="">
           <FlowColumn
@@ -132,6 +154,10 @@ export function FeatureSliceView(props: Props) {
             mark={mark}
             name={name}
             onReacher={id => {
+              if (props.onEntry) {
+                props.onEntry(id)
+                return
+              }
               setScope('all')
               setQuery('')
               choose(id)

@@ -98,6 +98,23 @@
   gap: var(--projections-space-3);
   min-width: 0;
 }
+/*
+ * In a narrow window (the 1024px floor, with the lists and the details beside it) three columns side by side would
+ * leave each a sliver: the flow then takes the width above, and the data and what is written share the row below,
+ * each column still scrolling on its own.
+ */
+.fs-view {
+  container-type: inline-size;
+}
+@container (max-width: 40rem) {
+  .fs-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .fs-columns > .fs-column:first-child {
+    grid-column: 1 / -1;
+  }
+}
 .fs-column {
   min-width: 0;
   min-height: 0;
@@ -150,8 +167,8 @@
 .fs-flow-item[data-change],
 .fs-assign[data-change],
 .fs-column-item[data-change] {
+  /* The start edge alone, as every changed row elsewhere: a fill on these rows read as selection. */
   border-inline-start-color: var(--pk-region-edge);
-  background-color: var(--pk-region-fill);
 }
 .fs-step[data-touched] .fs-name {
   font-weight: var(--projections-font-weight-semibold);
@@ -183,6 +200,8 @@
 }
 .fs-badge,
 .fs-operation {
+  /* An operation is the code's own name (Add, Remove): Mono, as every name from the code. */
+  font-family: var(--font-mono);
   padding: 0 var(--projections-space-1);
   border-radius: var(--projections-radius-sm);
   color: var(--pk-change-ink, var(--muted));
@@ -193,6 +212,10 @@
 }
 .fs-table-name {
   display: flex;
+  /* A table's name is one long identifier: it breaks where it must and its badge wraps under, inside the card. */
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
   gap: var(--projections-space-1);
   margin: 0 0 var(--projections-space-1);
   font-family: var(--font-mono);

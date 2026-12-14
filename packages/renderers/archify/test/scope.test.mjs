@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildArchitectureModel} from '../node_modules/.cache/test/architecture.js'
+import {buildArchitectureModel, childrenOf} from '../node_modules/.cache/test/architecture.js'
 import {buildDatabaseModel} from '../node_modules/.cache/test/database.js'
 import {buildModel} from '../node_modules/.cache/test/model.js'
 import {insideOf, keepingInScope, scopeCounts} from '../node_modules/.cache/test/scope.js'
@@ -46,6 +46,25 @@ test("a link to a type outside the scope moves the scope to the type's namespace
   assert.equal(moved.chosen, 'Mail', "the class diagram shows the scope's first type instead, its focus kept for going back")
 })
 
+test('a scope chosen on the change summary or the analysis opens in the architecture; other diagrams stay', () => {
+  const fromSummary = change(initialView(true), scoping(controllers))
+  assert.deepEqual([fromSummary.tab, fromSummary.scope], ['architecture', controllers])
+  const fromAnalysis = change({...initialView(false), tab: 'analysis'}, scoping(services))
+  assert.deepEqual([fromAnalysis.tab, fromAnalysis.scope], ['architecture', services])
+  assert.equal(change({...initialView(false), tab: 'class'}, scoping(services)).tab, 'class')
+})
+
+test('in a comparison each project and namespace counts how many of its types changed', () => {
+  const namespaces = childrenOf(models.structure, {level: 'project', project: web}, false)
+  assert.deepEqual(
+    namespaces.map(each => [each.label, each.types, each.changedTypes]),
+    [
+      ['Web.Controllers', 1, 0],
+      ['Web.Services', 2, 1],
+    ],
+  )
+})
+
 test('back returns to the last place and forward to the one gone back from; a new place clears the way forward', () => {
   const start = initialView(false)
   const first = change(start, scoping(controllers))
@@ -57,4 +76,22 @@ test('back returns to the last place and forward to the one gone back from; a ne
   const elsewhere = change(viewReducer(forward, {type: 'back'}), scoping({level: 'projects'}))
   assert.equal(elsewhere.future.length, 0)
   assert.equal(viewReducer(elsewhere, {type: 'forward'}), elsewhere)
+})
+
+test('going back to the analysis returns to the finding it left', () => {
+  const shown = change({...initialView(false), tab: 'analysis'}, () => ({finding: 'cycle\nnamespace\nOne'}))
+  const left = change(shown, scoping(controllers))
+  assert.equal(left.tab, 'architecture')
+  const back = viewReducer(left, {type: 'back'})
+  assert.deepEqual([back.tab, back.finding], ['analysis', 'cycle\nnamespace\nOne'])
+})
+
+test('the entry views share their entry, and choosing another is a step back returns from, in the slices as elsewhere', () => {
+  const first = change({...initialView(false), tab: 'slices'}, () => ({entryChosen: 'one'}))
+  const second = change(first, () => ({entryChosen: 'two'}))
+  assert.equal(second.history.length, first.history.length + 1)
+  const back = viewReducer(second, {type: 'back'})
+  assert.deepEqual([back.tab, back.entryChosen], ['slices', 'one'])
+  const switched = change(second, () => ({tab: 'dataflow'}))
+  assert.equal(switched.entryChosen, 'two', 'switching views keeps the entry')
 })

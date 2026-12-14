@@ -14,14 +14,13 @@
   font-weight: var(--projections-font-weight-semibold);
   cursor: pointer;
 }
-.ad-tree > ul {
+.ad-tree-items {
   max-height: min(40vh, 24rem);
   overflow: auto;
 }
-.ad-tree ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* With no list under it (the architecture's, whose children the tree already holds), the tree takes the column. */
+.ad-side:not(:has(> .ad-types)) .ad-tree-items {
+  max-height: none;
 }
 .ad-tree-row {
   display: flex;
@@ -32,8 +31,20 @@
 .ad-tree-row:hover {
   background: var(--hover);
 }
+/* The scope's row: selected as a list row is, its fill and an accent edge, drawn inside it so the row keeps its size. */
 .ad-tree-row[data-current] {
   background: var(--accent-soft);
+  box-shadow: inset 0 0 0 var(--projections-border-width) var(--accent);
+}
+/*
+ * The tree is one tab stop, its rows the items (tree-keys.ts). A row with keyboard focus rings inside its own edge,
+ * where the tree's scrolling list can't clip it, rather than around the row and every row it holds.
+ */
+.pk .ad-tree [role='treeitem']:focus-visible {
+  outline: none;
+}
+.pk .ad-tree [role='treeitem']:focus-visible > .ad-tree-row {
+  box-shadow: inset 0 0 0 var(--projections-focus-ring-width) var(--focus);
 }
 .ad-tree-toggle {
   flex: none;
@@ -57,6 +68,10 @@
   padding: var(--projections-space-1) 0;
   cursor: pointer;
 }
+/* A project's or namespace's name is code, as everywhere in the view; all projects is a label. */
+.ad-tree-name:not(.ad-tree-root) {
+  font-family: var(--font-mono);
+}
 .ad-tree-name[aria-current='location'] {
   font-weight: var(--projections-font-weight-semibold);
 }
@@ -64,6 +79,10 @@
   flex: none;
   color: var(--muted);
   padding-inline-end: var(--projections-space-1);
+}
+/* The change count follows it at the row's gap; the row's end padding moves to the change count. */
+.ad-tree-count:has(+ .ad-tree-changed) {
+  padding-inline-end: 0;
 }
 /* A project's language beside its name. */
 .ad-tree-language {
@@ -83,6 +102,12 @@
   cursor: pointer;
 }
 .ad-detail-name .ad-detail-kind {
-  font-family: var(--font-sans, inherit);
+  font-family: var(--projections-font-family);
   font-weight: normal;
+}
+/* In a comparison, how many of what a row counts changed, after its count, in the change's hue (see `Changed`). */
+.ad-tree-changed {
+  flex: none;
+  color: var(--pk-change-strong);
+  padding-inline-end: var(--projections-space-1);
 }

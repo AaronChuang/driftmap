@@ -6,6 +6,7 @@ import {buildArchitectureModel, type ArchitectureModel} from './architecture.js'
 import {buildDatabaseModel, type DatabaseModel} from './database.js'
 import {movementsOf, type Movement} from './dataflow.js'
 import {buildModel, type Model} from './model.js'
+import {pairEntries} from './entry-changes.js'
 import {buildSequenceModel, type SequenceModel} from './sequence.js'
 import {rowsOf} from './view-rows.js'
 
@@ -25,7 +26,11 @@ export function useModels(model: RendererProps<typeof accepts>['model'], compari
     [model],
   )
   const code = useMemo(() => buildModel(rows.entities, rows.relationships), [rows])
-  const flows = useMemo(() => buildSequenceModel(rows.entities, rows.relationships, comparing), [rows, comparing])
+  // An entry whose signature changed is one entry modified, not one removed and one added (entry-changes.ts).
+  const flows = useMemo(() => {
+    const built = buildSequenceModel(rows.entities, rows.relationships, comparing)
+    return comparing ? {...built, entries: pairEntries(built.entries)} : built
+  }, [rows, comparing])
   const database = useMemo(() => buildDatabaseModel(rows.entities, rows.relationships), [rows])
   const movements = useMemo(() => movementsOf(rows.relationships), [rows])
   const structure = useMemo(() => buildArchitectureModel(rows.entities, rows.relationships), [rows])

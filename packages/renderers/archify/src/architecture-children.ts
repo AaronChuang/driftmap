@@ -9,6 +9,8 @@ export interface Child {
   /** Its project, for a namespace; its kind, for a type. */
   detail: string
   types: number
+  /** How many of its types changed, in a comparison. */
+  changedTypes: number
   changed: boolean
   drill: Drill
 }
@@ -23,6 +25,7 @@ export function childrenOf(model: ArchitectureModel, scope: Scope, comparing: bo
     const known = children.get(key)
     if (known) {
       known.types++
+      known.changedTypes += Number(info.changed)
       known.changed ||= info.changed
       continue
     }
@@ -32,6 +35,7 @@ export function childrenOf(model: ArchitectureModel, scope: Scope, comparing: bo
       label: described.label,
       detail: childDetail(scope, described.sublabel, info),
       types: 1,
+      changedTypes: Number(info.changed),
       changed: info.changed,
       drill: described.drill ?? {type},
     })

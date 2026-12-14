@@ -4,11 +4,9 @@ import {childrenOf, type ArchitectureModel, type Drill, type FoldedPart, type Sc
 import {drawArchitecture, drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
 import {cardHolding} from './architecture-scope.js'
 import {architectureLines, Legend} from './legend.js'
-import {ListHeading} from './list-heading.js'
-import {Name} from './name.js'
 import {DiagramPane} from './pane.js'
 import {Notes, type Cards, type PaneCommon} from './view-shared.js'
-import {filtered, filtering, following, type Change, type ViewState} from './view-state.js'
+import {filtered, following, type Change, type ViewState} from './view-state.js'
 import {t} from './words.js'
 
 export function useArchitectureTab(structure: ArchitectureModel, comparing: boolean, state: ViewState) {
@@ -67,7 +65,11 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
   const marked = drawn && state.marked ? cardHolding(structure, scope, drawn.keys, state.marked) : undefined
   // Another focus redraws the same view: the reader's zoom and place stay.
   const view = drawingKey(scope, comparing, undefined)
-  return {children, changed, listed, drawn, drawing, types, focusOn, view, marked}
+  // The project or namespace picked, for the details: the card drawn for the focus, if it stands for a scope.
+  const focusCard = drawn && focused !== undefined ? [...drawn.keys].find(([, key]) => key === focused)?.[0] : undefined
+  const focusDrill = focusCard === undefined ? undefined : drawn?.drill.get(focusCard)
+  const component = focusDrill && 'scope' in focusDrill ? focusDrill.scope : undefined
+  return {children, changed, listed, drawn, drawing, types, focusOn, view, marked, component}
 }
 
 export type ArchitectureTab = ReturnType<typeof useArchitectureTab>
@@ -77,59 +79,6 @@ export function levelWords(scope: Scope): string {
   if (scope.level === 'projects') return t('專案', 'projects')
   if (scope.level === 'project') return t('命名空間', 'namespaces')
   return t('型別', 'types')
-}
-
-/** The projects, namespaces or types the scope holds. */
-export function ArchitectureList({
-  tab,
-  comparing,
-  state,
-  go,
-}: {
-  tab: ArchitectureTab
-  comparing: boolean
-  state: ViewState
-  go: (change: Change) => void
-}) {
-  const level = levelWords(state.scope)
-  return (
-    <nav className="ad-types" aria-label={level}>
-      <ListHeading
-        comparing={comparing}
-        changed={tab.changed}
-        total={tab.children.length}
-        noun={level}
-        scope={state.children.scope}
-        setScope={scope => go(filtering('children', {scope}))}
-        query={state.children.query}
-        setQuery={query => go(filtering('children', {query}))}
-      />
-      <ul>
-        {tab.listed.map(child => (
-          <li key={child.key}>
-            <button
-              type="button"
-              className="ad-type"
-              data-change={comparing && child.changed ? 'modified' : undefined}
-              onClick={() => go(following(child.drill))}
-            >
-              <span className="ad-type-name" title={child.label}>
-                <Name text={child.label} />
-              </span>
-              <span className="ad-type-place" title={child.detail}>
-                {[
-                  state.scope.level === 'namespace' ? child.detail : t(`${child.types} 個型別`, `${child.types} types`),
-                  'type' in child.drill ? t('在類別圖查看', 'View in the class diagram') : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  )
 }
 
 /** A component's whole name and where it is: a type's, a namespace's or a project's. */
@@ -159,6 +108,10 @@ export function ArchitecturePane({
   const level = levelWords(state.scope)
   return (
     <DiagramPane
+      // Read at a size its names and counts stay legible; the whole picture is a choice away (整張圖).
+      fit="width"
+      // Every project at once opens whole, the system's shape at a glance; a project or namespace at a readable size.
+      opens={state.scope.level === 'projects' ? 'whole' : 'fit'}
       rendered={drawn.rendered}
       edges={drawn.diagram.connections}
       view={tab.view}

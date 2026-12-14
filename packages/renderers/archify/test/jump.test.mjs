@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {found, jumpItems} from '../node_modules/.cache/test/jump.js'
+import {found, jumpItems, recentOf} from '../node_modules/.cache/test/jump.js'
 
 const web = 'src/Web/Web.csproj'
 const type = (id, label, changed = false) => [id, {id, label, changed}]
@@ -52,4 +52,25 @@ test("namespaces and projects are found too, and a comparison's changed items st
     ['IamAccountService', 'IamAccounts', 'Web', 'Web.Services'],
   )
   assert.deepEqual(found(items, '', false), [])
+})
+
+test('with nothing typed, the box offers the places just visited, the latest first, then in a comparison what changed', () => {
+  const visited = [
+    {kind: 'type', id: 'A', label: 'A', detail: '', changed: false},
+    {kind: 'type', id: 'B', label: 'B', detail: '', changed: true},
+    {kind: 'table', id: 'T', label: 'T', detail: '', changed: false},
+  ]
+  const recent = recentOf([
+    {chosen: 'A', entryChosen: null, tableChosen: undefined, picked: null},
+    {chosen: null, entryChosen: null, tableChosen: 'T', picked: 'T'},
+  ])
+  assert.deepEqual(recent, ['T', 'A'])
+  assert.deepEqual(
+    found(visited, '', true, recent).map(item => item.id),
+    ['T', 'A', 'B'],
+  )
+  assert.deepEqual(
+    found(visited, '', false, []).map(item => item.id),
+    [],
+  )
 })

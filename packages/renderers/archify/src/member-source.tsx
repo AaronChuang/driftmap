@@ -146,5 +146,6 @@ function sourceNotice(located: boolean, current: Text | null): string {
     )
   }
   if (!current) return t('讀取程式碼中…', 'Reading the code…')
-  return t(`讀不到程式碼：${current.error ?? ''}`, `The code couldn't be read: ${current.error ?? ''}`)
+  // The host's own words follow, quoted as its message: they may be in another language than the view.
+  return t(`讀不到程式碼。主程式回報：「${current.error ?? ''}」`, `The code couldn't be read. The host said: "${current.error ?? ''}"`)
 }

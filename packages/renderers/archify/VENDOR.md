@@ -39,6 +39,9 @@ only that uses), `renderers/shared/node-card-style.mjs`, `renderers/shared`,
 - `renderers/erd/render-erd.d.mts`: added, the types of `compileErd`.
 - `renderers/dataflow/dataflow-compiler.d.mts`: added, the types of
   `compileDataflow`.
+- `renderers/dataflow/dataflow-svg.mjs`: a stage's heading is fitted from 10
+  down to 8, the sizes of the card names under it, rather than 9 down to 7,
+  which read at about 7px at the view's readable scale.
 
 Each modified file starts with a comment saying so. Every other file is as
 Archify ships it: `.oxfmtrc.json` leaves `vendor/` unformatted, so a format run

@@ -4,7 +4,7 @@ import {changeWords} from './detail-words.js'
 import {placeOf as placeIn, type Type} from './model.js'
 import {Name} from './name.js'
 import type {Entry} from './sequence.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
 
 export const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
 
@@ -12,7 +12,7 @@ export const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', b
 export function changeNote(type: Type): string | undefined {
   if (type.status === 'added' || type.status === 'removed') return changeWords()[type.status]
   const count = type.members.filter(member => member.status !== 'unchanged').length
-  return count ? t(`${count} 個成員有變更`, `${count} members changed`) : undefined
+  return count ? t(`${count} 個成員有變更`, `${nounCount(count, 'member')} changed`) : undefined
 }
 
 /** Where a type is: the last part of its project or file. */

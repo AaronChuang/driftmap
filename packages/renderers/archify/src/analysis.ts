@@ -2,7 +2,9 @@
 // with a path around each, and the sizes and couplings that say where code grew too large or too tangled; in a
 // comparison, what the change added to them.
 import {analysisLimit, grownCallsMin, grownLinesMin, longMethodLines} from './constants.js'
-import {linksOf, type AnalysisSource, type Level} from './analysis-links.js'
+import {changeOf, type ChangeMetrics} from './analysis-change.js'
+import {levels, linksOf, type AnalysisSource, type Level} from './analysis-links.js'
+import {hubsOf, modulesOf, type ModuleMetric} from './analysis-modules.js'
 import {cyclesOf, graphOf, type Cycle, type Link, type Side} from './cycles.js'
 import type {Type} from './model-types.js'
 import {declaredOf} from './source.js'
@@ -38,35 +40,81 @@ export interface TypeMetric {
   fanIn: number
 }
 
-/** A namespace's coupling: the namespaces that depend on it (Ca), those it depends on (Ce), and Ce / (Ca + Ce). */
-export interface NamespaceMetric {
-  key: string
-  ca: number
-  ce: number
-  instability: number
+/**
+ * A cycle a comparison changed: one the after has and no cycle of the before shares a member with (`added`), one whose
+ * set changed (`modified`, with the before's cycle it shares the most members with), or one the before had and no
+ * cycle of the after shares a member with (`removed`: its cycle is the before's).
+ */
+export interface CycleChange {
+  level: Level
+  status: 'added' | 'modified' | 'removed'
+  cycle: Cycle
+  before?: Cycle | undefined
 }
 
 export interface Analysis {
   cycles: Record<Level, Cycle[]>
-  /** In a comparison: cycles the after has and the before hadn't (or that grew), and those it no longer has. */
-  introduced?: Record<Level, Cycle[]> | undefined
-  resolved?: Record<Level, Cycle[]> | undefined
+  /** In a comparison: the cycles it added, changed and removed, level by level. */
+  cycleChanges?: CycleChange[] | undefined
   /** The longest methods, those calling the most, and in a comparison those that grew. */
   longest: MethodMetric[]
   busiest: MethodMetric[]
   grown?: MethodMetric[] | undefined
-  /** How many methods there are, and how many reach `longMethodLines`. */
-  methods: {count: number; long: number}
+  /** How many methods there are, how many have a line count (an extractor that locates them), and how many reach `longMethodLines`. */
+  methods: {count: number; measured: number; long: number}
   largest: TypeMetric[]
   dependent: TypeMetric[]
   depended: TypeMetric[]
-  namespaces: NamespaceMetric[]
-  /** In a comparison: dependencies between namespaces the after has and the before hadn't. */
+  /** Every namespace as a module: its couplings, its reach and its size; and the hubs among them. */
+  modules: ModuleMetric[]
+  hubs: ModuleMetric[]
+  /** The types nothing in the model reaches: possibly unused. */
+  unused: string[]
+  /** How many dependencies between namespaces there are, in the revision shown (a comparison's after). */
+  dependencies: number
+  /** In a comparison: dependencies between namespaces the after has and the before hadn't, and the other way round. */
   newDependencies?: Link[] | undefined
+  droppedDependencies?: Link[] | undefined
+  /** In a comparison: how much it changed, how far, what it reaches, and the interfaces it changed. */
+  change?: ChangeMetrics | undefined
 }
 
 /** A cycle's set, as the key its before and after are matched by. */
 const setKey = (cycle: Cycle) => cycle.members.join('\n')
+
+/** The cycle of `others` sharing the most members with `cycle`, if any shares one. */
+function counterpart(cycle: Cycle, others: readonly Cycle[]): Cycle | undefined {
+  const members = new Set(cycle.members)
+  const [best] = others
+    .map(other => ({other, shared: other.members.filter(member => members.has(member)).length}))
+    .filter(each => each.shared > 0)
+    .toSorted((a, b) => b.shared - a.shared)
+  return best?.other
+}
+
+/**
+ * The cycles a comparison changed at one level, matched by their sets: a set in both is unchanged, one in the after
+ * only is a changed cycle when a cycle of the before shares a member with it, else new; one in the before only that no
+ * cycle of the after shares a member with is gone (one that does is told by the after's changed cycle).
+ */
+function cycleChangesOf(level: Level, before: readonly Cycle[], after: readonly Cycle[]): CycleChange[] {
+  const keysBefore = new Set(before.map(setKey))
+  const keysAfter = new Set(after.map(setKey))
+  const changed = after
+    .filter(cycle => !keysBefore.has(setKey(cycle)))
+    .map((cycle): CycleChange => {
+      const was = counterpart(cycle, before)
+      return was ? {level, status: 'modified', cycle, before: was} : {level, status: 'added', cycle}
+    })
+  const removed = before
+    .filter(cycle => !keysAfter.has(setKey(cycle)) && !counterpart(cycle, after))
+    .map((cycle): CycleChange => ({level, status: 'removed', cycle}))
+  return [...changed, ...removed]
+}
+
+/** Each distinct dependency of `links` once, by its two ends. */
+const distinct = (links: readonly Link[]) =>
+  links.filter((link, index, all) => all.findIndex(other => other.from === link.from && other.to === link.to) === index)
 
 /** The lines a declaration spans, when its evidence says. */
 function linesOf(evidence: unknown): number | undefined {
@@ -102,6 +150,24 @@ function methodsOf(types: Iterable<Type>, calls: AnalysisSource['calls'], compar
   )
 }
 
+/**
+ * A method whose signature changed reads as one removed and one added, its id holding its parameters: an added one
+ * with a removed one of the same name in the same type is that method re-signed, measured against the one it replaced.
+ */
+function pairResigned(methods: readonly MethodMetric[], code: AnalysisSource['code']): MethodMetric[] {
+  const labelOf = (method: MethodMetric) => code.types.get(method.owner)?.members.find(each => each.id === method.id)?.label
+  const keyOf = (method: MethodMetric) => `${method.owner}\n${labelOf(method) ?? method.id}`
+  const removed = new Map(methods.filter(each => each.status === 'removed').map(each => [keyOf(each), each]))
+  const replaced = new Set<MethodMetric>()
+  const paired = methods.map(method => {
+    const before = method.status === 'added' ? removed.get(keyOf(method)) : undefined
+    if (!before || replaced.has(before)) return method
+    replaced.add(before)
+    return {...method, status: 'resigned', linesBefore: before.linesBefore, callsBefore: before.callsBefore}
+  })
+  return paired.filter(method => !replaced.has(method))
+}
+
 /** Whether a method grew enough to be told: longer or calling more by the thresholds, or new and already long. */
 function grew(method: MethodMetric): boolean {
   if (method.status === 'removed') return false
@@ -114,10 +180,12 @@ function grew(method: MethodMetric): boolean {
 /** The growth a method is ranked by: its lines added, else its own lines when it is new. */
 const growth = (method: MethodMetric) => (method.status === 'added' ? (method.lines ?? 0) : (method.lines ?? 0) - (method.linesBefore ?? 0))
 
-/** The first `analysisLimit` of `items` by `score`, highest first, those scoring nothing left out. */
-const top = <T>(items: readonly T[], score: (item: T) => number) =>
+/** The first `analysisLimit` of `items` by `score`, highest first (ties by `tie`), those scoring nothing left out. */
+const top = <T>(items: readonly T[], score: (item: T) => number, tie: (item: T) => number = () => 0) =>
   items
     .filter(item => score(item) > 0)
+    // Sorting is stable: by the tie first, then by the score, the tie orders what scores the same.
+    .toSorted((a, b) => tie(b) - tie(a))
     .toSorted((a, b) => score(b) - score(a))
     .slice(0, analysisLimit)
 
@@ -135,20 +203,6 @@ function typesOf(code: AnalysisSource['code']): TypeMetric[] {
     .map(type => ({id: type.id, members: type.members.length, fanOut: out.get(type.id)?.size ?? 0, fanIn: into.get(type.id)?.size ?? 0}))
 }
 
-/** Each namespace's afferent and efferent couplings and its instability, the most unstable of the depended-on first. */
-function namespacesOf(links: readonly Link[]): NamespaceMetric[] {
-  const graph = graphOf(links, 'after')
-  const into = new Map<string, number>()
-  for (const targets of graph.values()) for (const to of targets) into.set(to, (into.get(to) ?? 0) + 1)
-  return [...graph.keys()]
-    .map(key => {
-      const ce = graph.get(key)?.size ?? 0
-      const ca = into.get(key) ?? 0
-      return {key, ca, ce, instability: ca + ce ? ce / (ca + ce) : 0}
-    })
-    .toSorted((a, b) => b.ca * b.instability - a.ca * a.instability || b.ca - a.ca)
-}
-
 /** The analysis of a code model, ordered by `order` where names tie; in a comparison, what the change added. */
 export function analyze(source: AnalysisSource, comparing: boolean, order: (a: string, b: string) => number): Analysis {
   const links = linksOf(source)
@@ -157,37 +211,43 @@ export function analyze(source: AnalysisSource, comparing: boolean, order: (a: s
   const methods = methodsOf(source.code.types.values(), source.calls, comparing)
   const current = methods.filter(method => method.status !== 'removed')
   const types = typesOf(source.code)
+  const shown = graphOf(links.namespace, comparing ? 'after' : 'now')
+  const modules = modulesOf(source, shown)
   const analysis: Analysis = {
     cycles,
     longest: top(current, method => method.lines ?? 0),
-    busiest: top(current, method => method.calls),
-    methods: {count: current.length, long: current.filter(method => (method.lines ?? 0) >= longMethodLines).length},
+    // Methods calling as many: the longer first, as the longest are ranked.
+    busiest: top(
+      current,
+      method => method.calls,
+      method => method.lines ?? 0,
+    ),
+    methods: {
+      count: current.length,
+      measured: current.filter(method => method.lines !== undefined).length,
+      long: current.filter(method => (method.lines ?? 0) >= longMethodLines).length,
+    },
     largest: top(types, type => type.members),
     dependent: top(types, type => type.fanOut),
     depended: top(types, type => type.fanIn),
-    namespaces: namespacesOf(links.namespace).slice(0, analysisLimit),
+    modules,
+    hubs: hubsOf(modules),
+    unused: [...(source.code.unusedTypes ?? [])],
+    dependencies: [...shown.values()].reduce((sum, targets) => sum + targets.size, 0),
   }
   if (!comparing) return analysis
   const before = at('before')
-  const differ = (one: Record<Level, Cycle[]>, other: Record<Level, Cycle[]>) =>
-    byLevel(level => {
-      const known = new Set(other[level].map(setKey))
-      return one[level].filter(cycle => !known.has(setKey(cycle)))
-    })
   const existed = graphOf(links.namespace, 'before')
+  const remains = graphOf(links.namespace, 'after')
   return {
     ...analysis,
-    introduced: differ(cycles, before),
-    resolved: differ(before, cycles),
-    grown: methods
+    change: changeOf(source, shown, source.tables),
+    cycleChanges: levels.flatMap(level => cycleChangesOf(level, before[level], cycles[level])),
+    grown: pairResigned(methods, source.code)
       .filter(grew)
       .toSorted((a, b) => growth(b) - growth(a))
       .slice(0, analysisLimit),
-    newDependencies: links.namespace.filter(
-      (link, index, all) =>
-        link.status !== 'removed' &&
-        !existed.get(link.from)?.has(link.to) &&
-        all.findIndex(other => other.from === link.from && other.to === link.to) === index,
-    ),
+    newDependencies: distinct(links.namespace.filter(link => link.status !== 'removed' && !existed.get(link.from)?.has(link.to))),
+    droppedDependencies: distinct(links.namespace.filter(link => link.status !== 'added' && !remains.get(link.from)?.has(link.to))),
   }
 }

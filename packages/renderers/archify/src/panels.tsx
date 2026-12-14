@@ -1,6 +1,6 @@
-import {useEffect, useRef, useState, type PointerEvent} from 'react'
+import {useEffect, useRef, useState, useSyncExternalStore, type PointerEvent} from 'react'
 import {fieldAt, numberOf} from './fields.js'
-import {panelLimits, panelWidths, resizeStep, resizeStepLarge} from './constants.js'
+import {narrowPanelWidths, narrowWindow, panelLimits, panelWidths, resizeStep, resizeStepLarge} from './constants.js'
 import {t} from './words.js'
 
 /** A side panel's width in pixels and whether the reader hid it. */
@@ -129,5 +129,36 @@ export function Reveal({label, edge, onShow}: {label: string; edge: 'start' | 'e
         <span className="ad-reveal-label">{label}</span>
       </button>
     </div>
+  )
+}
+
+/**
+ * The panels as a narrow window lays them out: a panel the reader left at its default width takes its narrower one,
+ * so at the 1024px floor the diagram between them isn't squeezed to a third of the window. A width set by dragging stays.
+ */
+export function fittedPanels(panels: Panels, narrow: boolean): Panels {
+  if (!narrow) return panels
+  const fitted = (panel: Panel, wide: number, slim: number): Panel => (panel.width === wide ? {...panel, width: slim} : panel)
+  return {
+    side: fitted(panels.side, panelWidths.side, narrowPanelWidths.side),
+    detail: fitted(panels.detail, panelWidths.detail, narrowPanelWidths.detail),
+  }
+}
+
+/** The query for a window too narrow to give the details their column when they have nothing to show. */
+const narrowQuery = `(max-width: ${narrowWindow}px)`
+
+const subscribeNarrow = (onChange: () => void) => {
+  const media = globalThis.matchMedia(narrowQuery)
+  media.addEventListener('change', onChange)
+  return () => media.removeEventListener('change', onChange)
+}
+
+/** Whether the window is narrow: at most `narrowWindow` wide, the 1024px floor among them. */
+export function useNarrow(): boolean {
+  return useSyncExternalStore(
+    subscribeNarrow,
+    () => globalThis.matchMedia(narrowQuery).matches,
+    () => false,
   )
 }

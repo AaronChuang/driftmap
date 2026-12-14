@@ -12,7 +12,7 @@ import {
   minBoxWidth,
   sublabelCharWidth,
 } from './constants.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
 
 /** Where a box stands: above the inner ones (it calls in), inner, below (it is called), or with the stores. */
 export type Band = 'above' | 'inner' | 'below' | 'store'
@@ -25,7 +25,7 @@ export interface Placed {
 
 /** A component's box, wide enough for its name and its sublabel. */
 export function boxWidth(component: Component): number {
-  const sublabel = component.sublabel ?? (component.size ? t(`${component.size} 個型別`, `${component.size} types`) : '')
+  const sublabel = component.sublabel ?? (component.size ? t(`${component.size} 個型別`, nounCount(component.size, 'type')) : '')
   return Math.max(
     minBoxWidth,
     Math.ceil(Math.max(component.label.length * labelCharWidth, sublabel.length * sublabelCharWidth) + boxPadding),

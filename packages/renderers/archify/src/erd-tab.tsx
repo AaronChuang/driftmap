@@ -7,12 +7,27 @@ import {Name} from './name.js'
 import {DiagramPane} from './pane.js'
 import {cardIn, itemChange, type PaneCommon} from './view-shared.js'
 import {filtered, filtering, picking, type Change, type ViewState} from './view-state.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
+import {groupBy, GroupTree, type TreeGroup} from './group-tree.js'
 
 /** The table the ERD centres on: the one chosen, else (until one is) the first changed table in a comparison; null for every table. */
 function focusOf(database: DatabaseModel, tables: readonly Table[], chosen: string | null | undefined, anyChanged: boolean): string | null {
-  if (chosen === undefined) return anyChanged ? (tables.find(table => table.changed)?.id ?? null) : null
+  if (chosen === undefined) return anyChanged ? (tables.find(table => table.changed)?.id ?? null) : busiest(database, tables)
   return chosen && database.tables.has(chosen) ? chosen : null
+}
+
+/**
+ * The table the most foreign keys run to or from, where a single revision's ERD opens: its neighbourhood drawn at a
+ * readable size says more than every table at a size none can be read at, which stays a choice away.
+ */
+function busiest(database: DatabaseModel, tables: readonly Table[]): string | null {
+  const links = new Map<string, number>()
+  for (const {from, to} of database.relations) {
+    links.set(from, (links.get(from) ?? 0) + 1)
+    links.set(to, (links.get(to) ?? 0) + 1)
+  }
+  const [best] = tables.filter(table => links.has(table.id)).toSorted((a, b) => (links.get(b.id) ?? 0) - (links.get(a.id) ?? 0))
+  return best?.id ?? null
 }
 
 /** The database narrowed to `ids` and the foreign keys between them; all of it without `ids`. */
@@ -56,16 +71,21 @@ export function useErdTab(database: DatabaseModel, comparing: boolean, state: Vi
 
 export type ErdTab = ReturnType<typeof useErdTab>
 
+/** The tables by the ORM context they belong to, each context's in the order their names sort. */
+function tableGroups(tables: readonly Table[]): TreeGroup<Table>[] {
+  return groupBy(
+    tables,
+    table => table.context,
+    context => context.replace(/DbContext$/u, '') || t('（無 context）', '(no context)'),
+    'c>',
+    mine => ({items: mine.toSorted((a, b) => a.label.localeCompare(b.label)), groups: []}),
+  )
+}
+
 /** Every table, or the tables to centre the ERD on. */
 export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: boolean; state: ViewState; go: (change: Change) => void}) {
   return (
     <nav className="ad-types" aria-label={t('資料表', 'Tables')}>
-      <button type="button" className="ad-type" aria-pressed={tab.focus === null} onClick={() => go(() => ({tableChosen: null}))}>
-        <span className="ad-type-name">{tab.whole ? t('全部資料表', 'All tables') : t('這個範圍的資料表', "This scope's tables")}</span>
-        <span className="ad-type-place">
-          {comparing ? t('只列鍵欄位與有變更的欄位', 'Key and changed columns only') : t('只列鍵欄位', 'Key columns only')}
-        </span>
-      </button>
       <ListHeading
         comparing={comparing}
         changed={tab.changed}
@@ -75,30 +95,47 @@ export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: 
         setScope={scope => go(filtering('tables', {scope}))}
         query={state.tables.query}
         setQuery={query => go(filtering('tables', {query}))}
-      />
+      >
+        {/* Every table at once is a way to draw the ERD, not one of the tables: a switch over the list, as a filter is. */}
+        <button
+          type="button"
+          className="ad-unused-filter"
+          aria-pressed={tab.focus === null}
+          onClick={() => go(() => ({tableChosen: null}))}
+        >
+          <span>
+            {tab.whole ? t('畫出全部資料表', 'Draw every table') : t('畫出這個範圍的資料表', "Draw this scope's tables")}
+            <span className="ad-filter-note">
+              {comparing
+                ? t('（只列鍵欄位與有變更的欄位）', ' (key and changed columns only)')
+                : t('（只列鍵欄位）', ' (key columns only)')}
+            </span>
+          </span>
+        </button>
+      </ListHeading>
       {tab.listed.length ? (
-        <ul>
-          {tab.listed.map(each => (
-            <li key={each.id}>
-              <button
-                type="button"
-                className="ad-type"
-                aria-pressed={each.id === tab.focus}
-                data-change={itemChange(comparing, each)}
-                onClick={() => go(current => ({tableChosen: each.id, ...picking(each.id)(current)}))}
-              >
-                <span className="ad-type-name" title={each.label}>
-                  <Name text={each.label} />
+        <GroupTree
+          groups={tableGroups(tab.listed)}
+          items={{
+            key: table => table.id,
+            changed: table => table.changed,
+            row: table => (
+              <>
+                <Name text={table.label} />
+                <span className="ad-entry-route" data-change={itemChange(comparing, table)}>
+                  {t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column'))}
                 </span>
-                <span className="ad-type-place">
-                  {[each.context.replace(/DbContext$/u, ''), t(`${each.columns.length} 個欄位`, `${each.columns.length} columns`)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+              </>
+            ),
+            title: table => `${table.label} · ${table.context}`,
+            choose: table => go(current => ({tableChosen: table.id, ...picking(table.id)(current)})),
+            count: n => t(`${n} 張資料表`, nounCount(n, 'table')),
+          }}
+          chosen={tab.focus}
+          comparing={comparing}
+          searching={state.tables.query.trim() !== ''}
+          label={t('資料表', 'Tables')}
+        />
       ) : (
         <p className="ad-none">
           {tab.tables.length
@@ -117,6 +154,8 @@ export function ErdPane({tab, go, cards}: {tab: ErdTab; go: (change: Change) => 
   const rest = drawn.drawn?.rest ?? 0
   return (
     <DiagramPane
+      // A table's neighbourhood is read at a legible size, centred on it; every table at once is an overview, whole.
+      fit={tab.focus === null ? 'whole' : 'width'}
       rendered={drawn.rendered}
       edges={drawn.drawn?.diagram.relationships ?? []}
       centre={tab.focus && drawn.drawn ? cardIn(tab.tableOf, tab.focus) : undefined}

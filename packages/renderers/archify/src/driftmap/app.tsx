@@ -69,11 +69,18 @@ function progressWords(shown: Shown): string {
   )
 }
 
-/** The way back to the repositories, which the app answers (`driftmap://start`). */
+/**
+ * The way back to the repositories, which the app answers (`driftmap://start`). It leaves the repository, so it is a
+ * word rather than an arrow, set apart from the view's back and forward steps beside it, which only move within it.
+ */
 function Back() {
   return (
-    <a className="dm-back" href="driftmap://start" title={t('回到專案清單', 'Back to the repositories')}>
-      ← {t('專案', 'Repositories')}
+    <a
+      className="dm-back"
+      href="driftmap://start"
+      title={t('離開這個專案，回到專案清單', 'Leave this repository for the list of repositories')}
+    >
+      {t('專案清單', 'Repositories')}
     </a>
   )
 }

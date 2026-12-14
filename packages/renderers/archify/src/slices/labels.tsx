@@ -6,8 +6,11 @@ import type {Node} from './slice.js'
 /** Inline styles with custom properties. */
 export type Style = CSSProperties & Record<`--${string}`, string | number>
 
-/** A status as a `data-change` value: none when unchanged. */
-export const changeOf = (status: string) => (status === 'unchanged' ? undefined : status)
+/** A status as a `data-change` value: none when unchanged; a re-signed member is a modified one. */
+export const changeOf = (status: string) => {
+  if (status === 'unchanged') return undefined
+  return status === 'resigned' ? 'modified' : status
+}
 
 /** An outside call's category in words. */
 export const categoryWords = (): Record<string, string> => ({http: 'HTTP', mail: t('郵件', 'Mail'), package: t('套件', 'Package')})
@@ -16,6 +19,7 @@ const statusWords = (): Record<string, string> => ({
   added: t('新增', 'Added'),
   removed: t('移除', 'Removed'),
   modified: t('修改', 'Modified'),
+  resigned: t('簽章改變', 'Re-signed'),
 })
 
 /** What an entry's note says when it reaches only shared changes. */
@@ -25,7 +29,7 @@ export const onlyShared = () => t('只走到共用變更', 'Reaches only shared 
 export function Badge({status}: {status: string}) {
   const word = statusWords()[status]
   return word ? (
-    <span className="fs-badge" data-change-hue={status}>
+    <span className="fs-badge" data-change-hue={changeOf(status)}>
       {word}
     </span>
   ) : null

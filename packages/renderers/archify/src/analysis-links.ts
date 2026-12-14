@@ -1,6 +1,7 @@
 // The dependencies of each level the analysis finds cycles in: between projects, namespaces, types, entities and
 // methods, and the type relationships each dependency between projects or namespaces comes from.
 import type {Link} from './cycles.js'
+import type {TableLike} from './analysis-change.js'
 import type {Model, TypeEdge} from './model-types.js'
 
 /** Where a cycle is: between projects, namespaces, types, methods, or entities (types mapped to tables). */
@@ -10,12 +11,15 @@ export const levels: readonly Level[] = ['project', 'namespace', 'type', 'method
 
 /** Where each type is, and each method's calls, besides the code model's types and their relationships. */
 export interface AnalysisSource {
-  code: Pick<Model, 'types' | 'edges'>
+  /** The types and their relationships, and those nothing reaches (possibly unused), when the model says. */
+  code: Pick<Model, 'types' | 'edges'> & {unusedTypes?: ReadonlySet<string>}
   places: ReadonlyMap<string, {project: string; namespace: string}>
   calls: ReadonlyMap<string, readonly {to: string; kind: string; status: string}[]>
   owner: ReadonlyMap<string, string>
   /** The types mapped to tables, whose navigations to each other an ORM expects both ways. */
   entities: ReadonlySet<string>
+  /** The tables, whose changes a comparison's interface changes list. */
+  tables?: Iterable<TableLike>
 }
 
 /** A namespace's key: its project and namespace, which a namespace's name alone doesn't tell apart. */
@@ -49,11 +53,32 @@ function edgesOf(source: AnalysisSource, level: Level): {edge: TypeEdge; from: s
   })
 }
 
+/**
+ * Each level's relationships by the dependency they make (its two nodes), those a comparison removed left out: built
+ * once per source and level, so each step of every cycle is a lookup rather than a pass over every relationship.
+ */
+const viaIndex = new WeakMap<AnalysisSource, Map<Level, Map<string, TypeEdge[]>>>()
+
+function viaOfLevel(source: AnalysisSource, level: Level): Map<string, TypeEdge[]> {
+  const byLevel = viaIndex.get(source) ?? new Map<Level, Map<string, TypeEdge[]>>()
+  viaIndex.set(source, byLevel)
+  const built = byLevel.get(level)
+  if (built) return built
+  const index = new Map<string, TypeEdge[]>()
+  for (const {edge, from, to} of edgesOf(source, level)) {
+    if (edge.status === 'removed') continue
+    const key = namespaceKey(from, to)
+    const known = index.get(key)
+    if (known) known.push(edge)
+    else index.set(key, [edge])
+  }
+  byLevel.set(level, index)
+  return index
+}
+
 /** The type relationships a dependency between two nodes of `level` comes from, those a comparison removed left out. */
 export function viaOf(source: AnalysisSource, level: Level, from: string, to: string): TypeEdge[] {
-  return edgesOf(source, level)
-    .filter(each => each.from === from && each.to === to && each.edge.status !== 'removed')
-    .map(each => each.edge)
+  return viaOfLevel(source, level).get(namespaceKey(from, to)) ?? []
 }
 
 /** Each level's dependencies: methods' calls, types' relationships, and those between namespaces and projects. */

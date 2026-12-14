@@ -1,10 +1,13 @@
 /* The diagram pane: its toolbar, legend, zoom, scroller, floating names, card actions, minimap and routes. */
 .ad-diagram {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
   padding-block: var(--projections-space-2);
+  /* The zoom in its bar folds its extras by the diagram column's width, not the window's. */
+  container: diagram-view / inline-size;
 }
 .ad-toolbar {
   display: flex;
@@ -67,18 +70,6 @@
   border: 1px solid var(--border);
   border-radius: var(--projections-radius-sm);
 }
-/* The zoom controls float at the diagram's top end corner instead of taking a row above it. */
-.ad-float {
-  position: absolute;
-  z-index: 3;
-  inset-block-start: var(--projections-space-2);
-  inset-inline-end: var(--projections-space-3);
-  margin: 0;
-  padding: var(--projections-space-1);
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--projections-radius-sm);
-}
 .ad-legend {
   display: flex;
   flex-wrap: wrap;
@@ -125,7 +116,68 @@
 }
 .ad-zoom {
   display: flex;
+  align-items: center;
   gap: var(--projections-space-1);
+  /* At the bar's end, after the legend; the ⓘ follows it. */
+  margin-inline-start: auto;
+}
+.ad-zoom ~ .ad-hint {
+  margin-inline-start: 0;
+}
+/* A label never breaks inside itself: at the 1024px floor 「可讀大小」 would otherwise stack a character a line. */
+.ad-zoom button,
+.ad-zoom summary {
+  white-space: nowrap;
+}
+.ad-zoom-extra {
+  display: contents;
+}
+.ad-zoom-more {
+  position: relative;
+  display: none;
+}
+.ad-zoom-more > summary {
+  list-style: none;
+  padding: var(--projections-space-1) var(--projections-space-2);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+}
+.ad-zoom-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ad-zoom-more > summary:hover,
+.ad-zoom-more[open] > summary {
+  background: var(--hover);
+}
+.ad-zoom-more > div {
+  position: absolute;
+  z-index: 4;
+  inset-block-start: calc(100% + var(--projections-space-1));
+  inset-inline-end: 0;
+  display: grid;
+  gap: var(--projections-space-1);
+  padding: var(--projections-space-1);
+  background: var(--raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--projections-radius-sm);
+}
+/* In a view too narrow for the whole bar, the minimap and the export move behind …. */
+@container diagram-view (width < 36rem) {
+  .ad-zoom-extra {
+    display: none;
+  }
+  .ad-zoom-more {
+    display: block;
+  }
+}
+/* That part of the diagram lies outside the view, said quietly after the zoom's choices. */
+.ad-zoom-note {
+  padding-inline: var(--projections-space-1);
+  color: var(--muted);
+  white-space: nowrap;
 }
 .ad-scroll {
   flex: 1;
@@ -144,13 +196,32 @@
   cursor: pointer;
 }
 .ad-problems {
+  display: grid;
+  gap: var(--projections-space-2);
+  max-width: 40rem;
+  /* Clear of the zoom controls floating over the view's top. */
+  padding: calc(var(--projections-space-5) * 2) var(--projections-space-3) var(--projections-space-3);
   color: var(--muted);
+}
+.ad-problems p {
+  margin: 0;
+}
+.ad-problems-lead {
+  color: var(--text);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-problems summary {
+  cursor: pointer;
+}
+.ad-problems ul {
+  overflow-wrap: anywhere;
 }
 .ad-canvas,
 .ad-minimap-canvas {
   /* Archify's names for its palette, from the host's. */
   --text-muted: var(--muted);
-  --text-dim: var(--subtle);
+  /* Archify's dim text (a lane's heading, a line's note) is small; the subtle ink falls short of its contrast there. */
+  --text-dim: var(--muted);
   --mask: var(--raised);
   --grid: var(--border);
   --lane-fill: var(--canvas);
@@ -165,6 +236,15 @@
   --external-fill: var(--canvas);
   --panel-border: var(--border);
   cursor: default;
+}
+/*
+ * A lane, band or segment frame (`c-lane`: the data flow's stages, the ERD's context bands, a sequence's segments).
+ * Archify's own stylesheet styles only its wash and rule; without this an SVG rect fills black in either theme.
+ */
+.ad-canvas .c-lane,
+.ad-minimap-canvas .c-lane {
+  fill: var(--lane-fill);
+  stroke: var(--lane-stroke);
 }
 .ad-stage {
   /* A diagram smaller than the view sits in its middle; a larger one scrolls from its top left. */
@@ -351,4 +431,14 @@
   outline: 3px solid;
   outline-offset: 2px;
   border-radius: var(--projections-radius);
+}
+/*
+ * Archify's small text, legible on its own tints: a change badge on the card's Raised ground rather than an 18% wash
+ * of its hue (which left its 9-unit word near 4:1), and a column's type at full muted ink, not faded to 86%.
+ */
+.ad-canvas :is(.c-change-badge-added, .c-change-badge-modified, .c-change-badge-removed) {
+  fill: var(--raised);
+}
+.ad-canvas svg[data-erd-ui='cards'] .er-type {
+  opacity: 1;
 }

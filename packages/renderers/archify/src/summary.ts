@@ -1,6 +1,7 @@
 import type {ArchitectureModel} from './architecture.js'
 import type {DatabaseModel} from './database.js'
 import type {Model} from './model.js'
+import {byImpact, impactsOf, type Impact} from './entry-changes.js'
 import type {Entry, SequenceModel} from './sequence.js'
 
 /** How many of one kind of thing a comparison added, modified and removed, out of how many in either version. */
@@ -21,6 +22,8 @@ export interface Touched {
 export interface AffectedEntry {
   entry: Entry
   status: string
+  /** Its place in a review: what changed directly, how many changes its flow passes. */
+  impact?: Impact | undefined
 }
 
 /** What a comparison changed, layer by layer, and the entries whose flow reaches a change. */
@@ -77,8 +80,11 @@ export function summarize(code: Model, structure: ArchitectureModel, database: D
     }
   }
   const entries: ChangeSummary['entries'] = {http: [], background: [], ui: []}
-  for (const entry of flows.entries) {
-    if (entry.changed) entries[entry.kind].push({entry, status: flows.byId.get(entry.id)?.status ?? 'unchanged'})
+  // The riskiest first: removed, re-signed, added, changed directly, then those only passing through a change.
+  const impacts = impactsOf(code, flows, flows.entries)
+  for (const entry of flows.entries.filter(each => each.changed).toSorted(byImpact(impacts))) {
+    const status = entry.replaces ? 'modified' : (flows.byId.get(entry.id)?.status ?? 'unchanged')
+    entries[entry.kind].push({entry, status, impact: impacts.get(entry.id)})
   }
   return {
     projects: touched(structure.types, info => info.project),

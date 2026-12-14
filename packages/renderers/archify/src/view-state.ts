@@ -1,6 +1,7 @@
 // What the view shows and where the reader has been: the scope every diagram looks at, the diagram, what each diagram
 // centres on, the lists' filters and the type or table picked. A change that moves to another place leaves a step that
 // going back returns to; going back leaves one that going forward returns to.
+import type {AnalysisView} from './analysis-findings.js'
 import type {Drill, Scope} from './architecture.js'
 import {historyLimit} from './constants.js'
 
@@ -20,6 +21,10 @@ export interface Place {
   scope: Scope
   tableChosen: string | null | undefined
   picked: string | null
+  /** The analysis finding shown, kept with the place so going back to the analysis returns to it. */
+  finding: string | null
+  /** The analysis's view chosen in a comparison: what it changed, or how the project stands; none for the default. */
+  analysisView: AnalysisView | null
 }
 
 export interface ViewState {
@@ -50,6 +55,18 @@ export interface ViewState {
   /** ERD: the table it centres on, or every table (null); undefined until chosen. */
   tableChosen: string | null | undefined
   tables: ListFilter
+  /** The analysis finding shown; none shows its first. */
+  finding: string | null
+  /** The analysis's view chosen in a comparison; none shows what it changed. */
+  analysisView: AnalysisView | null
+  /** In a comparison, whether the entry list holds only the entries a change touched directly. */
+  entriesDirect: boolean
+  /** A namespace (by `namespaceKey`) the entry list is narrowed to the entries passing through; none for all. */
+  entriesThrough: string | null
+  /** In a comparison, the summary's queue items the reader opened (by `queueKey`), the last the latest. */
+  reviewed: readonly string[]
+  /** Whether the reader is stepping through that queue away from the summary, which a chip then says where they are in. */
+  reviewing: boolean
   /** The places before this one, the last most recent. */
   history: readonly Place[]
   /** The places gone back from, the last the nearest. */
@@ -85,6 +102,12 @@ export function initialView(comparing: boolean): ViewState {
     children: unfiltered,
     tableChosen: undefined,
     tables: unfiltered,
+    finding: null,
+    analysisView: null,
+    entriesDirect: false,
+    entriesThrough: null,
+    reviewed: [],
+    reviewing: false,
     history: [],
     future: [],
   }
@@ -97,12 +120,14 @@ export const placeOf = (state: ViewState): Place => ({
   scope: state.scope,
   tableChosen: state.tableChosen,
   picked: state.picked,
+  finding: state.finding,
+  analysisView: state.analysisView,
 })
 
 /** What a place centres on: the class diagram's focus, the entry or the table; the architecture, on its scope alone. */
 function centreOf(place: Place): unknown {
   if (place.tab === 'class') return place.chosen
-  if (place.tab === 'sequence' || place.tab === 'dataflow') return place.entryChosen
+  if (place.tab === 'sequence' || place.tab === 'dataflow' || place.tab === 'slices') return place.entryChosen
   if (place.tab === 'erd') return place.tableChosen
   return null
 }
@@ -161,13 +186,22 @@ export const showingTable =
   () => ({tab: 'erd', tableChosen: id})
 
 export const showingEntry =
-  (tab: 'sequence' | 'dataflow', id: string | null): Change =>
+  (tab: 'sequence' | 'dataflow' | 'slices', id: string | null): Change =>
   () => ({tab, entryChosen: id})
 
-/** Looks at another scope, in whatever diagram shows. */
+/**
+ * The tabs that read the whole model rather than the scope (the change summary and the analysis): a scope chosen on
+ * one of them would change nothing on it, so it opens in the architecture instead.
+ */
+const wholeModelTabs: ReadonlySet<Tab> = new Set(['summary', 'analysis'])
+
+/** Whether a tab reads the whole model, whatever the scope. */
+export const readsWholeModel = (tab: Tab): boolean => wholeModelTabs.has(tab)
+
+/** Looks at another scope, in whatever diagram shows, or in the architecture when that diagram reads the whole model. */
 export const scoping =
   (scope: Scope): Change =>
-  state => ({scope, children: {...state.children, query: ''}})
+  state => ({scope, children: {...state.children, query: ''}, ...(readsWholeModel(state.tab) ? {tab: 'architecture'} : {})})
 
 /** Follows a drill from the architecture: deeper into it, or to a type's class diagram. */
 export const following =

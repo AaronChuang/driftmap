@@ -78,8 +78,9 @@
 .ad-jump li button[aria-current='true'] {
   background: var(--accent-soft);
 }
+/* A changed result carries the change's start edge, as every changed row does, never a whole frame a selection would read as. */
 .ad-jump li button[data-change] {
-  border-color: var(--pk-change-strong);
+  border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
 }
 .ad-jump-kind,
 .ad-jump-detail,

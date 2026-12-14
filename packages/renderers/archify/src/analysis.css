@@ -1,61 +1,226 @@
-/* The analysis tab: sections folding away, cycles as paths of names, and tables of the largest and most coupled. */
+/*
+ * The analysis tab: its findings listed beside the diagram area by the kind of problem, and the one chosen shown in the
+ * area: a cycle with its summary, its ring, its steps and their relationships, or a ranked table.
+ */
+.ad-findings {
+  overflow-y: auto;
+}
+/* One scroll for the whole list, not one per group. */
+.ad-findings ul {
+  overflow: visible;
+}
+.ad-findings-group + .ad-findings-group {
+  margin-block-start: var(--projections-space-3);
+}
+.ad-findings-group h3 {
+  margin: 0 0 var(--projections-space-1);
+  font-size: inherit;
+  font-weight: var(--projections-font-weight-semibold);
+  color: var(--muted);
+}
 .ad-analysis {
-  display: flex;
-  flex-direction: column;
-  gap: var(--projections-space-3);
   min-height: 0;
   height: 100%;
   overflow-y: auto;
-  padding-inline-end: var(--projections-space-2);
+  padding-inline: var(--projections-space-2);
 }
-.ad-analysis-section > summary {
-  cursor: pointer;
-  font-weight: var(--projections-font-weight-semibold);
+.ad-finding {
+  display: grid;
+  gap: var(--projections-space-3);
+  /* Room for a table of seven columns and the overview's cards; sentences keep their own measure below. */
+  max-width: 64rem;
 }
-.ad-analysis h3 {
-  margin: var(--projections-space-3) 0 var(--projections-space-1);
+.ad-finding > p {
+  max-width: 48rem;
+}
+.ad-finding p {
+  margin: 0;
+}
+.ad-finding-kind {
+  color: var(--muted);
+}
+.ad-finding-title {
+  margin: 0;
+  font-family: var(--font-mono);
   font-size: var(--projections-font-size-sm);
-  font-weight: normal;
-  color: var(--muted);
+  font-weight: var(--projections-font-weight-semibold);
+  overflow-wrap: anywhere;
 }
-.ad-analysis-none,
-.ad-analysis-good {
-  margin: var(--projections-space-1) 0;
-  color: var(--muted);
+.ad-finding-title[data-plain] {
+  font-family: inherit;
 }
-.ad-cycles,
-.ad-cycles ul,
+.ad-finding[data-change] {
+  border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
+  padding-inline-start: var(--projections-space-3);
+}
+.ad-finding-summary {
+  display: grid;
+  gap: var(--projections-space-1);
+}
+.ad-finding-summary strong {
+  font-weight: var(--projections-font-weight-medium);
+}
+.ad-finding h3 {
+  margin: 0 0 var(--projections-space-1);
+  /* The view's size, not the kit's for an h3 (`.pk h3`, the body size outside the view's smaller text). */
+  font-size: inherit;
+  font-weight: var(--projections-font-weight-medium);
+  color: var(--text);
+}
+.ad-finding-node {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* The ring: nodes in raised boxes, steps as muted arrows, the step shown in the accent and the thinnest dashed. */
+/* Drawn at its own size, and only scaled down to fit a narrow column. */
+.ad-ring {
+  max-width: 100%;
+  height: auto;
+}
+.ad-ring-node rect {
+  fill: var(--raised);
+  stroke: var(--border-strong);
+}
+.ad-ring text {
+  font-family: var(--font-mono);
+  font-size: var(--projections-font-size-xs);
+  fill: var(--text);
+}
+.ad-ring-step path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.ad-ring-step text {
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4;
+}
+.ad-ring-step[data-state='thinnest'] path {
+  stroke-dasharray: 4 3;
+}
+.ad-ring-step[data-state='shown'] path {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.ad-ring-head {
+  fill: var(--muted);
+}
+.ad-ring-head[data-shown] {
+  fill: var(--accent);
+}
+/* The steps: each a row with its two names, how many relationships it comes from, and that as a bar. */
+.ad-steps,
+.ad-step-edges,
 .ad-analysis-links {
+  display: grid;
+  gap: 1px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.ad-cycle,
-.ad-analysis-links li {
+.ad-steps button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--projections-space-1) var(--projections-space-3);
+  width: 100%;
+  font: inherit;
+  text-align: start;
+  color: var(--text);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--projections-radius-sm);
   padding: var(--projections-space-1) var(--projections-space-2);
+  cursor: pointer;
+}
+.ad-steps button:hover {
+  background: var(--hover);
+}
+.ad-steps button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.ad-step-names {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-step-count {
+  font-variant-numeric: tabular-nums;
+}
+.ad-step-thinnest {
+  margin-inline-end: var(--projections-space-2);
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-step-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 4px;
+  border-radius: var(--projections-radius-sm);
+  background: var(--border);
+}
+.ad-step-bar > span {
+  display: block;
+  /* A step with a single relationship still shows a sliver. */
+  min-inline-size: 2px;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--muted);
+}
+.ad-steps button[aria-pressed='true'] .ad-step-bar > span {
+  background: var(--accent);
+}
+.ad-step-edges li,
+.ad-analysis-links li {
+  padding: calc(var(--projections-space-1) / 2) var(--projections-space-2);
   border-radius: var(--projections-radius-sm);
   overflow-wrap: anywhere;
 }
-.ad-cycle:hover,
+.ad-step-edges li:hover,
 .ad-analysis-links li:hover {
   background: var(--hover);
 }
-.ad-cycles > li[data-change],
+/* A changed row's mark is its start edge alone, added, modified or removed alike, as in every other list. */
 .ad-analysis-links li[data-change] {
   border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
-  background: var(--pk-region-fill);
+}
+/* A cycle's path in the list, two lines at most; its row's title holds the whole path. */
+.ad-findings .ad-type-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+/* Where a name that leaves the analysis goes, said on it, on one line. */
+.ad-analysis-where {
+  white-space: nowrap;
+  margin-inline-start: var(--projections-space-1);
+  font-family: var(--projections-font-family);
+  font-size: var(--projections-font-size-xs);
+  color: var(--muted);
+}
+.ad-analysis-none {
+  color: var(--muted);
+}
+/* A column head's short name explains itself on hover: Ca, Ce, I. */
+.ad-analysis-table abbr {
+  cursor: help;
+}
+.ad-analysis-none {
+  margin: var(--projections-space-1) 0;
+  color: var(--muted);
 }
 .ad-cycle-arrow {
   color: var(--muted);
 }
 .ad-analysis-name {
   font: inherit;
+  text-align: start;
   font-family: var(--font-mono);
   color: var(--text);
   background: none;
   border: none;
   border-radius: var(--projections-radius-sm);
-  padding: 0 2px;
+  padding: 0 calc(var(--projections-space-1) / 2);
   cursor: pointer;
 }
 .ad-analysis-name:hover {
@@ -66,17 +231,6 @@
   color: var(--muted);
   font-size: var(--projections-font-size-xs);
 }
-.ad-cycle-more > summary {
-  cursor: pointer;
-  color: var(--muted);
-  font-size: var(--projections-font-size-xs);
-}
-.ad-cycle-more p {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--projections-space-1);
-  margin: var(--projections-space-1) 0 0;
-}
 .ad-analysis-table {
   width: 100%;
   border-collapse: collapse;
@@ -84,7 +238,7 @@
 }
 .ad-analysis-table th,
 .ad-analysis-table td {
-  padding: 2px var(--projections-space-2);
+  padding: calc(var(--projections-space-1) / 2) var(--projections-space-2);
   text-align: end;
   border-block-end: 1px solid var(--border);
   white-space: nowrap;
@@ -99,6 +253,10 @@
   color: var(--muted);
   font-weight: normal;
 }
+/* The column a table is ranked by: its head in ink among the muted ones. */
+.ad-analysis-table th[data-sorted] {
+  color: var(--text);
+}
 /* A method at the long-method threshold, its lines marked. */
 .ad-analysis-table tr[data-long] td:nth-child(2) {
   font-weight: var(--projections-font-weight-semibold);
@@ -108,9 +266,59 @@
   font-size: var(--projections-font-size-xs);
   color: var(--muted);
 }
-.ad-cycle-via,
-.ad-cycle-via ul {
+/* The two views' switch at the top of the list, as a list's changed/all switch is. */
+.ad-findings > .ad-scope {
+  margin-block-end: var(--projections-space-3);
+}
+/* A count's added, modified and removed, each in its change's mark with its sign. */
+.ad-counts {
+  display: inline-flex;
+  gap: var(--projections-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.ad-counts > [data-change] {
+  color: var(--pk-change-strong);
+}
+/* A column head that sorts its table: the head's own look, as a button. */
+.ad-sort {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+.ad-sort:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+/* A public member's signature before and after its change. */
+.ad-signature {
+  margin: var(--projections-space-1) 0 0;
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.ad-schema-columns {
   margin: var(--projections-space-1) 0 0;
   padding-inline-start: var(--projections-space-3);
   list-style: none;
+}
+.ad-finding .ad-summary-cards {
+  margin-block: var(--projections-space-1);
+}
+/* In a table, where a namespace goes is said once in its column's head rather than on every row. */
+.ad-analysis-table .ad-analysis-where {
+  display: none;
+}
+/* A namespace's project under its name, so a narrow column breaks between them rather than inside either. */
+.ad-analysis-table .ad-analysis-project {
+  display: block;
+  margin-inline-start: 0;
+}
+.ad-analysis-table td:first-child {
+  overflow-wrap: break-word;
+}
+/* A wide table scrolls across in its own box; the finding around it keeps its width. */
+.ad-table-scroll {
+  overflow-x: auto;
 }

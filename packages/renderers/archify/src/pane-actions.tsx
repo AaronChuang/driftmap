@@ -20,7 +20,15 @@ export function useActionsAt(
     }
     const origin = stage.current.getBoundingClientRect()
     const box = card.getBoundingClientRect()
-    const below = box.top - origin.top < actionsFlipAbove
+    // Above the card unless that runs off the diagram's top.
+    // Nor over another card just above it, as in a class diagram's packed rows.
+    const above = {top: box.top - actionsFlipAbove, bottom: box.top, left: box.left, right: box.right}
+    const overCard = [...stage.current.querySelectorAll('[data-node-id]')].some(other => {
+      if (other === card) return false
+      const rect = other.getBoundingClientRect()
+      return rect.bottom > above.top && rect.top < above.bottom && rect.right > above.left && rect.left < above.right
+    })
+    const below = box.top - origin.top < actionsFlipAbove || overCard
     setAt({left: box.left - origin.left + box.width / 2, top: (below ? box.bottom : box.top) - origin.top, below})
   }, [stage, selected, scale, rendered])
   return at

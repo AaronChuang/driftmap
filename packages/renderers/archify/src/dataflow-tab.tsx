@@ -1,107 +1,81 @@
-// The data-flow diagram's tab: the entries whose flow writes data, and where one's data goes.
-import {useMemo, type ReactNode} from 'react'
+// The data-flow diagram's tab: where the data of the entry the entry views share goes.
+import {useMemo} from 'react'
 import {renderDataflowDiagram} from './archify/render.js'
-import {dataflowDiagram, type DrawnDataflow} from './dataflow.js'
-import {ListHeading} from './list-heading.js'
+import {dataflowDiagram} from './dataflow.js'
 import {DiagramPane} from './pane.js'
-import type {Inside} from './scope.js'
-import {noEntries, type SequenceTab} from './sequence-tab.js'
 import type {Models} from './view-models.js'
-import {EntryRow, Notes, type PaneCommon} from './view-shared.js'
-import {filtering, showingClass, showingEntry, showingTable, type Change, type ViewState} from './view-state.js'
+import {Notes, type PaneCommon} from './view-shared.js'
+import {useTablesWritten} from './entry-detail.js'
+import {showingClass, showingEntry, showingTable, type Change, type ViewState} from './view-state.js'
 import {t} from './words.js'
 
 export function useDataflowTab(
   {flows, database, movements, labelOf, code}: Models,
   comparing: boolean,
   state: ViewState,
-  listed: SequenceTab['listed'],
-  inside: Inside,
+  entry: string | null,
 ) {
   const {tab} = state
-  // Every entry's, worked out when the tab first shows; the entry is the one the sequence diagram follows.
-  const dataflows = useMemo(() => {
-    if (tab !== 'dataflow') return undefined
+  // The entry the three entry views share, drawn when this tab shows.
+  const made = useMemo(() => {
+    if (tab !== 'dataflow' || !entry) return undefined
     const label = (id: string) => labelOf.get(id) ?? id
     const status = (id: string) => code.types.get(id)?.status ?? 'unchanged'
-    const made = new Map<string, DrawnDataflow>()
-    for (const each of flows.entries) {
-      const drawn = dataflowDiagram(flows, database, movements, label, status, each.id, {comparing})
-      if (drawn) made.set(each.id, drawn)
-    }
-    return made
-  }, [tab, flows, database, movements, labelOf, code, comparing])
-  const entries = useMemo(() => listed.filter(each => dataflows?.has(each.id)), [listed, dataflows])
-  // An entry the scope has moved away from gives way to the scope's first.
-  const chosen =
-    state.entryChosen !== null && dataflows?.has(state.entryChosen) === true && inside(flows.owner.get(state.entryChosen) ?? '')
-  const entry = chosen ? state.entryChosen : (entries[0]?.id ?? null)
-  const made = entry ? dataflows?.get(entry) : undefined
+    return dataflowDiagram(flows, database, movements, label, status, entry, {comparing})
+  }, [tab, entry, flows, database, movements, labelOf, code, comparing])
   const drawn = useMemo(() => (made ? renderDataflowDiagram(made.diagram) : undefined), [made])
-  return {dataflows, entries, entry, made, drawn}
+  return {entry, made, drawn}
 }
 
 export type DataflowTab = ReturnType<typeof useDataflowTab>
 
-/** The entries whose flow writes data. */
-export function FlowList({
-  tab,
-  writers,
-  comparing,
-  state,
-  go,
-  filter,
-}: {
-  tab: DataflowTab
-  /** Which entries write the table the list is narrowed to. */
-  writers: ReadonlySet<string> | undefined
-  comparing: boolean
-  state: ViewState
-  go: (change: Change) => void
-  filter: ReactNode
-}) {
-  const total = tab.dataflows?.size ?? 0
-  return (
-    <nav className="ad-types" aria-label={t('寫入資料的入口', 'Entries that write data')}>
-      <ListHeading
-        comparing={comparing}
-        changed={comparing ? tab.entries.filter(each => each.changed).length : 0}
-        total={total}
-        noun={t('寫入資料的入口', 'entries that write data')}
-        scope={state.entries.scope}
-        setScope={scope => go(filtering('entries', {scope}))}
-        query={state.entries.query}
-        setQuery={query => go(filtering('entries', {query}))}
-      >
-        {filter}
-      </ListHeading>
-      {tab.entries.length ? (
-        <ul>
-          {tab.entries.map(each => (
-            <EntryRow key={each.id} entry={each} chosen={each.id === tab.entry} onChoose={id => go(showingEntry('dataflow', id))} />
-          ))}
-        </ul>
-      ) : (
-        <p className="ad-none">
-          {noEntries(total > 0, writers, t('沒有入口的流程把資料寫進資料表。', "No entry's flow writes data to a table."))}
-        </p>
-      )}
-    </nav>
-  )
+/** The entry nearest `entry` that writes a table: one of the same type first, else the first that writes any. */
+function nearestWriting(models: Models, written: ReadonlyMap<string, readonly string[]>, entry: string): string | undefined {
+  const owner = models.flows.entries.find(each => each.id === entry)?.owner
+  const writing = models.flows.entries.filter(each => each.id !== entry && (written.get(each.id)?.length ?? 0) > 0)
+  return (writing.find(each => each.owner === owner) ?? writing[0])?.id
 }
 
 /** Where the entry's data goes, or a prompt to choose one. */
 export function DataflowPane({tab, models, go, cards}: {tab: DataflowTab; models: Models; go: (change: Change) => void} & PaneCommon) {
   const {made, drawn} = tab
+  const written = useTablesWritten(models)
   if (!made || !drawn) {
-    return tab.dataflows ? (
-      <p className="ad-none">
-        {t('選一個入口，這裡會畫出它的資料寫到哪些欄位。', 'Choose an entry to draw which columns its data is written to.')}
-      </p>
-    ) : null
+    if (!tab.entry) {
+      return (
+        <p className="ad-none">
+          {t('選一個入口，這裡會畫出它的資料寫到哪些欄位。', 'Choose an entry to draw which columns its data is written to.')}
+        </p>
+      )
+    }
+    const entry = tab.entry
+    const near = nearestWriting(models, written, entry)
+    // Not a dead end: the entry's calls are a click away, and so is the nearest entry that has a data flow.
+    return (
+      <div className="ad-none">
+        <p>
+          {t(
+            '這個入口的流程沒有把資料寫進資料表，沒有資料流可畫。',
+            "This entry's flow writes no data to a table, so there is no data flow to draw.",
+          )}
+        </p>
+        <p className="ad-dataflow-ways">
+          <button type="button" className="ad-inline" onClick={() => go(showingEntry('sequence', entry))}>
+            {t('在循序圖看它的呼叫', 'See its calls in the sequence diagram')}
+          </button>
+          {near ? (
+            <button type="button" className="ad-inline" onClick={() => go(showingEntry('dataflow', near))}>
+              {t(`改看有寫資料表的 ${models.labelOf.get(near) ?? near}`, `Show ${models.labelOf.get(near) ?? near}, which writes tables`)}
+            </button>
+          ) : null}
+        </p>
+      </div>
+    )
   }
   return (
     <DiagramPane
+      // Read at a size its stage titles and line labels stay legible; a wide flow scrolls.
+      fit="width"
       rendered={drawn.rendered}
       edges={made.diagram.flows}
       select={cards.select(made.subjectOf)}

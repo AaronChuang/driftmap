@@ -15,7 +15,7 @@ function entryName({flows, labelOf}: Models, id: string | null): string | undefi
 /** What a place centres on, by name. */
 export function centreName(models: Models, where: Place): string | null | undefined {
   if (where.tab === 'class') return where.chosen && models.code.types.get(where.chosen)?.label
-  if (where.tab === 'sequence' || where.tab === 'dataflow') return entryName(models, where.entryChosen)
+  if (where.tab === 'sequence' || where.tab === 'dataflow' || where.tab === 'slices') return entryName(models, where.entryChosen)
   if (where.tab === 'erd') {
     if (where.tableChosen === null) return t('全部資料表', 'All tables')
     return where.tableChosen && models.database.tables.get(where.tableChosen)?.label

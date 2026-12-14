@@ -15,12 +15,62 @@
   --security-stroke: var(--red-strong);
   --security-fill: var(--red-soft);
 }
+/*
+ * In a comparison only a change takes a hue: a box nothing changed draws its kind in the sheet's neutrals (Raised fill,
+ * Ink Muted edge and tag), told apart by its icon and words, so green, amber, violet and red on the canvas always mean
+ * a change. Archify draws a change with the same kind variables, so the kinds are reset by class on unchanged boxes,
+ * never by variable.
+ */
+.ad-view[data-comparing]
+  .ad-canvas
+  [data-node-id]:not([data-change='added'], [data-change='modified'], [data-change='removed'])
+  :is(.c-frontend, .c-backend, .c-database, .c-messagebus, .c-cloud, .c-security) {
+  fill: var(--raised);
+  stroke: var(--muted);
+}
+.ad-view[data-comparing]
+  .ad-canvas
+  [data-node-id]:not([data-change='added'], [data-change='modified'], [data-change='removed'])
+  :is(.t-frontend, .t-backend, .t-database, .t-messagebus, .t-cloud, .t-security):not(.cl-badge-letter) {
+  /* Not a class card's kind letter: Archify draws it in the card's ground on its kind's chip, which turns muted here. */
+  fill: var(--muted);
+}
+/*
+ * A kind's icon in a comparison, on any box: Archify colors it by its kind's stroke, and a back end's green is the
+ * added green; the box's edge and badge say its change, the icon only its kind.
+ */
+.ad-view[data-comparing] .ad-canvas [data-node-id] .semantic-sigil {
+  color: var(--muted);
+}
+/* The ERD's tables nothing changed: their domain hue (cap, header wash, sigil) in the neutrals too. */
+.ad-view[data-comparing]
+  .ad-canvas
+  [data-node-id][class*='er-hue-']:not([data-change='added'], [data-change='modified'], [data-change='removed']) {
+  --er-hue: var(--muted);
+  --er-wash: var(--raised);
+}
+/* A key column's badge is a kind, not a change: neutral in a comparison, in the diagram and in the details. */
+.ad-view[data-comparing] .ad-canvas .er-key-badge {
+  fill: var(--raised);
+  stroke: var(--border-strong);
+}
+/* A key column's badge in a comparison: its words in the neutrals, amber kept for a change. */
+.ad-view[data-comparing] .ad-key {
+  border-color: var(--border-strong);
+  color: var(--muted);
+}
 .ad-note {
-  color: var(--amber-strong);
+  /* What a diagram left out or folded: a quiet note, not a change (amber says modified). */
+  color: var(--muted);
 }
 .ad-key {
   border-color: var(--amber-border);
   color: var(--amber-strong);
+}
+/* A primary key in the ERD's own colors: violet, as the diagram draws it (a foreign key amber, as there). */
+.ad-key[data-key='pk'] {
+  border-color: var(--violet-border);
+  color: var(--violet-strong);
 }
 /* The type the reader looks for from the relationships under the diagram: its frame there and its row, one colour. */
 .ad-mark {

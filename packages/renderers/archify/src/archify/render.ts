@@ -13,7 +13,15 @@ import {clearLabels, type ClassDiagram} from '../model.js'
 import {fitParticipants, type SequenceDiagram} from '../sequence.js'
 
 /** A diagram's SVG and its own size, or what Archify reported against it. */
-export type Rendered = {svg: string; width: number; height: number} | {problems: string[]}
+export type Rendered =
+  | {
+      svg: string
+      width: number
+      height: number
+      /** The size most of its text is set at, in its own units (the median of its font sizes); none without text. */
+      text?: number | undefined
+    }
+  | {problems: string[]}
 
 /**
  * Lays out and draws `diagram` with Archify's class renderer. Its suggested fixes are not looked for: verifying one
@@ -111,7 +119,13 @@ function sized(drawn: string): Rendered {
         )
     : drawn
   const [, width, height] = /<svg viewBox="0 0 ([\d.]+) ([\d.]+)"/u.exec(svg) ?? []
-  return {svg, width: Number(width ?? 0), height: Number(height ?? 0)}
+  return {svg, width: Number(width ?? 0), height: Number(height ?? 0), text: textSize(svg)}
+}
+
+/** The median of an SVG's font sizes: the size its names and messages are set at, more than its few headings. */
+function textSize(svg: string): number | undefined {
+  const sizes = [...svg.matchAll(/font-size="([\d.]+)"/gu)].map(match => Number(match[1])).toSorted((a, b) => a - b)
+  return sizes[Math.floor(sizes.length / 2)]
 }
 
 function problemsOf(error: unknown): Rendered {

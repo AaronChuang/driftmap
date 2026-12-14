@@ -1,4 +1,5 @@
 // The picked type's or table's details beside the diagram, with links to the other diagrams that show it.
+import type {Scope} from './architecture.js'
 import {useMemo} from 'react'
 import type {RendererProps} from '@githubnext/projections-renderer-kit/react'
 import type {accepts} from './accepts.js'
@@ -16,6 +17,8 @@ export interface Shown {
   focus: string | null
   entry: string | null
   table: string | null
+  /** The architecture's project or namespace picked, if any. */
+  component?: Scope | undefined
 }
 
 /** Where a type is: its namespace relative to its project, then the project; whole, its namespace and project file. */
@@ -101,6 +104,7 @@ export function SideDetail({
     <TableDetail
       table={table}
       comparing={comparing}
+      foreignKeys={new Set(database.relations.filter(relation => relation.from === table.id).flatMap(relation => relation.columns))}
       types={[...(database.typesOfTable.get(table.id) ?? [])].flatMap(id => {
         const each = code.types.get(id)
         return each ? [{id, label: each.label, open: () => go(showingClass(id))}] : []

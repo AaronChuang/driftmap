@@ -1,3 +1,4 @@
+// Modified from Archify 3.3.5 for the Projections Archify renderer: a stage's heading is fitted between the card names' sizes, 10 down to 8 (see VENDOR.md).
 import { esc, renderDefinitions, renderSemanticSigil } from '../shared/utils.mjs';
 import { animateAttr, focusEdgeAttrs, focusNodeAttrs, focusNodeTitle, renderDrilldownMark, resolveNodeDrilldowns, wrapSingleChildAnchor, svgAccessibleText, svgRootAttrs } from '../shared/svg-semantics.mjs';
 import { resolveLegend, renderLegend as renderResolvedLegend, legendFootprint } from '../shared/legend.mjs';
@@ -24,7 +25,7 @@ export function createDataflowOutput({
     // Include the ordinal in the measured heading and wrap at the legible floor.
     function measureStageHeader(stage, index) {
       const text = `${String(index + 1).padStart(2, '0')} / ${stage.label}`;
-      const font = fittedNodeFontSize(text, layout.stageW, 9, 7);
+      const font = fittedNodeFontSize(text, layout.stageW, 10, 8);
       const available = availableNodeTextWidth(layout.stageW);
       const fitsSingleLine = minimumNodeTextWidth(text, font) <= available;
       const lines = [];

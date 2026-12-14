@@ -73,8 +73,8 @@
   background: var(--hover);
 }
 .ad-relations-row[data-change] {
-  border-color: var(--pk-change-strong);
-  background: var(--pk-region-fill);
+  /* The change's start edge, as every changed row: a whole frame in its hue read as the row picked. */
+  border-inline-start: var(--projections-border-width-thick) solid var(--pk-region-edge);
 }
 .ad-relations-row[data-change='removed'] {
   border-style: dashed;

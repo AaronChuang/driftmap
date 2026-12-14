@@ -59,8 +59,31 @@ export const relationsLimit = 12
 export const analysisLimit = 20
 /** How many cycles of a level the analysis lists. */
 export const analysisCycleLimit = 50
-/** How many type relationships the analysis lists under each step of a cycle. */
-export const analysisViaLimit = 5
+/** How many type relationships the analysis lists for the step of a cycle shown. */
+export const analysisStepEdgeLimit = 100
+/** The most nodes a cycle is drawn as a ring for; a longer one tangles, and its steps' list reads better. */
+export const analysisRingLimit = 5
+/** The ring's height for three or more nodes, in its own units (its width follows its nodes' names). */
+export const analysisRingHeight = 240
+/** The ring's height for two nodes side by side, with room for the two arrows' bends between them. */
+export const analysisRingPairHeight = 100
+/** The room between two nodes side by side, for their two arrows and counts. */
+export const analysisRingPairGap = 140
+/** The room around the ring's outermost nodes. */
+export const analysisRingMargin = 8
+/** How far from the ring's centre its nodes sit, across and down, for three or more. */
+export const analysisRingRadiusX = 150
+export const analysisRingRadiusY = 80
+/** A node's box: its height, the room either side of its name, and an estimate of a monospaced character's width. */
+export const analysisRingNodeHeight = 26
+export const analysisRingNodePadding = 10
+export const analysisRingCharWidth = 7.2
+/** The most characters of a name a node's box holds before it is cut short. */
+export const analysisRingLabelChars = 22
+/** How far a step's arrow bends from the straight line, so a step and its way back stay apart. */
+export const analysisRingBend = 26
+/** How many of a cycle's other members the analysis lists under it; a large set says how many more there are. */
+export const analysisMemberLimit = 60
 /** A method of this many lines or more is long. */
 export const longMethodLines = 50
 /** A method that gained this many lines, or calls this many more methods, grew enough to be told in a comparison. */
@@ -106,10 +129,14 @@ export const flowChangeLimit = 5000
 export const firstMessageY = 160
 export const messageSpacing = 34
 export const diagramFoot = 90
-/** A participant's column width, the room around the columns, and the smallest the diagram is drawn, in px. */
+/**
+ * A participant's column width, the room around the columns, and the smallest the diagram is drawn, in px. Archify
+ * spreads the columns across the width, so the floor stays near two columns': wider, a two-participant sequence stood
+ * its lifelines far apart and ran off the view at its readable scale.
+ */
 export const columnWidth = 210
 export const sequenceMargin = 100
-export const minSequenceWidth = 920
+export const minSequenceWidth = 560
 export const minSequenceHeight = 480
 /** How far a bar starts above its first message and ends below its last: the entry's, and the others', in px. */
 export const rootBarLead = 8
@@ -193,6 +220,8 @@ export const minimapUselessShare = 0.6
 
 /** Each panel's width before the reader drags it, and how narrow and how wide it can be dragged, in px. */
 export const panelWidths = {side: 256, detail: 352}
+/** Each panel's width in a narrow window (`narrowWindow`) while the reader hasn't set one, so the diagram keeps room. */
+export const narrowPanelWidths = {side: 224, detail: 288}
 export const panelLimits = {side: {min: 160, max: 480}, detail: {min: 240, max: 720}} as const
 /** How far an arrow key moves a panel's edge, and with Shift, in px. */
 export const resizeStep = 16
@@ -270,3 +299,55 @@ export const watchRetryMs = 2000
  * project's cached extraction still takes a second or more to read back.
  */
 export const cachedPartMs = 2000
+
+// entry-detail.tsx
+/** How many of the calls to and from an inspected card the entry's details list, each way. */
+export const entryCallLimit = 8
+
+// pane-zoom.ts
+/**
+ * The smallest scale a diagram fitted to its width is shown at, Archify's smallest text (9px) still at 8px; below it,
+ * it scrolls.
+ */
+export const readableScale = 0.9
+/**
+ * The size, in screen pixels, a diagram's usual text must reach at its readable scale: a diagram set small (a
+ * sequence's 9-unit messages) opens larger than `readableScale` until its text is this big.
+ */
+export const readableTextPx = 11
+
+// panels.tsx
+/** The widest window still narrow: the details give their column to the diagram while they have nothing to show. */
+export const narrowWindow = 1200
+/**
+ * The room kept above a diagram for controls floating over the view's top, in pixels: none, now the zoom sits in the
+ * bar above the view rather than over it.
+ */
+export const floatReserve = 0
+
+// sequence-labels.ts
+/** The most items a note under a message names on its one line before saying how many more. */
+export const noteItemLimit = 2
+
+// entry-changes.ts
+/** How early a reviewer looks at an entry, lowest first; `direct` and below count as changed directly. */
+export const riskRanks = {removed: 0, resigned: 1, added: 2, direct: 3, through: 4, none: 5} as const
+/** The most changes an entry's details list in each of its groups before saying how many more. */
+export const entryChangeLimit = 12
+
+// signature-pieces.ts
+/** The most token pairs a signature diff compares; past it, the before and after are shown whole. */
+export const signatureDiffLimit = 40000
+
+// review-queue.ts
+/** The most changes the change summary's "look at these first" names before saying how many more. */
+export const reviewQueueLimit = 8
+
+// jump.ts
+/** How many places just visited the empty find box offers. */
+export const recentLimit = 5
+
+// architecture-detail.tsx
+
+/** How many of what a scope holds its details list before saying how many more the list beside the diagram has. */
+export const architectureChildLimit = 12

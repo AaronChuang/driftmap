@@ -4,7 +4,7 @@ import type {ArchitectureDiagram} from './architecture.js'
 import type {Component, Scope} from './architecture-model.js'
 import {total, type Pair} from './architecture-pairs.js'
 import {isInner, projectLabel} from './architecture-scope.js'
-import {t} from './words.js'
+import {bracketed, nounCount, t} from './words.js'
 
 export const restKey = 'rest'
 export const elsewhereKey = 'elsewhere'
@@ -56,7 +56,7 @@ export function scopeTitle(scope: Scope): string {
 export function sublabelOf(component: Component): {sublabel?: string} {
   if (component.sublabel) return {sublabel: component.sublabel}
   if (component.inner && component.size && !component.key.startsWith('type:')) {
-    return {sublabel: t(`${component.size} 個型別`, `${component.size} types`)}
+    return {sublabel: t(`${component.size} 個型別`, nounCount(component.size, 'type'))}
   }
   return {}
 }
@@ -84,7 +84,7 @@ export function connectionOf(pair: Pair, comparing: boolean, id: (key: string) =
   const added = pair.statuses.get('added') ?? 0
   const removed = pair.statuses.get('removed') ?? 0
   const delta = [added ? `+${added}` : '', removed ? `−${removed}` : ''].filter(Boolean).join(' ')
-  const counted = comparing && (added || removed) ? `${count}（${delta}）` : String(count)
+  const counted = comparing && (added || removed) ? `${count}${bracketed(delta)}` : String(count)
   const change = comparing ? lineChange(count, added, removed) : undefined
   return {
     from: id(pair.from),

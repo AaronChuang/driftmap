@@ -131,3 +131,7 @@ function messageYs(notes: readonly (string | undefined)[]): number[] {
   })
   return ys
 }
+
+/** How many participants a sequence draws that the reader can't hide: those drawn beyond the ones they chose to show. */
+export const alwaysDrawn = (drawn: {diagram: {participants: readonly unknown[]}; reached: readonly Reached[]}) =>
+  drawn.diagram.participants.length - drawn.reached.filter(each => each.shown).length

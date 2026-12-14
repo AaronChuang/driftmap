@@ -5,16 +5,31 @@ body,
 .dm-page {
   height: 100%;
 }
+/*
+ * The way out of the repository: a word in muted ink without a box, so it reads as a place to go rather than one of
+ * the boxed back and forward steps; a rule and a gap after it keep a hand reaching for those from landing on it.
+ */
 .dm-back {
   flex: none;
-  color: var(--text);
+  color: var(--muted);
   text-decoration: none;
-  border: 1px solid var(--border);
   border-radius: var(--projections-radius-sm);
   padding: var(--projections-space-1) var(--projections-space-2);
 }
 .dm-back:hover {
+  color: var(--text);
   background: var(--hover);
+}
+.ad-scopebar > .dm-back {
+  position: relative;
+  margin-inline-end: var(--projections-space-3);
+}
+.ad-scopebar > .dm-back::after {
+  content: '';
+  position: absolute;
+  inset-block: var(--projections-space-1);
+  inset-inline-end: calc(-1 * var(--projections-space-2));
+  border-inline-end: 1px solid var(--border);
 }
 /*
  * How the extraction is going, floated over the view's lower corner rather than in the scope bar, so it coming and
@@ -50,7 +65,7 @@ body,
   gap: var(--projections-space-3);
   height: 100%;
   color: var(--muted);
-  font-family: var(--font-sans, system-ui);
+  font-family: var(--projections-font-family, system-ui);
 }
 .dm-waiting .dm-back {
   position: fixed;

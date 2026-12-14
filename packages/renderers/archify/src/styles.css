@@ -116,6 +116,8 @@
   position: relative;
 }
 .ad-filter-panel {
+  /* Its list scrolls within the panel's height, so the panel's backing reaches its last row. */
+  grid-template-rows: auto minmax(0, 1fr) auto;
   position: absolute;
   inset-block-start: calc(100% + var(--projections-space-1));
   inset-inline-start: 0;
@@ -135,6 +137,7 @@
   color: var(--muted);
 }
 .ad-filter-panel ul {
+  min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -164,14 +167,25 @@
   display: flex;
   gap: var(--projections-space-1);
 }
+/*
+ * An inline action ("列出全部", "還有 N 項"): Ink with a Lens Cyan underline. Lens Cyan text is 4.4:1 on the sheet,
+ * short of body contrast, so the cyan marks the link and the ink carries the words.
+ */
 .ad-inline {
   margin-inline-start: var(--projections-space-2);
   font: inherit;
-  color: var(--accent);
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
+}
+.ad-inline:hover {
+  text-decoration-thickness: 2px;
 }
 .ad-empty,
 .ad-none {
@@ -200,13 +214,16 @@
   margin: 0;
   font-weight: var(--projections-font-weight-semibold);
 }
+.ad-heading p.ad-heading-note {
+  font-weight: var(--projections-font-weight-normal);
+  color: var(--muted);
+}
 .ad-scope {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--projections-space-1);
 }
 .ad-scope button,
-.ad-unused-filter,
 .ad-search {
   font: inherit;
   color: var(--text);
@@ -215,8 +232,7 @@
   border-radius: var(--projections-radius-sm);
   padding: var(--projections-space-1) var(--projections-space-2);
 }
-.ad-scope button[aria-pressed='true'],
-.ad-unused-filter[aria-pressed='true'] {
+.ad-scope button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
@@ -252,10 +268,44 @@
 .ad-type-place {
   color: var(--muted);
 }
+/*
+ * A switch over a list (only the unreferenced, only those changed directly, every table at once): a row with a box
+ * that fills when it is on, so it never reads as the search box above it.
+ */
 .ad-unused-filter {
+  display: flex;
+  align-items: baseline;
+  gap: var(--projections-space-2);
   width: 100%;
   margin-block-end: var(--projections-space-1);
+  padding: var(--projections-space-1) var(--projections-space-2);
+  font: inherit;
+  color: var(--text);
   text-align: start;
+  background: none;
+  border: none;
+  border-radius: var(--projections-radius-sm);
+  cursor: pointer;
+}
+.ad-unused-filter:hover {
+  background: var(--hover);
+}
+.ad-unused-filter::before {
+  content: '';
+  flex: none;
+  align-self: flex-start;
+  /* On the first line's middle, however many lines the label wraps to. */
+  margin-block-start: 0.3em;
+  width: 0.85em;
+  height: 0.85em;
+  border: 1px solid var(--muted);
+  /* Half the small radius: at this size the full one reads as a radio button's circle. */
+  border-radius: calc(var(--projections-radius-sm) / 2);
+}
+.ad-unused-filter[aria-pressed='true']::before {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--surface);
 }
 .ad-type[data-unused] .ad-type-name,
 .ad-type[data-unused] .ad-type-place {
@@ -263,7 +313,27 @@
 }
 .ad-unused-tag {
   margin-inline-start: var(--projections-space-1);
-  font-family: var(--font-sans, inherit);
-  font-size: 0.85em;
+  font-family: var(--projections-font-family);
   color: var(--muted);
+}
+/* A list's search and its select take the view's focus ring, not the browser's thin default. */
+.ad-search:focus-visible,
+.ad-writes select:focus-visible {
+  outline: var(--projections-focus-ring-width) solid var(--focus);
+  outline-offset: 1px;
+}
+/* A search box's hint in the muted ink, which holds its contrast on either sheet. */
+.ad-search::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.ad-filter-note {
+  color: var(--muted);
+}
+/*
+ * A disclosure's heading takes the same focus ring as every other control here (the kit rings buttons and items with a
+ * tab index), not the engine's own.
+ */
+.pk summary:focus-visible {
+  outline: var(--projections-focus-ring-width) solid var(--focus);
 }

@@ -29,9 +29,14 @@ export function pickingItem(models: Pick<Models, 'code' | 'flows' | 'database'>,
 type Props = Pick<RendererProps<typeof accepts>, 'model' | 'comparing'> & {
   inside?: ((member: string) => boolean) | undefined
   onPick: (id: string | null) => void
+  /** The entry the view's list chose, which the slices follow, and the way to choose another. */
+  entry: string | null
+  onEntry: (id: string) => void
+  /** The entries whose signature changed, which read re-signed rather than new. */
+  resigned: ReadonlySet<string>
 }
 
-export function SlicesPane({model, comparing, inside, onPick}: Props) {
+export function SlicesPane({model, comparing, inside, onPick, entry, onEntry, resigned}: Props) {
   const [selected, setSelected] = useState<Picked | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const pick = (picked: Picked | null) => {
@@ -55,7 +60,16 @@ export function SlicesPane({model, comparing, inside, onPick}: Props) {
   }, [])
   return (
     <div className="ad-slices" ref={box}>
-      <FeatureSliceView model={model} comparing={comparing} selected={selected} onSelect={pick} inside={inside} />
+      <FeatureSliceView
+        model={model}
+        comparing={comparing}
+        selected={selected}
+        onSelect={pick}
+        inside={inside}
+        entry={entry}
+        onEntry={onEntry}
+        resigned={resigned}
+      />
     </div>
   )
 }

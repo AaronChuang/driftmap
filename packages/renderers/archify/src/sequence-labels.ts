@@ -1,17 +1,21 @@
 // The words a sequence diagram writes: message labels, statements, outside calls, and the notes under messages.
-import {noteLineCharacters, noteLineHeight, notePadding, sqlLabelLength} from './constants.js'
+import {noteItemLimit, noteLineCharacters, noteLineHeight, notePadding, sqlLabelLength} from './constants.js'
 import type {Row} from './model.js'
 import {t} from './words.js'
 
 /** How a note starts that names a data object created. */
 export const creating = () => t('建立 ', 'new ')
 
-/** A message's note: the data objects created, then the utility calls made, each with how often. */
+/** A message's note: the data objects created, then the utility calls made, each with how often, the first few named. */
 export function noteOf(asides: ReadonlyMap<string, number>): string | undefined {
   if (!asides.size) return undefined
   const items = [...asides].map(([text, count]) => (count > 1 ? `${text} ×${count}` : text))
   const created = creating()
-  return [...items.filter(item => item.startsWith(created)), ...items.filter(item => !item.startsWith(created))].join(' · ')
+  const ordered = [...items.filter(item => item.startsWith(created)), ...items.filter(item => !item.startsWith(created))]
+  // One line under the message: the first few, and how many more, rather than a block that buries the next messages.
+  const rest = ordered.length - noteItemLimit
+  const named = ordered.slice(0, noteItemLimit).join(' · ')
+  return rest > 0 ? t(`${named} 等 ${ordered.length} 項`, `${named} and ${rest} more`) : named
 }
 
 export function noteHeight(note: string | undefined): number {

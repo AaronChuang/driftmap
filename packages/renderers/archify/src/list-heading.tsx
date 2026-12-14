@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react'
 import type {Table} from './database.js'
-import {t} from './words.js'
+import {nounCount, sentenceStart, t, withCount} from './words.js'
 
 /** A list's scope, search box and items: the changed ones or all of them in a comparison. */
 export function ListHeading({
@@ -37,14 +37,19 @@ export function ListHeading({
           </button>
         </div>
       ) : (
-        <p>
-          {noun}（{total}）
-        </p>
+        <p>{withCount(sentenceStart(noun), total)}</p>
       )}
+      {/* A comparison that changed none of them says so, rather than leaving the list to look unchanged by accident. */}
+      {comparing && !changed ? (
+        <p className="ad-heading-note">
+          {t(`這次比較沒有改到${noun}，下面列出全部。`, `This comparison changed no ${noun}; all are listed.`)}
+        </p>
+      ) : null}
       <input
         className="ad-search"
         type="search"
         placeholder={t(`搜尋${noun}`, `Search ${noun}`)}
+        aria-label={t(`搜尋${noun}`, `Search ${noun}`)}
         value={query}
         onChange={event => setQuery(event.target.value)}
       />
@@ -77,7 +82,9 @@ export function WritesFilter({
           </option>
         ))}
       </select>
-      {table && count !== undefined ? <span className="ad-writes-count">{t(`${count} 個入口`, `${count} entries`)}</span> : null}
+      {table && count !== undefined ? (
+        <span className="ad-writes-count">{t(`${count} 個入口`, nounCount(count, 'entry', 'entries'))}</span>
+      ) : null}
     </label>
   )
 }

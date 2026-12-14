@@ -17,6 +17,10 @@ export interface Entry {
   detail?: string | undefined
   /** Whether the flow from it changed, in a comparison. */
   changed: boolean
+  /** In a comparison, whether the entry itself was added or removed (`unchanged` otherwise, or in one revision). */
+  status: string
+  /** The removed entry this one replaces, of the same owner, name and route: its signature changed (`modified`). */
+  replaces?: string | undefined
 }
 
 export interface Step {
@@ -103,6 +107,7 @@ function entriesOf(model: SequenceModel, entities: readonly Row[], comparing: bo
       ownerLabel: type ? (model.byId.get(type)?.label ?? '') : '',
       detail: entryDetail(row),
       changed: comparing && flowChanged(model, row.id),
+      status: comparing ? row.status : 'unchanged',
     })
   }
   return entries.toSorted(

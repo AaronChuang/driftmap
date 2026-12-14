@@ -5,6 +5,19 @@ import {placeAround, relatedTypes} from './focus-layout.js'
 import {placeOf, type Member, type Model, type RelationshipKind, type Type} from './model-types.js'
 import {drawingLocale} from './words.js'
 
+/** Whether a type is an interface, by the kind its extractor gives it. */
+const isInterface = (model: Model, id: string) => model.types.get(id)?.data.typeKind === 'interface'
+
+/**
+ * The kind a relationship is drawn as. Archify draws a realization only from a type that is not an interface to an
+ * interface; one interface extending another (TypeScript's `interface A extends B`, which an extractor may report as
+ * implementing it), or a type "implementing" a class, is the inheritance it is.
+ */
+function drawnKind(model: Model, edge: {from: string; to: string; kind: RelationshipKind}): RelationshipKind {
+  if (edge.kind !== 'realization') return edge.kind
+  return !isInterface(model, edge.from) && isInterface(model, edge.to) ? 'realization' : 'inheritance'
+}
+
 /** An Archify class diagram: what `compileClass` reads. */
 export interface ClassDiagram {
   schema_version: 1
@@ -133,7 +146,7 @@ export function focusDiagram(
       id: `r${index}`,
       from: diagramId(edge.from),
       to: diagramId(edge.to),
-      kind: edge.kind,
+      kind: drawnKind(model, edge),
       ...(edge.label ? {label: edge.label} : {}),
       ...(comparing && edge.status !== 'unchanged' ? {change: edge.status} : {}),
     }))

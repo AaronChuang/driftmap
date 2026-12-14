@@ -14,11 +14,17 @@ export interface Floating {
   y: number
   name: string
   detail?: string | undefined
+  /** The drawing it was read from: a name floated over one diagram never stays over the next. */
+  drawing: unknown
 }
 
 type NameOf = ((card: string) => {name: string; detail?: string | undefined} | undefined) | undefined
 
-export function usePaneDrag(scroller: RefObject<HTMLDivElement | null>, nameOf: NameOf) {
+/**
+ * Drags the diagram, and floats the name of the card under the pointer. The name goes as soon as what is under the
+ * pointer may have changed without it moving: a press, a scroll, or another drawing (`drawing`).
+ */
+export function usePaneDrag(scroller: RefObject<HTMLDivElement | null>, nameOf: NameOf, drawing: unknown) {
   const drag = useRef<{x: number; y: number; left: number; top: number; moved: boolean} | null>(null)
   // A drag that moved the diagram ends in a click, which must not change the selection.
   const dragged = useRef(false)
@@ -26,6 +32,7 @@ export function usePaneDrag(scroller: RefObject<HTMLDivElement | null>, nameOf: 
   const [floating, setFloating] = useState<Floating | null>(null)
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     const element = scroller.current
+    setFloating(null)
     if (!element || event.button !== 0 || event.pointerType === 'touch') return
     if (event.target instanceof Element && event.target.closest('button, a, input, .ad-actions')) return
     // A press on the scroll bars scrolls as they do.
@@ -39,7 +46,7 @@ export function usePaneDrag(scroller: RefObject<HTMLDivElement | null>, nameOf: 
     if (!start?.moved) {
       const card = cardOf(event.target)
       const named = card ? nameOf?.(card) : undefined
-      setFloating(named ? {x: event.clientX, y: event.clientY, ...named} : null)
+      setFloating(named ? {x: event.clientX, y: event.clientY, ...named, drawing} : null)
     }
     if (!element || !start) return
     const dx = event.clientX - start.x
@@ -67,5 +74,14 @@ export function usePaneDrag(scroller: RefObject<HTMLDivElement | null>, nameOf: 
     dragged.current = false
     return ended
   }
-  return {panning, floating, clearFloating: () => setFloating(null), endsDrag, onPointerDown, onPointerMove, onPointerUp}
+  const clearFloating = () => setFloating(null)
+  return {
+    panning,
+    floating: floating?.drawing === drawing ? floating : null,
+    clearFloating,
+    endsDrag,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+  }
 }

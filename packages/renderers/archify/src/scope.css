@@ -15,7 +15,11 @@
 }
 .ad-where {
   display: flex;
-  flex: 1 1 20rem;
+  /*
+   * The trail gives way first: at the narrowest window (1024px) the English tabs and Find need the rest of the row,
+   * and a long trail cuts its levels above, never the one the reader is at.
+   */
+  flex: 1 1 15rem;
   align-items: center;
   gap: var(--projections-space-1);
   min-width: 0;
@@ -142,6 +146,7 @@
   display: flex;
   flex: none;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: var(--projections-space-1);
 }
 .ad-nav button {
@@ -171,4 +176,25 @@
 }
 .ad-nav-changed {
   color: var(--pk-change-strong);
+}
+/*
+ * The three views of one entry, together between two rules under the entries' count: one list of entries feeds them,
+ * and switching among them keeps the entry chosen.
+ */
+.ad-nav-group {
+  display: grid;
+  justify-items: center;
+  border-inline: 1px solid var(--border);
+  padding-inline: var(--projections-space-1);
+}
+.ad-nav-group-label {
+  display: flex;
+  gap: var(--projections-space-1);
+  font-size: var(--projections-font-size-xs);
+  line-height: 1;
+  color: var(--muted);
+}
+.ad-nav-group-tabs {
+  display: flex;
+  gap: var(--projections-space-1);
 }

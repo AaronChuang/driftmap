@@ -6,6 +6,10 @@ import type {Chrome} from './scope-bar.js'
 import type {Models} from './view-models.js'
 import {scoping, showingClass, showingEntry, showingTable, type Change} from './view-state.js'
 import {t} from './words.js'
+import {findKeys as findKeysOf} from './jump-keys.js'
+import {ShortcutsButton, ShortcutSheet, useShortcutKey} from './shortcuts.js'
+
+export {findKeys} from './jump-keys.js'
 
 const kindWords: Record<JumpKind, () => string> = {
   type: () => t('型別', 'Type'),
@@ -40,7 +44,6 @@ function useJumpKey(open: () => void) {
 
 /** The button in the bar that opens the box, saying its keys. */
 function JumpButton({onOpen}: {onOpen: () => void}) {
-  const mac = /mac/iu.test(globalThis.navigator.userAgent)
   return (
     <button
       type="button"
@@ -48,7 +51,7 @@ function JumpButton({onOpen}: {onOpen: () => void}) {
       onClick={onOpen}
       title={t('搜尋並跳到型別、入口、資料表', 'Find and go to a type, entry or table')}
     >
-      {t('搜尋', 'Find')} <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
+      {t('搜尋', 'Find')} <kbd>{findKeysOf()}</kbd>
     </button>
   )
 }
@@ -57,17 +60,19 @@ function JumpPalette({
   models,
   comparing,
   go,
+  recent,
   onClose,
 }: {
   models: Models
   comparing: boolean
   go: (change: Change) => void
+  recent: readonly string[]
   onClose: () => void
 }) {
   const items = useMemo(() => jumpItems(models), [models])
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
-  const shown = useMemo(() => found(items, query, comparing), [items, query, comparing])
+  const shown = useMemo(() => found(items, query, comparing, recent), [items, query, comparing, recent])
   const list = useId()
   const input = useRef<HTMLInputElement>(null)
   const listed = useRef<HTMLUListElement>(null)
@@ -77,6 +82,12 @@ function JumpPalette({
     if (!(event.relatedTarget instanceof Node && box.current?.contains(event.relatedTarget))) onClose()
   }
   useEffect(() => input.current?.focus(), [])
+  // What had the focus before the box opened takes it back when Esc closes the box, so the next key goes where it was.
+  const opener = useRef(globalThis.document.activeElement)
+  const dismiss = () => {
+    onClose()
+    if (opener.current instanceof HTMLElement && opener.current.isConnected) opener.current.focus()
+  }
   // The active row stays in view as the arrows move it.
   useEffect(() => {
     listed.current?.querySelector('[aria-current="true"]')?.scrollIntoView({block: 'nearest'})
@@ -87,7 +98,7 @@ function JumpPalette({
     go(jumpTo(item))
   }
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') onClose()
+    if (event.key === 'Escape') dismiss()
     else if (event.key === 'ArrowDown') setActive(index => Math.min(index + 1, shown.length - 1))
     else if (event.key === 'ArrowUp') setActive(index => Math.max(index - 1, 0))
     else if (event.key === 'Enter') choose(shown[active])
@@ -96,7 +107,10 @@ function JumpPalette({
   }
   const empty = query.trim()
     ? t('找不到符合的名稱', 'Nothing has that name')
-    : t('輸入型別、入口、資料表、命名空間或專案的名稱', 'Type the name of a type, entry, table, namespace or project')
+    : t(
+        '輸入型別、入口、資料表、命名空間或專案的名稱；看過的會列在這裡',
+        'Type the name of a type, entry, table, namespace or project; the places you visit show here',
+      )
   return (
     <div className="ad-jump-backdrop">
       <section ref={box} className="ad-jump" role="dialog" aria-modal="true" aria-label={t('搜尋並前往', 'Find and go to')}>
@@ -127,7 +141,11 @@ function JumpPalette({
               >
                 <span className="ad-jump-kind">{kindWords[item.kind]()}</span>
                 <span className="ad-jump-name">{item.label}</span>
-                <span className="ad-jump-detail">{item.detail}</span>
+                <span className="ad-jump-detail">
+                  {item.detail}
+                  {/* Said in words, not by its edge alone. */}
+                  {comparing && item.changed ? t(' · 有變更', ' · changed') : ''}
+                </span>
               </button>
             </li>
           ))}
@@ -147,20 +165,32 @@ export function useJump(
   comparing: boolean,
   go: (change: Change) => void,
   chrome: Chrome | undefined,
+  /** The places just visited, which the box offers before anything is typed. */
+  recent: readonly string[] = [],
 ): {chrome: Chrome; palette: ReactNode} {
   const [open, setOpen] = useState(false)
   const show = useCallback(() => setOpen(true), [])
   useJumpKey(show)
+  // The keys' sheet, beside the find box: the keyboard model to look up rather than guess.
+  const [keys, setKeys] = useState(false)
+  const showKeys = useCallback(() => setKeys(true), [])
+  useShortcutKey(showKeys)
   return {
     chrome: {
       start: chrome?.start,
       end: (
         <>
           <JumpButton onOpen={show} />
+          <ShortcutsButton onOpen={showKeys} />
           {chrome?.end}
         </>
       ),
     },
-    palette: open ? <JumpPalette models={models} comparing={comparing} go={go} onClose={() => setOpen(false)} /> : null,
+    palette: (
+      <>
+        {open ? <JumpPalette models={models} comparing={comparing} go={go} recent={recent} onClose={() => setOpen(false)} /> : null}
+        {keys ? <ShortcutSheet onClose={() => setKeys(false)} /> : null}
+      </>
+    ),
   }
 }

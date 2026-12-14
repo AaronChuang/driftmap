@@ -1,5 +1,5 @@
 import type {Route} from './path.js'
-import {t} from './words.js'
+import {nounCount, t} from './words.js'
 
 /** A route being traced from its first card. */
 export interface Tracing {
@@ -50,7 +50,7 @@ export function RouteBar({
         <>
           <span className="ad-route-cards">{shown.cards.map(card => route.names.get(card) ?? card).join(' → ')}</span>
           <span>
-            {t(`${shown.cards.length - 1} 步`, `${shown.cards.length - 1} steps`)}
+            {t(`${shown.cards.length - 1} 步`, nounCount(shown.cards.length - 1, 'step'))}
             {directionNote(shown.direction)}
           </span>
         </>

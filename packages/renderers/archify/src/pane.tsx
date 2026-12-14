@@ -1,6 +1,6 @@
-import {useEffect, useEffectEvent, useRef, useState, type ReactNode} from 'react'
+import {useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import type {Rendered} from './archify/render.js'
-import {floatingOffset} from './constants.js'
+import {floatReserve, floatingOffset} from './constants.js'
 import {Minimap} from './minimap.js'
 import {CardActions, useActionsAt} from './pane-actions.js'
 import {cardOf, usePaneDrag} from './pane-drag.js'
@@ -8,7 +8,7 @@ import {MarkFrame} from './pane-mark.js'
 import {RouteBar, shownRoute, type Traced, type Tracing} from './pane-route.js'
 import {useSavePng} from './pane-save.js'
 import {ZoomControls} from './pane-toolbar.js'
-import {useCentre, usePaneZoom} from './pane-zoom.js'
+import {useCentre, usePaneZoom, type Fit, type Zoom} from './pane-zoom.js'
 import {neighbourhood, routeBetween, routeStyle, type Route} from './path.js'
 import {t} from './words.js'
 
@@ -54,6 +54,10 @@ export interface DiagramPaneProps {
   nameOf?: ((card: string) => {name: string; detail?: string | undefined} | undefined) | undefined
   /** What the diagram shows: a new one is fitted and scrolled anew, the same one drawn again keeps its zoom and place. */
   view?: unknown
+  /** How it is fitted: whole (the default), or to its width at a readable scale for a diagram read down its length. */
+  fit?: Fit | undefined
+  /** The zoom it opens at: its fit (the default), or the whole of it where the overview is the point. */
+  opens?: Zoom | undefined
 }
 
 /**
@@ -75,6 +79,8 @@ export function DiagramPane({
   onPick,
   nameOf,
   view,
+  fit,
+  opens,
 }: DiagramPaneProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -92,10 +98,11 @@ export function DiagramPane({
       setRoute(null)
     }
   }
-  const zoom = usePaneZoom(scroller, rendered, view ?? rendered)
+  const zoom = usePaneZoom(scroller, rendered, view ?? rendered, fit, opens)
   useCentre(scroller, view ?? rendered, centre)
-  const drag = usePaneDrag(scroller, nameOf)
-  const [minimap, setMinimap] = useState(true)
+  const drag = usePaneDrag(scroller, nameOf, rendered)
+  // Off until asked for: over a diagram read at its own size, the minimap would cover its lower corner.
+  const [minimap, setMinimap] = useState(false)
   const size = 'svg' in rendered ? rendered : undefined
   const saving = useSavePng(stage, scroller, size)
   const actionsAt = useActionsAt(stage, selected, zoom.scale, rendered)
@@ -125,6 +132,7 @@ export function DiagramPane({
   const onCanvasKey = useEffectEvent((event: KeyboardEvent) => {
     const card = cardOf(event.target)
     if (zoom.zoomKey(event)) return
+    if (moveBetweenCards(event)) return
     if (event.key === 'Escape' && (tracing || route)) {
       setTracing(null)
       setRoute(null)
@@ -147,12 +155,20 @@ export function DiagramPane({
     }
   }, [rendered])
 
+  // One tab stop for the whole diagram (its first card until the arrows move it); the arrows move between the cards.
+  useLayoutEffect(() => {
+    const cards = [...(stage.current?.querySelectorAll<HTMLElement>('.ad-canvas [data-node-id]') ?? [])]
+    if (cards.filter(each => each.getAttribute('tabindex') === '0').length === 1) return
+    cards.forEach((each, index) => each.setAttribute('tabindex', index ? '-1' : '0'))
+  })
   const highlight = highlightStyle(shownRoute(route), selected, edges)
   return (
     <>
       <div className="ad-toolbar">
         {controls}
         {legend}
+        {/* The zoom sits in the bar's lane, at its end, never over the diagram it zooms. */}
+        <ZoomControls zoom={zoom} minimap={minimap} onMinimap={setMinimap} saving={saving} />
         <details className="ad-hint">
           <summary aria-label={t('怎麼操作這張圖', 'How to use this diagram')} title={hint}>
             ⓘ
@@ -162,9 +178,6 @@ export function DiagramPane({
       </div>
       <div className="ad-scroll-frame">
         <RouteBar tracing={tracing} route={route} onCancel={() => setTracing(null)} onClear={() => setRoute(null)} />
-        <div className="ad-toolbar ad-float">
-          <ZoomControls zoom={zoom} minimap={minimap} onMinimap={setMinimap} saving={saving} />
-        </div>
         <div
           className="ad-scroll"
           ref={scroller}
@@ -174,6 +187,7 @@ export function DiagramPane({
           onPointerUp={drag.onPointerUp}
           onPointerCancel={drag.onPointerUp}
           onPointerLeave={drag.clearFloating}
+          onScroll={drag.floating ? drag.clearFloating : undefined}
         >
           {drag.floating ? (
             <div
@@ -186,7 +200,8 @@ export function DiagramPane({
             </div>
           ) : null}
           {size ? (
-            <div className="ad-stage" ref={stage}>
+            // The stage starts below the zoom controls floating over the view's top, so they never cover the diagram's top row.
+            <div className="ad-stage" ref={stage} style={{paddingBlockStart: floatReserve}}>
               {highlight ? <style>{highlight}</style> : null}
               {/* Archify's SVG is built from the extraction's names, each escaped as text; it carries no script. */}
               <div
@@ -218,16 +233,53 @@ export function DiagramPane({
   )
 }
 
-/** Why Archify couldn't draw the diagram. */
+/** How far each arrow moves among a diagram's cards. */
+const cardSteps: Readonly<Partial<Record<string, number>>> = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}
+
+/**
+ * Moves the focus between a diagram's cards with the arrows, in the order they are drawn, making the card focused the
+ * diagram's one tab stop; whether the key was one of them.
+ */
+function moveBetweenCards(event: KeyboardEvent): boolean {
+  const step = cardSteps[event.key]
+  const here = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-node-id]') : null
+  const canvas = here?.closest('.ad-canvas')
+  if (step === undefined || !here || !canvas || event.altKey || event.metaKey || event.ctrlKey) return false
+  const cards = [...canvas.querySelectorAll<HTMLElement>('[data-node-id]')]
+  const next = cards[Math.min(cards.length - 1, Math.max(0, cards.indexOf(here) + step))]
+  if (!next) return false
+  event.preventDefault()
+  here.setAttribute('tabindex', '-1')
+  next.setAttribute('tabindex', '0')
+  next.focus()
+  return true
+}
+
+/**
+ * A diagram Archify couldn't draw: said in the reader's words, with where to go from here; the drawing engine's own
+ * messages (English, with its internal ids) folded under it for whoever reports the problem.
+ */
 function Problems({rendered}: {rendered: Rendered}) {
+  const problems = 'problems' in rendered ? rendered.problems : []
   return (
-    <div className="ad-problems">
-      <p>{t('Archify 沒辦法畫出這張圖：', "Archify couldn't draw this diagram:")}</p>
-      <ul>
-        {('problems' in rendered ? rendered.problems : []).map(problem => (
-          <li key={problem}>{problem}</li>
-        ))}
-      </ul>
+    <div className="ad-problems" role="status">
+      <p className="ad-problems-lead">{t('這張圖畫不出來。', "This diagram can't be drawn.")}</p>
+      <p>
+        {t(
+          '抽取到的關係有一部分不符合繪圖引擎的規則。這不影響其他圖：可以從左側清單換一個項目，或到細節欄看它的成員和關係。',
+          "Some extracted relationships break the drawing engine's rules. The other diagrams are unaffected: choose another item from the list, or see its members and relationships in the details.",
+        )}
+      </p>
+      {problems.length ? (
+        <details>
+          <summary>{t(`繪圖引擎的訊息（${problems.length}）`, `The drawing engine's messages (${problems.length})`)}</summary>
+          <ul>
+            {problems.map(problem => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   )
 }

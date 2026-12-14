@@ -1,7 +1,7 @@
 import {Badge, changeOf, shortValue, type Mark} from './labels.js'
 import type {DataGroup, Graph} from './slice.js'
 import {Name} from '../name.js'
-import {t} from '../words.js'
+import {bracketed, t} from '../words.js'
 
 /** The data mapping column: the values the flow puts into each type's members, and the tables those map to. */
 export function DataColumn({
@@ -48,7 +48,7 @@ export function DataColumn({
                   </span>
                   <span className="fs-name">{flow.kind === 'assigns' ? `← ${name(flow.source)}` : `= ${shortValue(flow.value)}`}</span>
                   <span className="fs-where-inline" title={name(flow.in)}>
-                    （{graph.nodes.get(flow.in)?.label ?? name(flow.in)}）
+                    {bracketed(graph.nodes.get(flow.in)?.label ?? name(flow.in))}
                   </span>
                   <Badge status={flow.status} />
                 </li>
