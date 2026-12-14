@@ -1848,42 +1848,25 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/bridge.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/integrations/vscode/src/bridge/responses.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 11
     }
   },
   "packages/integrations/vscode/src/choices/model.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/choices/recent.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/choices/status-names.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -1903,18 +1886,8 @@
       "count": 2
     }
   },
-  "packages/integrations/vscode/src/commands/inspector.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/commands/pair.ts": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/commands/part.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -1928,17 +1901,9 @@
       "count": 2
     }
   },
-  "packages/integrations/vscode/src/comparator-tests/parse.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/comparator-tests/wire.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/configuration-model.ts": {
@@ -1953,9 +1918,6 @@
     }
   },
   "packages/integrations/vscode/src/current-view/text.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
@@ -1963,17 +1925,11 @@
   "packages/integrations/vscode/src/definition.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/definition/tree-item.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 3
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     },
     "no-nested-ternary": {
       "count": 5
@@ -1982,9 +1938,6 @@
   "packages/integrations/vscode/src/develop-model.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/docs.ts": {
@@ -1998,32 +1951,20 @@
   "packages/integrations/vscode/src/edits.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/environment-model.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 6
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/integrations/vscode/src/environment.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/extension.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2033,14 +1974,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/folder-model.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "packages/integrations/vscode/src/folder-model/changes.ts": {
@@ -2051,16 +1984,8 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/folder-model/compare-all.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/folder-model/identity.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
-    },
-    "constants/no-bare-numbers": {
       "count": 2
     }
   },
@@ -2072,11 +1997,6 @@
   "packages/integrations/vscode/src/folder-model/status.ts": {
     "no-nested-ternary": {
       "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/labels.ts": {
-    "constants/no-bare-numbers": {
-      "count": 13
     }
   },
   "packages/integrations/vscode/src/language-model-tools.ts": {
@@ -2093,9 +2013,6 @@
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 6
-    },
     "no-nested-ternary": {
       "count": 5
     }
@@ -2103,9 +2020,6 @@
   "packages/integrations/vscode/src/language-model-tools/view-tools.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/new-projection-model.ts": {
@@ -2116,27 +2030,11 @@
   "packages/integrations/vscode/src/new-projection.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/new-projection/steps.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/new-projection/wizard.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
-  "packages/integrations/vscode/src/onboarding.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
     }
   },
   "packages/integrations/vscode/src/panels/inspector-panel.ts": {
@@ -2147,17 +2045,11 @@
   "packages/integrations/vscode/src/panels/inspector-webview.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 8
     }
   },
   "packages/integrations/vscode/src/panels/projection-editor.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/panels/projection-tab.ts": {
@@ -2173,22 +2065,11 @@
   "packages/integrations/vscode/src/panels/projection-tab/facts.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/panels/projection-tab/freshness.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
-    }
-  },
-  "packages/integrations/vscode/src/panels/projection-tab/jobs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/panels/projection-tab/kept.ts": {
@@ -2197,9 +2078,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/panels/projection-tab/revision.ts": {
@@ -2213,16 +2091,10 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/projection-sources.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     },
     "no-nested-ternary": {
@@ -2232,9 +2104,6 @@
   "packages/integrations/vscode/src/projections/definition-entry.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/projections/definitions.ts": {
@@ -2245,18 +2114,8 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/projections/pairs.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/projections/rows.ts": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/protocol.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2268,35 +2127,16 @@
   "packages/integrations/vscode/src/renderer-builds.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/row-status.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/rules-language.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/rules-service.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 5
-    },
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/rules-worker.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/runner.ts": {
@@ -2305,24 +2145,15 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 7
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
     }
   },
   "packages/integrations/vscode/src/runner/cli.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "packages/integrations/vscode/src/runner/rpc.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2352,25 +2183,14 @@
   "packages/integrations/vscode/src/status-bar.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/test-items.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
     },
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/testing.ts": {
-    "constants/no-bare-numbers": {
-      "count": 2
     }
   },
   "packages/integrations/vscode/src/testing/api.ts": {
@@ -2378,24 +2198,13 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/testing/run-cases.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    }
-  },
   "packages/integrations/vscode/src/testing/tree.ts": {
-    "constants/no-bare-numbers": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 2
     }
   },
   "packages/integrations/vscode/src/updates.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2406,11 +2215,6 @@
   },
   "packages/integrations/vscode/src/viewing/present.ts": {
     "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "packages/integrations/vscode/src/viewing/pull-requests.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2443,11 +2247,6 @@
       "count": 1
     }
   },
-  "packages/integrations/vscode/src/webview/driving.ts": {
-    "constants/no-bare-numbers": {
-      "count": 5
-    }
-  },
   "packages/integrations/vscode/src/webview/host.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -2459,21 +2258,10 @@
   "packages/integrations/vscode/src/webview/main.ts": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 2
-    },
-    "constants/no-bare-numbers": {
-      "count": 3
     }
   },
   "packages/integrations/vscode/src/webview/probe.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 1
-    },
-    "constants/no-bare-numbers": {
-      "count": 4
-    }
-  },
-  "packages/integrations/vscode/src/webview/report.ts": {
-    "constants/no-bare-numbers": {
       "count": 1
     }
   },
@@ -2485,9 +2273,6 @@
   "packages/integrations/vscode/src/webview/tab-state.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4
-    },
-    "constants/no-bare-numbers": {
-      "count": 1
     }
   },
   "packages/integrations/vscode/src/webview/views.ts": {
