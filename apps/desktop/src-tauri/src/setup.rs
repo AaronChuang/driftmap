@@ -280,6 +280,10 @@ fn first_shown(definitions: &[Value]) -> Option<String> {
         .or_else(|| definitions.iter().find_map(id))
 }
 
+/// How long a feature model may take, its parts included: a large repository's first extraction of a TypeScript program
+/// can take longer than the five minutes a part runs for by default; later ones reuse the cache.
+const FEATURE_MODEL_TIMEOUT_MS: u64 = 1_800_000;
+
 /// One feature-model definition drawn by `renderer`.
 fn definition(id: &str, title: &str, renderer: &str, inputs: &Value) -> Value {
     json!({
@@ -289,7 +293,7 @@ fn definition(id: &str, title: &str, renderer: &str, inputs: &Value) -> Value {
         "renderer": renderer,
         "execution": {
             "environment": ENVIRONMENT,
-            "timeoutMs": 300000,
+            "timeoutMs": FEATURE_MODEL_TIMEOUT_MS,
         },
         "inputs": inputs,
     })

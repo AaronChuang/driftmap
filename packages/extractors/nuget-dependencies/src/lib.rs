@@ -230,6 +230,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
                 file.to_string_lossy().into_owned(),
                 "-p:RestoreRecursive=false".into(),
                 projections_extractor_dotnet_support::NO_AUDIT.into(),
+                projections_extractor_dotnet_support::WARNINGS_AS_WARNINGS.into(),
             ];
             if windows {
                 arguments.push(WINDOWS_TARGETING.into());

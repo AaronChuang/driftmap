@@ -43,6 +43,11 @@ const COMPOSITION: [&str; 3] = ["-t:Build", "-getProperty:TargetPath", "-getProp
 /// Turns off NuGet's vulnerability audit for extraction builds and restores.
 pub const NO_AUDIT: &str = "-p:NuGetAudit=false";
 
+/// Keeps warnings warnings in an extraction's build or restore: a project that treats them as errors (often in Release
+/// only, the configuration extraction builds) would otherwise fail on one that says nothing about its structure, such
+/// as NuGet's NU1507 for package sources the machine adds that the repository doesn't map.
+pub const WARNINGS_AS_WARNINGS: &str = "-p:TreatWarningsAsErrors=false";
+
 /// Lets a Windows-only project (a `net8.0-windows` target, `UseWPF` or
 /// `UseWindowsForms`) build or restore on Linux and macOS, where the SDK otherwise
 /// refuses it with [`WINDOWS_ONLY`]. Only such a project gets it: it also makes a
@@ -190,6 +195,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         // An audit warning about a vulnerable package fails an older revision under
         // TreatWarningsAsErrors, and says nothing about its structure.
         NO_AUDIT,
+        WARNINGS_AS_WARNINGS,
         "-p:UseSharedCompilation=false",
         "-nodeReuse:false",
         "--disable-build-servers",

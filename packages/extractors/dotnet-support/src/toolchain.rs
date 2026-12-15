@@ -29,14 +29,19 @@ impl Dotnet {
     }
 
     /// The configured `dotnet` with a private CLI home under `scratch` (unless
-    /// the definition grants `DOTNET_CLI_HOME`), no telemetry, logo or node
-    /// reuse, the `DOTNET_ROOT` of an absolute executable, and a NuGet scratch
-    /// folder shared by the user's extractions ([`nuget_scratch`]).
+    /// the definition grants `DOTNET_CLI_HOME`), no telemetry, logo, first-run
+    /// changes to the user's PATH or certificates, or node reuse, the
+    /// `DOTNET_ROOT` of an absolute executable, and a NuGet scratch folder
+    /// shared by the user's extractions ([`nuget_scratch`]).
     pub fn new(cx: &Context, scratch: &Path) -> Result<Self> {
         let executable = Self::executable(cx)?;
         let mut env = BTreeMap::from([
             ("DOTNET_CLI_TELEMETRY_OPTOUT".into(), "1".into()),
             ("DOTNET_NOLOGO".into(), "1".into()),
+            // The SDK's first run in each private CLI home would otherwise add that home's tools folder to the user's
+            // PATH (on Windows, in the registry, where it outlives the home) and make a development certificate.
+            ("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH".into(), "false".into()),
+            ("DOTNET_GENERATE_ASPNET_CERTIFICATE".into(), "false".into()),
             ("MSBUILDDISABLENODEREUSE".into(), "1".into()),
             ("DOTNET_CLI_HOME".into(), scratch.join("home").to_string_lossy().into_owned()),
         ]);

@@ -200,6 +200,7 @@ fn installed_helper_runs_prebuilt_without_restoring_or_building_it() {
     let build = &runs[2];
     assert!(build[2].ends_with("App.csproj"));
     assert!(build.contains(&NO_AUDIT.to_owned()), "{build:?}");
+    assert!(build.contains(&WARNINGS_AS_WARNINGS.to_owned()), "{build:?}");
     // It would make the restore download the Windows targeting packs, which only a Windows-only project needs.
     assert!(!build.contains(&WINDOWS_TARGETING.to_owned()), "{build:?}");
     // Build output goes outside the checkout, so a stopped run leaves nothing there.
