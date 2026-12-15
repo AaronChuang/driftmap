@@ -10,8 +10,10 @@ asking agents to read a project for us, we need tools that keep up: a high-level
 picture of a project's architecture and of each change, so we can easily see
 whether an agent has drifted off course. That is what Driftmap is for. It draws
 a project as architecture, class, sequence, ER and data-flow diagrams, compares
-two commits, two branches or your uncommitted changes, and marks on the diagrams
-what was added, modified or removed.
+any two branches, tags or commits or your uncommitted changes, and marks on the
+diagrams what was added, modified or removed. An analysis tab points out where
+the code has grown tangled: dependency cycles, long methods and tightly coupled
+types and namespaces.
 
 Driftmap is an **unofficial fork** of
 [GitHub Next's Projections](https://github.com/githubnext/projections). It is
@@ -24,7 +26,7 @@ Driftmap combines two open-source projects:
 
 | Project                                                                | Version                   | License                     | Role in Driftmap                                                                                                  |
 | ---------------------------------------------------------------------- | ------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [Projections](https://github.com/githubnext/projections) (GitHub Next) | v0.3.6 (`main`, c8fc7a6d) | MIT                         | The framework: the runtime that extracts from code, the engine that compares two versions, the viewer and the CLI |
+| [Projections](https://github.com/githubnext/projections) (GitHub Next) | 0.6.0+ (`main`, 2cfb309f) | MIT                         | The framework: the runtime that extracts from code, the engine that compares two versions, the viewer and the CLI |
 | [Archify](https://github.com/tt-a1i/archify) (tt-a1i)                  | 3.3.5 (fb0725d)           | Apache-2.0 (some files MIT) | The drawing: layout and rendering of class, sequence, architecture, ER and data-flow diagrams                     |
 
 Projections decides what to extract from the code and what differs between two
@@ -44,18 +46,22 @@ were unrelated, and Driftmap connects them:
   entry points removed), and type declarations are added; everything else is
   kept as is. Each change is listed in
   [VENDOR.md](../packages/renderers/archify/VENDOR.md).
-- **Completing the review flow**: the viewer gains a menu to choose what to
-  compare and navigation between diagrams (with a way back), so the whole review
-  happens on one page.
+- **Completing the review flow**: the desktop app opens a repository on a page
+  of Driftmap's own, which asks Projections' viewer server to extract and
+  compare, so choosing what to compare, moving between diagrams (with a way
+  back) and reading the code all happen on one page.
 
 ## What Driftmap adds
 
 Projections provides the framework to extract, compare and present; on top of
 it, Driftmap adds a set of projections aimed at understanding architecture:
 
-- **Five diagrams**: one code model can be shown as architecture, class,
-  sequence, ER and data-flow diagrams. Clicking a type or member shows its
-  source and how it changed, and you can always go back a level.
+- **Diagrams in tabs**: one code model can be shown as architecture, class,
+  sequence, ER and data-flow diagrams, feature slices and an analysis; in a
+  comparison, a change summary comes first. Every tab follows one scope (all
+  projects, a project or a namespace), chosen in the tree or the bar above.
+  Clicking a type or member shows its source and how it changed, and you can
+  always go back.
 - **Code-model extraction**: types, members, call order, reads and writes, ORM
   writes, SQL and outgoing HTTP requests. C# and TypeScript are read with their
   compilers' own analysis (Roslyn, the TypeScript compiler); Java, Kotlin,
@@ -68,19 +74,32 @@ it, Driftmap adds a set of projections aimed at understanding architecture:
   `setup`), so a sequence diagram starts where a request or a click does.
 - **Feature slices**: from an entry point (an API or a background job), follow
   the calls and the data down to the table columns that get written.
-- **Comparison menu**: choose the two versions to compare right in the viewer,
-  by branch or by picking two commits on a timeline, with tags shown. The
-  diagrams above come first; Projections' raw extractions are under "Advanced".
+- **Analysis**: dependency cycles between projects, namespaces, types and
+  methods, each written as a path (`A ⇒ B ⇒ C ⇒ A`) with the type relationships
+  behind every step; navigations between entities (such as EF Core's) are listed
+  apart. The longest and busiest methods, the largest and most coupled types,
+  and each namespace's coupling and instability. In a comparison it starts with
+  what the change did: cycles added, changed or resolved, methods that grew, and
+  namespace dependencies added or removed.
+- **Finding your way**: ⌘K jumps to a type, entry, table or namespace by name; a
+  picked type's relationships are listed under the diagram, and clicking one
+  frames it on the diagram before moving there.
+- **Comparing any two revisions**: choose branches, tags or commits, compared
+  from their merge base by default, or your uncommitted changes.
+- **Quicker re-extraction**: each language's extraction is cached by the files
+  it reads, so editing only the front end reuses the C# extraction and the other
+  way round. The status bar says how long the last extraction took, part by
+  part.
 
 Supported today:
 
-| Language     | Frameworks and libraries read                                      |
-| ------------ | ------------------------------------------------------------------ |
-| C#           | ASP.NET Core, Entity Framework Core, dependency injection          |
-| TypeScript   | Angular, React, Vue (`<script setup>`), `fetch`, axios, HttpClient |
-| Java, Kotlin | Spring (MVC, Data JPA, JDBC, RestTemplate, WebClient, Feign)       |
-| Python       | FastAPI, SQLAlchemy, SQLModel, requests, httpx, Celery tasks       |
-| Go           | net/http, chi, Gin, database/sql, sqlx, GORM                       |
+| Language     | Frameworks and libraries read                                                                                                          |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| C#           | ASP.NET Core, Entity Framework Core (including contexts made through `IDbContextFactory`, as Hot Chocolate does), dependency injection |
+| TypeScript   | Angular, React, Vue (`<script setup>`), `fetch`, axios, HttpClient                                                                     |
+| Java, Kotlin | Spring (MVC, Data JPA, JDBC, RestTemplate, WebClient, Feign)                                                                           |
+| Python       | FastAPI, SQLAlchemy, SQLModel, requests, httpx, Celery tasks                                                                           |
+| Go           | net/http, chi, Gin, database/sql, sqlx, GORM                                                                                           |
 
 The app and its diagrams are in English or Traditional Chinese (**Language**
 menu).
@@ -90,7 +109,8 @@ menu).
 Download the installer from
 [Releases](https://github.com/AaronChuang/driftmap/releases): a `.dmg` for macOS
 on Apple Silicon (M1 or later), an `.exe` installer for Windows x64. Open it,
-choose a repository, and Driftmap finds its projects and draws them.
+choose a repository, and Driftmap finds its projects and draws them. The menu
+can switch to Projections' own viewer page instead.
 
 The app is not signed yet:
 
@@ -136,12 +156,21 @@ usage; for what Driftmap adds, this document is the reference.
 
 ## Syncing with upstream
 
+`main` mirrors upstream; `driftmap` merges it in on a branch of its own, so the
+history already pushed is never rewritten.
+
 ```bash
 git fetch upstream --tags
 git checkout main && git merge --ff-only upstream/main && git push origin main
-git checkout driftmap && git rebase upstream/main
-git push --force-with-lease origin driftmap
+git checkout -b sync/upstream driftmap
+git merge main          # resolve the conflicts, then run the checks
+git commit
+git checkout driftmap && git merge --ff-only sync/upstream
+git push origin driftmap
 ```
+
+Upstream changes extractors' IDs from time to time, so re-extract both sides of
+a comparison that crosses a sync.
 
 ## License
 
