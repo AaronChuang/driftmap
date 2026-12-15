@@ -2,7 +2,6 @@
 
 use super::values::{argument, is_true};
 use super::{Evaluator, Resource, Value};
-use crate::kinds;
 use crate::parse::Arg;
 use serde_json::{Map, Value as Json, json};
 use std::collections::BTreeMap;
@@ -61,7 +60,7 @@ impl Evaluator<'_, '_> {
         if let Some(existing) = self.app.resources.get_mut(&key) {
             existing.conditional &= conditional;
         } else {
-            let kind = kinds::kind(method);
+            let kind = self.app.kinds.kind(method).to_owned();
             let mut data = Map::new();
             data.insert("method".into(), json!(method));
             if let crate::parse::Expr::New {
@@ -71,7 +70,9 @@ impl Evaluator<'_, '_> {
             {
                 data.insert("type".into(), json!(type_name));
             }
-            self.describe(&mut data, kind, method, generics, args, values, at);
+            // What the arguments mean, and what is redacted, follows the method's own classification: a kind a team
+            // defines only names the resource's kind.
+            self.describe(&mut data, crate::kinds::named(method), method, generics, args, values, at);
             self.app.resources.insert(
                 key.clone(),
                 Resource {
