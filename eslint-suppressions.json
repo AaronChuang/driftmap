@@ -4,16 +4,6 @@
       "count": 1
     }
   },
-  "packages/comparators/runtime/js/src/abi.ts": {
-    "constants/no-bare-numbers": {
-      "count": 11
-    }
-  },
-  "packages/comparators/runtime/js/src/execute.ts": {
-    "constants/no-bare-numbers": {
-      "count": 3
-    }
-  },
   "packages/extractors/typescript-support/src/compiler.ts": {
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 1
