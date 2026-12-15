@@ -128,7 +128,7 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
             .with_context(|| format!("The runner supplied no `{name}` extraction; {ID} joins its parts as upstream extractions"))?;
         // A part the runner couldn't extract is left out, and said so, so the others still show.
         if let Some(error) = part["failed"].as_str() {
-            failed.push(json!({"name": name, "extractor": entry["extractor"], "error": error}));
+            failed.push(json!({"name": name, "extractor": entry["extractor"], "inputs": entry["inputs"], "error": error}));
             continue;
         }
         match entry["extractor"].as_str() {

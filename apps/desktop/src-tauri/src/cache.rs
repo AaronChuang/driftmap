@@ -12,8 +12,18 @@ use crate::environment;
 /// Deletes the CLI's cached extractions of the repository at `root`, as the CLI names it: by its Git common directory.
 /// The last results the viewer shows while it extracts stay.
 pub fn clear_extractions(root: &Path) -> Result<(), String> {
+    clear(root, "extractions")
+}
+
+/// Deletes the last results the viewer kept of the repository at `root`, which it shows while it extracts.
+pub fn clear_last(root: &Path) -> Result<(), String> {
+    clear(root, "last")
+}
+
+/// Deletes the CLI's `kind` of cached files for the repository at `root`.
+fn clear(root: &Path, kind: &str) -> Result<(), String> {
     let Some(base) = base() else { return Ok(()) };
-    let directory = base.join("extractions").join(repository_name(&common_directory(root)?));
+    let directory = base.join(kind).join(repository_name(&common_directory(root)?));
     match std::fs::remove_dir_all(&directory) {
         Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(format!("{} could not be removed: {error}", directory.display())),
         _ => Ok(()),

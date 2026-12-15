@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "The start page, to open a repository and list the recent ones, and Driftmap's own page, to reach the viewer server, find where a branch left another and save a diagram",
+  "description": "The start page, to open a repository and list the recent ones, and Driftmap's own page, to reach the viewer server, find where a branch left another, save a diagram, install a part's packages, leave a part out and set the repository up again",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -11,6 +11,10 @@
     "allow-note-start-page",
     "allow-viewer-api",
     "allow-merge-base",
-    "allow-save-file"
+    "allow-save-file",
+    "allow-install-packages",
+    "allow-skipped-parts",
+    "allow-skip-part",
+    "allow-reset-repository"
   ]
 }

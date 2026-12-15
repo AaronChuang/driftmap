@@ -102,6 +102,7 @@ async fn write_definitions(app: &AppHandle, root: &Path, version: &str, status: 
     if !go.is_empty() {
         inputs["go"] = json!({"roots": go});
     }
+    crate::choices::leave_out(&mut inputs, &crate::choices::skipped(root));
     if inputs.as_object().is_some_and(serde_json::Map::is_empty) {
         if !javascript.is_empty() {
             return Err(javascript_advice(&javascript, false));

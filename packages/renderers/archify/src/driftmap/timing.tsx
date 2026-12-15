@@ -6,7 +6,57 @@ import type {Timing} from './job.js'
 
 const seconds = (ms: number) => `${(ms / millisecondsPerSecond).toFixed(1)} s`
 
-export function LastTiming({timing}: {timing: Timing}) {
+/** The parts left out of the architecture, each to take back in. */
+function Skipped({skipped, onRestore}: {skipped: readonly string[]; onRestore: (subject: string) => void}) {
+  if (skipped.length === 0) return null
+  return (
+    <div className="dm-skipped">
+      <p>{t('不抽取的部分', 'Parts left out')}</p>
+      <ul>
+        {skipped.map(subject => (
+          <li key={subject}>
+            <code>{subject}</code>
+            <button
+              type="button"
+              onClick={() => {
+                onRestore(subject)
+              }}
+            >
+              {t('恢復', 'Take back in')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Sets the repository up again from scratch: the app asks first, then opens it again. */
+export function ResetButton({onReset}: {onReset: () => void}) {
+  return (
+    <button
+      type="button"
+      className="dm-reset"
+      title={t(
+        '重新尋找專案、重寫設定，並清掉抽取快取與上次的結果後從頭抽取',
+        'Find the projects again, rewrite the definitions, and clear the cached extractions and last results to extract afresh',
+      )}
+      onClick={onReset}
+    >
+      {t('清除並重建', 'Clear and rebuild')}
+    </button>
+  )
+}
+
+export function LastTiming({
+  timing,
+  skipped,
+  onRestore,
+}: {
+  timing: Timing
+  skipped: readonly string[]
+  onRestore: (subject: string) => void
+}) {
   const parts = timing.parts.filter(part => part.ms !== undefined)
   const cached = parts.filter(part => (part.ms ?? 0) < cachedPartMs).length
   // What no part accounts for: preparing, joining the parts, and asking the server; told only when every part's time is.
@@ -41,6 +91,7 @@ export function LastTiming({timing}: {timing: Timing}) {
       ) : (
         <p>{t('這次沒有分成多個部分抽取。', 'This extraction ran in one part.')}</p>
       )}
+      <Skipped skipped={skipped} onRestore={onRestore} />
     </details>
   )
 }

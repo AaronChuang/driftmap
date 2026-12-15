@@ -48,6 +48,11 @@ pub const NO_AUDIT: &str = "-p:NuGetAudit=false";
 /// as NuGet's NU1507 for package sources the machine adds that the repository doesn't map.
 pub const WARNINGS_AS_WARNINGS: &str = "-p:TreatWarningsAsErrors=false";
 
+/// Keeps NuGet's NU1507 a warning even where a project lists it among its `WarningsAsErrors`, which
+/// [`WARNINGS_AS_WARNINGS`] leaves as they are: it says the machine has more package sources than the repository maps,
+/// which depends on the machine and nothing about the structure.
+pub const SOURCES_AS_WARNING: &str = "-p:WarningsNotAsErrors=NU1507";
+
 /// Lets a Windows-only project (a `net8.0-windows` target, `UseWPF` or
 /// `UseWindowsForms`) build or restore on Linux and macOS, where the SDK otherwise
 /// refuses it with [`WINDOWS_ONLY`]. Only such a project gets it: it also makes a
@@ -196,6 +201,7 @@ pub fn collect(cx: &Context, contract: &Contract) -> Result<Value> {
         // TreatWarningsAsErrors, and says nothing about its structure.
         NO_AUDIT,
         WARNINGS_AS_WARNINGS,
+        SOURCES_AS_WARNING,
         "-p:UseSharedCompilation=false",
         "-nodeReuse:false",
         "--disable-build-servers",

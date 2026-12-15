@@ -1,16 +1,17 @@
 // Driftmap's own page for a repository: it asks the viewer server to extract the projection at the working tree, or to
 // compare two revisions, shows the last result meanwhile, and draws the diagrams itself, with no host frame around them.
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {createModel} from '@githubnext/projections-renderer-kit'
 import type {RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
 import {ArchifyView, type ArchifyProps} from '../view.js'
+import type {PartActions} from '../failed.js'
 import {speak, t} from '../words.js'
 import {millisecondsPerSecond} from '../constants.js'
-import {saveFile, source, workingTree, type Pair, type Progress} from './api.js'
+import {invoke, saveFile, source, workingTree, type Pair, type Progress} from './api.js'
 import {CompareMenu} from './compare-menu.js'
 import {followsWorkingTree, useJob, useStaleness, type Presented, type Shown} from './job.js'
-import {LastTiming} from './timing.js'
+import {LastTiming, ResetButton} from './timing.js'
 
 /** The extractions the view draws: an architecture model (`accepts`). */
 type Drawn = Extract<ArchifyProps['init'], {mode: 'extraction'}>['extraction']
@@ -112,14 +113,67 @@ function Parts({progress}: {progress: Progress | undefined}) {
   )
 }
 
+/**
+ * What the app does about a failed part, each followed by `done`: the page extracts again in place, the last result
+ * staying up meanwhile.
+ */
+function partActionsOf(done: () => void): PartActions {
+  return {
+    install: async directory => {
+      await invoke('install_packages', {directory})
+      done()
+    },
+    skip: async subject => {
+      await invoke('skip_part', {subject, skip: true})
+      done()
+    },
+  }
+}
+
+/** Sets the repository up again from scratch, once the person agrees; the app says in a dialog why it couldn't. */
+function reset() {
+  void invoke('reset_repository')
+}
+
+/** The parts the repository's architecture leaves out, as the app keeps them, read again each time `asked` grows. */
+function useSkipped(asked: number): string[] {
+  const [skipped, setSkipped] = useState<string[]>([])
+  useEffect(() => {
+    invoke('skipped_parts').then(
+      answer => {
+        setSkipped(Array.isArray(answer) ? answer.filter(each => typeof each === 'string') : [])
+      },
+      () => {
+        setSkipped([])
+      },
+    )
+  }, [asked])
+  return skipped
+}
+
 export function App() {
   const {projection, locale} = useMemo(() => settings(), [])
   speak(locale)
   const environment = useMemo(() => environmentOf(locale), [locale])
   const [pair, setPair] = useState<Pair | null>(null)
+  // How many times a part's packages were installed or a part left out or taken back in: each extracts again.
+  const [changed, setChanged] = useState(0)
+  const skipped = useSkipped(changed)
+  const partActions = useMemo(
+    () =>
+      partActionsOf(() => {
+        setChanged(current => current + 1)
+      }),
+    [],
+  )
+  const restore = useCallback((subject: string) => {
+    void invoke('skip_part', {subject, skip: false, report: true}).then(() => {
+      setChanged(current => current + 1)
+    })
+  }, [])
   const staleness = useStaleness(projection)
   // A pair of commits stays as it is whatever the working tree does.
-  const shown = useJob(projection, pair, followsWorkingTree(pair) ? staleness : 0)
+  const shown = useJob(projection, pair, followsWorkingTree(pair) ? staleness + changed : changed)
   const presented = shown.presented
   const init = useMemo(() => (presented ? initOf(presented, environment) : undefined), [presented, environment])
   const model = useMemo(() => (init ? createModel(init) : undefined), [init])
@@ -156,6 +210,7 @@ export function App() {
       viewport={undefined}
       saveFile={saveFile}
       requestSource={requestSource}
+      partActions={partActions}
       chrome={{
         start: <Back />,
         end: (
@@ -165,7 +220,10 @@ export function App() {
                 {status}
               </span>
             ) : null}
-            {!status && shown.timing ? <LastTiming timing={shown.timing} /> : null}
+            <div className="dm-corner">
+              {!status && shown.timing ? <LastTiming timing={shown.timing} skipped={skipped} onRestore={restore} /> : null}
+              <ResetButton onReset={reset} />
+            </div>
             <CompareMenu pair={pair} onChoose={setPair} />
           </>
         ),

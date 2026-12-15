@@ -10,7 +10,7 @@ import {diagrams} from './diagram-nav.js'
 import {drawnSize} from './drawn.js'
 import {ErdPane, TableList, useErdTab, type ErdTab} from './erd-tab.js'
 import {SavingContext} from './export.js'
-import {FailedParts, failedParts} from './failed.js'
+import {FailedParts, failedParts, type PartActions} from './failed.js'
 import {ListReach} from './list-heading.js'
 import {Reveal, ResizeHandle, fittedPanels, limits, useNarrow, usePanels, type Panels} from './panels.js'
 import {insideOf, keepingInScope, scopeCounts, tablesInside} from './scope.js'
@@ -224,7 +224,7 @@ function columnsOf(panels: Panels): string {
 export type ArchifyProps = Pick<
   RendererProps<typeof accepts>,
   'init' | 'model' | 'comparing' | 'environment' | 'viewport' | 'saveFile' | 'requestSource'
-> & {chrome?: Chrome | undefined}
+> & {chrome?: Chrome | undefined; partActions?: PartActions | undefined}
 
 export function ArchifyView(props: ArchifyProps) {
   speak(props.environment.locale)
@@ -294,7 +294,7 @@ export function ArchifyView(props: ArchifyProps) {
           '這份抽取結果沒有型別：類別圖和循序圖需要 code model（code-model/v0）。',
           'This extraction has no types: the class and sequence diagrams need a code model (code-model/v0).',
         )}
-        <FailedParts parts={failed} />
+        <FailedParts parts={failed} actions={props.partActions} />
       </div>
     )
   }
@@ -343,7 +343,7 @@ export function ArchifyView(props: ArchifyProps) {
           >
             «
           </button>
-          <FailedParts parts={failed} />
+          <FailedParts parts={failed} actions={props.partActions} />
           <StructureTree structure={structure} scope={state.scope} comparing={comparing} go={go} folded={readsWholeModel(state.tab)} />
           {(state.scope.level !== 'projects' || state.scope.service) && state.tab !== 'architecture' && !readsWholeModel(state.tab) ? (
             <ListReach everywhere={state.everywhere} setEverywhere={everywhere => go(() => ({everywhere}))} />

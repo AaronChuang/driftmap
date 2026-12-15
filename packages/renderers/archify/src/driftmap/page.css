@@ -155,12 +155,30 @@ body,
   color: var(--pk-change-strong);
   white-space: normal;
 }
-/* The last extraction's time, where the running one's status stands: its total, opening to each part's. */
-.dm-timing {
+/* The bottom left corner: the last extraction's time and the way to set the repository up again. */
+.dm-corner {
   position: fixed;
   z-index: 15;
   inset-block-end: var(--projections-space-3);
   inset-inline-start: var(--projections-space-3);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--projections-space-2);
+}
+.dm-reset {
+  color: var(--muted);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  padding: var(--projections-space-1) var(--projections-space-3);
+  font: inherit;
+  cursor: pointer;
+}
+.dm-reset:hover {
+  color: var(--text);
+}
+/* The last extraction's time, where the running one's status stands: its total, opening to each part's. */
+.dm-timing {
   max-width: min(32rem, 60vw);
   max-height: 50vh;
   overflow: auto;
@@ -182,4 +200,20 @@ body,
 }
 .dm-timing p {
   margin: var(--projections-space-2) 0 0;
+}
+.dm-skipped ul {
+  margin: var(--projections-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+}
+.dm-skipped li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--projections-space-2);
+}
+.dm-skipped button {
+  font: inherit;
+  cursor: pointer;
 }

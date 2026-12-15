@@ -231,6 +231,7 @@ fn restored(cx: &Context, d: &Value) -> Result<(Vec<Project>, Vec<String>)> {
                 "-p:RestoreRecursive=false".into(),
                 projections_extractor_dotnet_support::NO_AUDIT.into(),
                 projections_extractor_dotnet_support::WARNINGS_AS_WARNINGS.into(),
+                projections_extractor_dotnet_support::SOURCES_AS_WARNING.into(),
             ];
             if windows {
                 arguments.push(WINDOWS_TARGETING.into());

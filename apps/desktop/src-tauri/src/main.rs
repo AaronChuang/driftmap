@@ -3,10 +3,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod cache;
+mod choices;
 mod environment;
 mod language;
 mod page;
+mod path_repair;
 mod recent;
+mod repair;
 mod setup;
 mod viewer;
 mod written;
@@ -56,10 +59,15 @@ fn main() {
             current_language,
             note_start_page,
             page::viewer_api,
-            page::merge_base
+            page::merge_base,
+            repair::install_packages,
+            repair::skipped_parts,
+            repair::skip_part,
+            repair::reset_repository
         ])
         .setup(|app| {
             language::load(app.handle());
+            path_repair::repair(app.handle());
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("Driftmap")
@@ -190,6 +198,11 @@ fn current_language() -> &'static str {
     language::current().tag()
 }
 
+/// The repository the viewer shows, if one is open.
+fn shown_root(app: &AppHandle) -> Option<PathBuf> {
+    app.state::<Shown>().0.lock().expect("shown lock").clone()
+}
+
 /// Where the window shows the open repository (`page::address`), if one is open.
 fn shown_address(app: &AppHandle) -> Option<Url> {
     let opened = app.state::<page::Server>().opened()?;
@@ -311,19 +324,19 @@ async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
 /// extractions, then opens it again: the fix for definitions an earlier setup got wrong, or for a cached extraction of
 /// the working tree that something its key doesn't see has outdated, once the person agrees.
 async fn rewrite(app: &AppHandle) -> Result<(), String> {
-    let Some(root) = app.state::<Shown>().0.lock().expect("shown lock").clone() else {
+    let Some(root) = shown_root(app) else {
         return Err(text("請先開啟一個專案。", "Open a repository first.").into());
     };
     let agreed = app
         .dialog()
         .message(if language::chinese() {
             format!(
-                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，清掉這個專案的抽取快取，然後重新開啟並從頭抽取一次。",
+                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，清掉這個專案的抽取快取與上次的結果，然後重新開啟並從頭抽取一次。略過的部分與同意過的安裝指令會保留。",
                 root.display()
             )
         } else {
             format!(
-                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, clears the repository's cached extractions, and opens it again, extracting it afresh.",
+                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, clears the repository's cached extractions and last results, and opens it again, extracting it afresh. The parts left out and the installs agreed to stay.",
                 root.display()
             )
         })
@@ -340,6 +353,7 @@ async fn rewrite(app: &AppHandle) -> Result<(), String> {
     show_start(app);
     setup::rewrite_definitions(app, &root, |text| status(app, text)).await?;
     cache::clear_extractions(&root)?;
+    cache::clear_last(&root)?;
     open(app, &root).await
 }
 

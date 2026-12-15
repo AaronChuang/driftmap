@@ -9,6 +9,10 @@ fn main() {
         "note_start_page",
         "viewer_api",
         "merge_base",
+        "install_packages",
+        "skipped_parts",
+        "skip_part",
+        "reset_repository",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))
         .expect("failed to build the app's permissions");

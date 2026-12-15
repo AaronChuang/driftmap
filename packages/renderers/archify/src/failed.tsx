@@ -8,6 +8,20 @@ export interface FailedPart {
   name: string
   extractor: string
   error: string
+  /** The path it reads (a tsconfig, a project file, a source root), which leaving it out names. */
+  subject?: string | undefined
+}
+
+/** What the page around the view can do about a failed part: install its packages, or leave it out. */
+export interface PartActions {
+  install: (directory: string) => Promise<void>
+  skip: (subject: string) => Promise<void>
+}
+
+/** The path a part reads, from its inputs. */
+function subjectOf(inputs: unknown): string | undefined {
+  const read = ['tsconfig', 'project', 'root'].map(key => field(inputs, key)).find(value => typeof value === 'string')
+  return typeof read === 'string' ? read : undefined
 }
 
 /** The parts the shown extraction left out (`metadata.failedParts`): the after side's in a comparison. */
@@ -20,7 +34,7 @@ export function failedParts(init: RendererProps<typeof accepts>['init']): Failed
     const extractor = field(part, 'extractor')
     const error = field(part, 'error')
     return typeof name === 'string' && typeof error === 'string'
-      ? [{name, extractor: typeof extractor === 'string' ? extractor : '', error}]
+      ? [{name, extractor: typeof extractor === 'string' ? extractor : '', error, subject: subjectOf(field(part, 'inputs'))}]
       : []
   })
 }
@@ -46,29 +60,29 @@ export function reasonOf(error: string): string {
   return clauses.at(-1) ?? first
 }
 
-/** The install command of the package manager a failure names in its advice (`bun add --dev …`): `npm ci` otherwise. */
-function installCommand(error: string): string {
-  const manager = /\x60(bun|pnpm|yarn) add\b/u.exec(error)?.[1]
-  return manager ? `${manager} install` : 'npm ci'
+/** The directory whose packages a failure says aren't installed (`.` for the root); none for another failure. */
+export function uninstalledIn(error: string): string | undefined {
+  if (!/No \x60[\w@/.-]+\x60 package is installed there/u.test(error)) return undefined
+  return /resolved from (\S+) in the repository checkout/u.exec(error)?.[1] ?? '.'
 }
 
 /**
  * What to do about a failure the reader can fix themselves, in their language: a project whose packages aren't
- * installed yet, as in a fresh clone, has no compiler to read it with.
+ * installed yet, as in a fresh clone, has no compiler to read it with. The install is the project's package manager's
+ * (`npm ci`, `pnpm install`…), which its lockfile names.
  */
 export function adviceOf(error: string): string | undefined {
-  if (!/No \x60[\w@/.-]+\x60 package is installed there/u.test(error)) return undefined
-  const directory = /resolved from (\S+) in the repository checkout/u.exec(error)?.[1] ?? '.'
-  const command = installCommand(error)
+  const directory = uninstalledIn(error)
+  if (directory === undefined) return undefined
   if (directory === '.') {
     return t(
-      `這個專案的套件還沒安裝（例如剛 clone 下來）。在專案根目錄執行 ${command}，再回到 Driftmap 重新開啟這個專案。`,
-      `The repository has no packages installed yet (a fresh clone, say). Run ${command} at its root, then reopen it in Driftmap.`,
+      '這個專案的套件還沒安裝（例如剛 clone 下來）。在專案根目錄用它的套件管理工具安裝（npm ci、pnpm install 等），再重新開啟這個專案。',
+      'The repository has no packages installed yet (a fresh clone, say). Install them at its root with its package manager (npm ci, pnpm install…), then reopen it.',
     )
   }
   return t(
-    `${directory} 的套件還沒安裝（例如剛 clone 下來）。在 ${directory} 執行 ${command}，再回到 Driftmap 重新開啟這個專案。`,
-    `${directory} has no packages installed yet (a fresh clone, say). Run ${command} in ${directory}, then reopen the repository in Driftmap.`,
+    `${directory} 的套件還沒安裝（例如剛 clone 下來）。在 ${directory} 用它的套件管理工具安裝（npm ci、pnpm install 等），再重新開啟這個專案。`,
+    `${directory} has no packages installed yet (a fresh clone, say). Install them in ${directory} with its package manager (npm ci, pnpm install…), then reopen the repository.`,
   )
 }
 
@@ -122,8 +136,61 @@ function CopyFailures({parts}: {parts: readonly FailedPart[]}) {
   )
 }
 
-/** Says which parts the diagrams leave out: each one's reason, and its whole failure behind a second disclosure. */
-export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
+/** What can be done about one failed part where the page can act: install its packages, or leave it out. */
+function PartButtons({part, actions}: {part: FailedPart; actions: PartActions}) {
+  const [busy, setBusy] = useState<string | undefined>(undefined)
+  const [problem, setProblem] = useState<string | undefined>(undefined)
+  const directory = uninstalledIn(part.error)
+  const act = (doing: string, action: () => Promise<void>) => {
+    setBusy(doing)
+    setProblem(undefined)
+    action().then(
+      () => {
+        setBusy(undefined)
+      },
+      (error: unknown) => {
+        setBusy(undefined)
+        setProblem(error instanceof Error ? error.message : String(error))
+      },
+    )
+  }
+  return (
+    <div className="ad-failed-actions">
+      {directory === undefined ? null : (
+        <button
+          type="button"
+          disabled={busy !== undefined}
+          onClick={() => {
+            act(t('安裝中…', 'Installing…'), () => actions.install(directory))
+          }}
+        >
+          {t('安裝套件並重新抽取', 'Install packages and extract again')}
+        </button>
+      )}
+      {part.subject === undefined ? null : (
+        <button
+          type="button"
+          disabled={busy !== undefined}
+          title={part.subject}
+          onClick={() => {
+            const subject = part.subject
+            if (subject !== undefined) act(t('略過中…', 'Leaving out…'), () => actions.skip(subject))
+          }}
+        >
+          {t('不要抽取這個部分', 'Leave this part out')}
+        </button>
+      )}
+      {busy === undefined ? null : <span role="status">{busy}</span>}
+      {problem === undefined ? null : <pre role="alert">{problem}</pre>}
+    </div>
+  )
+}
+
+/**
+ * Says which parts the diagrams leave out: each one's reason, what the page can do about it (`actions`, where it can),
+ * and its whole failure behind a second disclosure.
+ */
+export function FailedParts({parts, actions}: {parts: readonly FailedPart[]; actions?: PartActions | undefined}) {
   if (parts.length === 0) return null
   return (
     <details className="ad-failed">
@@ -137,6 +204,7 @@ export function FailedParts({parts}: {parts: readonly FailedPart[]}) {
             <code>{part.name}</code>
             {part.extractor ? t(`（${part.extractor}）`, ` (${part.extractor})`) : ''}
             <p>{adviceOf(part.error) ?? reasonOf(part.error)}</p>
+            {actions ? <PartButtons part={part} actions={actions} /> : null}
             <details>
               <summary>{t('完整訊息', 'Full message')}</summary>
               <pre>{part.error}</pre>
