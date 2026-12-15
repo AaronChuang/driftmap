@@ -12,20 +12,26 @@ export function drawingKey(scope: Scope, comparing: boolean, focus: string | und
   return JSON.stringify([scope, comparing, focus ?? null])
 }
 
-/** Draws the diagram of `scope`, made to fit (`renderArchitectureDiagram`). */
+/**
+ * Draws the diagram of `scope`, made to fit (`renderArchitectureDiagram`). `from` is the spacing to start at: a focus
+ * draws the same boxes as the level unfocused, with more lines, so it starts where that drawing fitted.
+ */
 export function drawArchitecture(
   model: ArchitectureModel,
   scope: Scope,
   comparing: boolean,
   focus: string | undefined,
+  from?: number,
 ): ArchitectureDrawing {
-  const first = architectureDiagram(model, scope, {comparing, focus})
-  let last = first
-  const made = renderArchitectureDiagram(spacing => {
-    last = spacing === 1 ? first : architectureDiagram(model, scope, {comparing, spacing, focus})
-    return last.diagram
-  })
-  return {...last, ...made}
+  const made = (spacing: number) => architectureDiagram(model, scope, {comparing, spacing, focus})
+  // The diagram Archify fitted, at the spacing it last asked for.
+  const kept: {last?: DrawnArchitecture} = {}
+  const rendered = renderArchitectureDiagram(spacing => {
+    const diagram = made(spacing)
+    kept.last = diagram
+    return diagram.diagram
+  }, from)
+  return {...(kept.last ?? made(1)), ...rendered}
 }
 
 const drawings = new WeakMap<ArchitectureModel, Map<string, ArchitectureDrawing>>()

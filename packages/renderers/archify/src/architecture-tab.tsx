@@ -1,7 +1,8 @@
 // The architecture diagram's tab: where it is drilled into, what that holds, and its diagram.
 import {useEffect, useMemo, useState} from 'react'
 import {childrenOf, type ArchitectureModel, type Drill, type FoldedPart, type Scope} from './architecture.js'
-import {drawArchitecture, drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
+import {drawingKey, remember, remembered, type ArchitectureDrawing} from './architecture-drawing.js'
+import {drawInBackground} from './architecture-background.js'
 import {cardHolding} from './architecture-scope.js'
 import {architectureLines, Legend} from './legend.js'
 import {DiagramPane} from './pane.js'
@@ -28,26 +29,18 @@ export function useArchitectureTab(structure: ArchitectureModel, comparing: bool
   // The component whose every line is drawn, while the reader stays at the scope it was picked in.
   const [focus, setFocus] = useState<{scope: Scope; key: string}>()
   const focused = focus?.scope === scope ? focus.key : undefined
-  // A drawing remembered shows at once; one not yet drawn is drawn once the page has said so, the last one staying
-  // up meanwhile, since Archify can take seconds on a crowded level.
+  // A drawing remembered shows at once; one not yet drawn is drawn in the background, the last one staying up meanwhile,
+  // since Archify can take seconds on a crowded level. A focus starts at the spacing its level fitted at.
   const remembering = drawingKey(scope, comparing, focused)
   const ready = tab === 'architecture' ? remembered(structure, remembering) : undefined
   const [latest, setLatest] = useState<{model: ArchitectureModel; drawing: ArchitectureDrawing}>()
   useEffect(() => {
     if (tab !== 'architecture' || ready) return undefined
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // After the next frame is painted, so the page shows that it is drawing before Archify holds it.
-    const frame = requestAnimationFrame(() => {
-      timer = setTimeout(() => {
-        const drawing = drawArchitecture(structure, scope, comparing, focused)
-        remember(structure, remembering, drawing)
-        setLatest({model: structure, drawing})
-      }, 0)
+    const level = focused === undefined ? undefined : remembered(structure, drawingKey(scope, comparing, undefined))
+    return drawInBackground({model: structure, scope, comparing, focus: focused, from: level?.spacing}, drawing => {
+      remember(structure, remembering, drawing)
+      setLatest({model: structure, drawing})
     })
-    return () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(timer)
-    }
   }, [tab, structure, scope, comparing, focused, remembering, ready])
   const drawn = tab === 'architecture' ? (ready ?? (latest?.model === structure ? latest.drawing : undefined)) : undefined
   const drawing = tab === 'architecture' && !ready
@@ -114,6 +107,7 @@ export function ArchitecturePane({
       // Every project at once opens whole, the system's shape at a glance; a project or namespace at a readable size.
       opens={state.scope.level === 'projects' ? 'whole' : 'fit'}
       rendered={drawn.rendered}
+      busy={tab.drawing}
       edges={drawn.diagram.connections}
       view={tab.view}
       select={drawn.focused ?? cards.select(tab.types)}
@@ -126,7 +120,6 @@ export function ArchitecturePane({
       controls={
         <Notes
           texts={[
-            tab.drawing ? t('繪製中…', 'Drawing…') : '',
             drawn.rest ? t(`${drawn.rest} 個${level}併入「其他」`, `${drawn.rest} ${level} in "Other"`) : '',
             drawn.thinned ? t(`省略 ${drawn.thinned} 條少用的線`, `${drawn.thinned} quiet lines left out`) : '',
             drawn.omitted ? t(`${drawn.omitted} 條放不下`, `${drawn.omitted} lines don't fit`) : '',

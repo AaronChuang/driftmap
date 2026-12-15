@@ -34,6 +34,8 @@ function highlightStyle(
 
 export interface DiagramPaneProps {
   rendered: Rendered
+  /** Whether another diagram is being drawn to replace this one, which stays up and usable meanwhile. */
+  busy?: boolean | undefined
   /** The diagram's lines by the cards they join, for highlighting a selected card's. */
   edges: readonly {from: string; to: string}[]
   /** The card a new diagram is scrolled to, centred; else it opens at its top left. */
@@ -68,6 +70,7 @@ export interface DiagramPaneProps {
  */
 export function DiagramPane({
   rendered,
+  busy,
   edges,
   centre,
   controls,
@@ -178,6 +181,11 @@ export function DiagramPane({
       </div>
       <div className="ad-scroll-frame">
         <RouteBar tracing={tracing} route={route} onCancel={() => setTracing(null)} onClear={() => setRoute(null)} />
+        {busy ? (
+          <div className="ad-busy" role="status">
+            {t('繪製中…', 'Drawing…')}
+          </div>
+        ) : null}
         <div
           className="ad-scroll"
           ref={scroller}

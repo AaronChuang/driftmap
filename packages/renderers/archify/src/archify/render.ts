@@ -60,18 +60,27 @@ export function renderSequenceDiagram(diagram: SequenceDiagram): Rendered {
  * Lays out and draws the diagram `make` builds with Archify's architecture renderer, made to fit (`fitArchitecture`):
  * with how many lines lost their label or were left out.
  */
-export function renderArchitectureDiagram(make: (spacing: number) => ArchitectureDiagram): {
+export function renderArchitectureDiagram(
+  make: (spacing: number) => ArchitectureDiagram,
+  from?: number,
+): {
   rendered: Rendered
   unlabelled: number
   omitted: number
+  /** The spacing it fitted at; none for a diagram Archify couldn't draw. */
+  spacing?: number | undefined
 } {
   try {
-    const fitted = fitArchitecture(make, diagram => {
-      const compiled = compileArchitecture(structuredClone(diagram))
-      compiled.validateArchitecture()
-      return compiled.renderSvg()
-    })
-    return {rendered: sized(fitted.svg), unlabelled: fitted.unlabelled, omitted: fitted.omitted}
+    const fitted = fitArchitecture(
+      make,
+      diagram => {
+        const compiled = compileArchitecture(structuredClone(diagram))
+        compiled.validateArchitecture()
+        return compiled.renderSvg()
+      },
+      from,
+    )
+    return {rendered: sized(fitted.svg), unlabelled: fitted.unlabelled, omitted: fitted.omitted, spacing: fitted.spacing}
   } catch (error) {
     return {rendered: problemsOf(error), unlabelled: 0, omitted: 0}
   }

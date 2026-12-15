@@ -130,7 +130,25 @@ test('a diagram is made to fit: labels Archify finds overlapping are dropped, th
     },
   )
   assert.deepEqual(made, [1, 1.8, 2.6])
-  assert.deepEqual(fitted, {svg: '<svg/>', unlabelled: 1, omitted: 1})
+  assert.deepEqual(fitted, {svg: '<svg/>', unlabelled: 1, omitted: 1, spacing: 2.6})
+})
+
+test('a drawing of the same boxes starts at the spacing the level fitted at, and keeps the widest to fall back on', () => {
+  const tried = from => {
+    const made = []
+    const fitted = fitArchitecture(
+      spacing => {
+        made.push(spacing)
+        return {connections: []}
+      },
+      () => '<svg/>',
+      from,
+    )
+    return [made, fitted.spacing]
+  }
+  assert.deepEqual(tried(undefined), [[1], 1])
+  assert.deepEqual(tried(1.8), [[1.8], 1.8])
+  assert.deepEqual(tried(9), [[2.6], 2.6])
 })
 
 test("Archify draws a project's diagram with the browser's replacements for Node", async () => {

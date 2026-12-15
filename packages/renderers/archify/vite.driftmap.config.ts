@@ -1,6 +1,6 @@
 import {fileURLToPath} from 'node:url'
 import {defineConfig} from 'vite'
-import {archifyInBrowser} from './vite.archify.js'
+import {archifyInBrowser, drawingWorker} from './vite.archify.js'
 
 /**
  * Driftmap's own page (driftmap/index.html): the diagrams drawn without a host frame, for the desktop app to load. Built
@@ -12,6 +12,7 @@ export default defineConfig({
   publicDir: false,
   define: {'process.env.NODE_ENV': JSON.stringify('production')},
   plugins: [archifyInBrowser()],
+  worker: drawingWorker,
   esbuild: {jsx: 'automatic'},
   build: {
     outDir: 'dist',

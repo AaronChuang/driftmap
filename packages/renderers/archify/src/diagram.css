@@ -364,6 +364,34 @@
   flex-direction: column;
   min-height: 0;
 }
+/* Another diagram being drawn to replace the one shown, which stays up and usable meanwhile. */
+.ad-busy {
+  position: absolute;
+  z-index: 5;
+  inset-block-start: var(--projections-space-3);
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  padding: var(--projections-space-1) var(--projections-space-3);
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  pointer-events: none;
+  animation: ad-busy-pulse 1.2s ease-in-out infinite alternate;
+}
+@keyframes ad-busy-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-busy {
+    animation: none;
+  }
+}
 .ad-minimap {
   position: absolute;
   opacity: 0.9;

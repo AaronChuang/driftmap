@@ -1,7 +1,7 @@
 import {defineConfig} from 'vite'
 import {rendererConfig} from '@githubnext/projections-renderer-sdk/vite'
 import {accepts} from './src/accepts.js'
-import {archifyInBrowser} from './vite.archify.js'
+import {archifyInBrowser, drawingWorker} from './vite.archify.js'
 
 const config = rendererConfig({
   entry: 'src/main.tsx',
@@ -15,5 +15,6 @@ const config = rendererConfig({
 export default defineConfig({
   ...config,
   plugins: [archifyInBrowser(), ...(config.plugins ?? [])],
+  worker: drawingWorker,
   esbuild: {jsx: 'automatic'},
 })

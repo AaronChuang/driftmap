@@ -6,6 +6,8 @@ import {diagnosticsOf} from './fields.js'
 
 export interface FittedArchitecture {
   svg: string
+  /** The spacing it fitted at, which a drawing of the same level with more lines starts from. */
+  spacing: number
   /** How many lines are drawn without their label, and how many are left out, for want of room. */
   unlabelled: number
   omitted: number
@@ -14,15 +16,19 @@ export interface FittedArchitecture {
 /**
  * `render(make(spacing))`, made to fit: a label Archify finds overlapping is dropped, and a line it cannot route
  * clear of other boxes is tried again with the boxes spread wider (`spacing` 1, 1.8, 2.6), then left out. Any other
- * problem is thrown as Archify reported it.
+ * problem is thrown as Archify reported it. `from` skips the narrower spacings: those a drawing of the same boxes
+ * already found too narrow.
  */
 export function fitArchitecture(
   make: (spacing: number) => ArchitectureDiagram,
   render: (diagram: ArchitectureDiagram) => string,
+  from?: number,
 ): FittedArchitecture {
+  const last = fitSpacings.length - 1
   for (const [round, spacing] of fitSpacings.entries()) {
-    const fitted = fitAt(make(spacing), render, round === fitSpacings.length - 1)
-    if (fitted) return fitted
+    if (from !== undefined && spacing < from && round < last) continue
+    const fitted = fitAt(make(spacing), render, round === last)
+    if (fitted) return {...fitted, spacing}
   }
   throw new Error('Archify could not fit the diagram: its lines cannot be routed clear of the boxes.')
 }
@@ -35,7 +41,7 @@ function fitAt(
   diagram: ArchitectureDiagram,
   render: (diagram: ArchitectureDiagram) => string,
   widest: boolean,
-): FittedArchitecture | undefined {
+): Omit<FittedArchitecture, 'spacing'> | undefined {
   const original = diagram.connections
   const unlabelled = new Set<number>()
   const omitted = new Set<number>()

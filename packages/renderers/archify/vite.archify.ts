@@ -7,6 +7,16 @@ import {replacement, rewrite} from './src/archify/shims/map.js'
  * (map.js says which), and its module URLs, which only name its locale catalogs, become fixed `file:///archify/…`
  * ones, since a bundled renderer has no file of its own; `rewrite` adapts the rest of its source.
  */
+/**
+ * How the architecture's drawing worker (src/architecture-worker.ts) is built: one script with Archify in it, inlined
+ * in the bundle that starts it, since a renderer is a single document.
+ */
+export const drawingWorker = {
+  format: 'iife' as const,
+  plugins: () => [archifyInBrowser()],
+  rollupOptions: {output: {inlineDynamicImports: true}},
+}
+
 export function archifyInBrowser(): Plugin {
   const vendored = '/vendor/archify/'
   return {
