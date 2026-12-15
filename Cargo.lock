@@ -2179,8 +2179,9 @@ dependencies = [
  "projections-comparator-default",
  "projections-engine",
  "projections-extractor-sdk",
- "regex",
+ "projections-extractor-terraform-plan",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2192,6 +2193,17 @@ dependencies = [
  "projections-engine",
  "projections-extractor-sdk",
  "projections-extractor-terraform-configuration",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-terraform-plan"
+version = "0.7.0-rc.1"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "regex",
  "serde_json",
  "tempfile",
 ]
