@@ -266,12 +266,15 @@ comparators have no access to files, the network, the clock, or randomness,
 running them never requires `--trust`.
 
 When comparing saved extractions that use a custom comparator, supply the
-comparator file from the definition revision with `--comparator FILE`. Running
-`validate --comparator FILE` re-executes the comparator and checks for an
-identical result; without that flag, `validate` and the Inspector still verify a
-saved custom comparison against both extractions through the Engine (ensuring it
-cannot hide or invent changes), though they cannot reproduce its ordering and
-summaries.
+comparator file from the definition revision with `--comparator FILE`. To try a
+comparator file (named `comparator.yaml` or `<name>.comparator.yaml`) on
+extractions whose definition uses the default comparator, pass it the same way:
+it applies in the default comparator's place, the comparison records it by its
+file name, and a notice says so. Running `validate --comparator FILE`
+re-executes the comparator and checks for an identical result; without that
+flag, `validate` and the Inspector still verify a saved custom comparison
+against both extractions through the Engine (ensuring it cannot hide or invent
+changes), though they cannot reproduce its ordering and summaries.
 
 Passing `--trust` explicitly authorizes local execution of the projection's
 extractor—and any code or subprocesses it runs—on **both revisions**. Without
@@ -279,8 +282,8 @@ it, custom argv extractors and tool-executing adapters fail before running,
 reporting `TRUST_REQUIRED` in batch and Inspector results (a definition file
 that isn't valid reports `INVALID_DEFINITION`, other runner failures
 `RUNNER_ERROR`). Parser-only built-ins can read repository data without trust.
-`--trust` also authorizes a custom renderer that differs from the default
-branch's bundle; see [Trust](../contracts.md#trust) for the full policy and the
+`--trust` also authorizes the projection's custom renderer, which is repository
+code too; see [Trust](../contracts.md#trust) for the full policy and the
 self-navigation threat it mitigates. Declarations like `network: false` or
 `hermetic` are metadata, not sandboxes, and normal local runs honestly report
 `local` provenance rather than claiming a hermetic environment.

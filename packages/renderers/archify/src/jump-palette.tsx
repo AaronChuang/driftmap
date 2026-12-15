@@ -11,7 +11,7 @@ import {ShortcutsButton, ShortcutSheet, useShortcutKey} from './shortcuts.js'
 
 export {findKeys} from './jump-keys.js'
 
-const kindWords: Record<JumpKind, () => string> = {
+const kindLabels: Record<JumpKind, () => string> = {
   type: () => t('型別', 'Type'),
   entry: () => t('入口', 'Entry'),
   table: () => t('資料表', 'Table'),
@@ -139,7 +139,7 @@ function JumpPalette({
                 onMouseMove={() => setActive(index)}
                 onClick={() => choose(item)}
               >
-                <span className="ad-jump-kind">{kindWords[item.kind]()}</span>
+                <span className="ad-jump-kind">{kindLabels[item.kind]()}</span>
                 <span className="ad-jump-name">{item.label}</span>
                 <span className="ad-jump-detail">
                   {item.detail}

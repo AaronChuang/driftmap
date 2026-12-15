@@ -64,6 +64,8 @@ export {
   summaryFilterOf,
   summaryToggle,
   summaryToggleTitle,
+  summaryDeltaTitle,
+  figureText,
   useSummaryFit,
 } from './summary.js'
 export {presenceFigures, presenceSentence, viewPresence} from './presence.js'
@@ -157,6 +159,7 @@ export {
   connectorPath,
   defaultComparisonMode,
   defaultComparisonModes,
+  keptPaneSelector,
   orderComparisonModes,
   twoPaneMode,
 } from './modes.js'
@@ -169,7 +172,14 @@ export type {Row, Variation, ViewSubject} from './model.js'
 export {comparisonLead} from './review.js'
 export {attributionNotices, isAttributionNotice, reversedAttribution, subjectAttribution, type AttributionNotices} from './attribution.js'
 export {RendererFrame} from './frame.js'
-export {fetchedRendererDocuments, rendererBlobDocument, rendererDocumentHtml, setRendererDocuments} from './frame/documents.js'
+export {
+  fetchedRendererDocuments,
+  rendererBlobDocument,
+  rendererDocumentHtml,
+  setRendererDocuments,
+  setRendererLoadCheck,
+  type RendererLoadCheck,
+} from './frame/documents.js'
 export {setRendererSources} from './frame/sources.js'
 export {setRendererFileSaver, type RendererFileSaver} from './frame/files.js'
 export type {RendererSourceRange, RendererSourceReader} from './frame/sources.js'
@@ -260,7 +270,7 @@ export type {
   IconTokenName,
 } from '@githubnext/projections-renderer-sdk/protocol'
 export {
-  humanizeKind,
+  kindCountText,
   summaryCounts,
   summaryDeltas,
   summaryDeltaText,
@@ -276,8 +286,17 @@ export {
   variedWords,
   viewScopes,
   presenceLabel,
+  isScopeChange,
+  noChangesWords,
 } from '@githubnext/projections-renderer-sdk/presentation'
-export type {SubjectPresence, SummaryCount, SummaryDelta, ViewScope} from '@githubnext/projections-renderer-sdk/presentation'
+export type {
+  NoChangesSubject,
+  NoChangesWords,
+  SubjectPresence,
+  SummaryCount,
+  SummaryDelta,
+  ViewScope,
+} from '@githubnext/projections-renderer-sdk/presentation'
 export {useFullscreen} from './fullscreen.js'
 export type {FullscreenState} from './fullscreen.js'
 export {paneMinWidth, usePaneRoom, usePinnedPane} from './projections-pane.js'

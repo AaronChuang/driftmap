@@ -71,6 +71,39 @@ project:
   granted `DOTNET_ENVIRONMENT` or `ASPNETCORE_ENVIRONMENT`). Just like under
   `dotnet ef`, a `Development` host can load your local user secrets; set a
   different environment if you want to avoid that.
+- **Configuration the host needs just to be built**, through `appConfiguration`:
+  an object of configuration keys (`IdentityUrl`, `ConnectionStrings:Catalog`)
+  and placeholder string values. An application that throws unless a value is
+  configured (eShop's WebApp reads `IdentityUrl` with `GetRequiredValue`, and
+  its Aspire AppHost supplies it at run time) fails on every revision without
+  it. Since the host is never started, a placeholder only has to get past the
+  application's own checks, though startup or registration code that connects
+  before the host is built still runs (see [Limitations](#limitations)). The
+  values are the host's lowest-priority configuration source, so
+  `appsettings.json`, user secrets, the environment and the command line all win
+  over them. They live in the definition, so they are reviewed in its diff and
+  are the same on every revision and runner, CI included. `projections explore`
+  finds the keys an application's own sources (not a nested project's) require
+  statically, in code rather than comments or strings and across lines:
+  `GetRequiredValue("Key")`, and `configuration["Key"]`, `GetValue<T>("Key")` or
+  `GetConnectionString("Name")` directly followed by `?? throw`, each with a
+  literal key. An indexer counts only on the configuration:
+  `builder.Configuration`, a section, a name declared as `IConfiguration` (or
+  another configuration type), or a local assigned one, so a dictionary read is
+  never taken for a setting. Each key is under the literal section it is read
+  through (`GetSection("Auth")["Authority"]` is `Auth:Authority`); a key read
+  through a section whose name is computed is a configuration need instead. It
+  proposes placeholders from what the code reads each value as: one
+  `GetValue<T>` parses as its type (`0`, `false`, `00:00:01`),
+  `http://localhost` for a value read as a `Uri` or passed to `new Uri(…)`
+  (directly, or through the local it is assigned to), which wins over another
+  read of the same key; `Host=localhost` for a connection string; and
+  `placeholder` otherwise. A key's name is never taken for its type: when a
+  placeholder still fails the application's own checks, set the value in
+  `appConfiguration`. Host settings (`environment`, `urls`, `contentRoot` and
+  the like) aren't accepted as keys, and aren't proposed. A value a granted
+  `DOTNET_<key>` or `ASPNETCORE_<key>` variable holds, matched
+  case-insensitively as the host matches it, wins over the placeholder.
 - **Or an adapter.** Set `factoryType` and `factoryMethod` to a public static
   method that returns an `IServiceCollection` (for instance, by calling your
   production registration helper) instead of discovering the host. If you omit
@@ -80,7 +113,8 @@ project:
 
 Each `ServiceDescriptor` becomes a `service` (its type and key), a
 `registration` (its lifetime, its position among registrations for that service,
-and whether it is backed by a type, factory, or instance), and an
+and whether it is backed by a type, factory, or instance; a factory's `factory`
+names it as C# does, `Setup.Create<Order>` or `lambda in Setup.AddCore`), and an
 `implementation` (the concrete type it constructs). Constructor dependencies are
 recorded as `dependsOn` relationships from each implementation to the services
 it injects, computed using the container's own rule (the greediest public
@@ -98,17 +132,18 @@ it: `"paypal"`, `PaymentKind.Card`, `typeof(Gateway)` or
 ## Options
 
 <!-- generated: inputs -->
-
-| Input           | Meaning                                                                                |
-| --------------- | -------------------------------------------------------------------------------------- |
-| `assembly`      | Application assembly; default the project's build output.                              |
-| `dotnet`        | The dotnet executable path, not a shell command; default dotnet on PATH.               |
-| `environment`   | Context environment; default Development.                                              |
-| `factoryMethod` | Optional static factory method.                                                        |
-| `factoryType`   | Optional factory type full name; default the application's host.                       |
-| `project`       | Application project path.                                                              |
-| `runtime`       | Runtime identifier to build with; default none, so the assembly loads on this machine. |
-| `snapshot`      | Pre-exported DI state.                                                                 |
+<!-- prettier-ignore -->
+| Input | Meaning |
+|---|---|
+| `appConfiguration` | Object of placeholder configuration values (key to string) the application requires to build its host, which is never started; the lowest-priority configuration source, so the application's own settings win. |
+| `assembly` | Application assembly; default the project's build output. |
+| `dotnet` | The dotnet executable path, not a shell command; default dotnet on PATH. |
+| `environment` | Context environment; default Development. |
+| `factoryMethod` | Optional static factory method. |
+| `factoryType` | Optional factory type full name; default the application's host. |
+| `project` | Application project path. |
+| `runtime` | Runtime identifier to build with; default none, so the assembly loads on this machine. |
+| `snapshot` | Pre-exported DI state. |
 
 <!-- end generated: inputs -->
 
@@ -183,8 +218,12 @@ containers open at a readable size near the root with pan and zoom controls.
   custom object keys fail extraction.
 - Pre-built hosts (`BuildWebHost`) cannot be intercepted—use a factory adapter
   instead. Decorators and interception proxies are not modeled.
-- Compiler-generated lambda names shift when lambdas are reordered, so prefer
-  named factory methods if diff stability matters.
+- A lambda factory is identified by the member that registers it and its
+  occurrence there for its service (`lambda in Setup.AddCore`, then
+  `lambda in Setup.AddCore #2`), never by the names its compiler makes up, so
+  recompiling unchanged code changes nothing. Inserting a lambda for the same
+  service before another in the same member still renumbers the later one;
+  prefer named factory methods where that matters.
 - Startup code runs once per revision. With minimal hosting, anything your entry
   point runs before building the host (such as opening a database connection)
   will execute during extraction.

@@ -3,7 +3,7 @@
 import {useMemo, useState} from 'react'
 import type {Analysed} from './analysis-model.js'
 import {reviewQueueLimit} from './constants.js'
-import {kindWords, nameOf, reachWords, statusWords} from './review-names.js'
+import {kindLabels, nameOf, reachWords, statusWords} from './review-names.js'
 import {visiting} from './review-open.js'
 import {queueKey, reviewQueue, type ReviewQueue} from './review-queue.js'
 import type {Models} from './view-models.js'
@@ -63,7 +63,7 @@ export function ReviewQueueView({
               >
                 <span className="ad-review-what">
                   <span className="ad-detail-where">
-                    {kindWords()[item.kind]} · {statusWords(item)}
+                    {kindLabels()[item.kind]} · {statusWords(item)}
                     {/* Opened already, in words as well as in its muted name. */}
                     {reviewed.includes(queueKey(item)) ? t(' · 已看', ' · seen') : ''}
                   </span>

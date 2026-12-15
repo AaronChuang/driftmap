@@ -26,8 +26,8 @@ export function bracketed(text: string): string {
   return t(`（${text}）`, ` (${text})`)
 }
 
-/** A count and its English noun, singular for one: `1 type`, `3 types`; `many` when the plural isn't the noun and s. */
-export function nounCount(count: number, one: string, many = `${one}s`): string {
+/** A count and its English noun, singular for one: `1 type`, `3 types`. */
+export function nounCount(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`
 }
 
@@ -35,6 +35,3 @@ export function nounCount(count: number, one: string, many = `${one}s`): string 
 export function drawingLocale(): string {
   return english ? 'en' : 'zh-TW'
 }
-
-/** Text as a heading starts it: its first letter in capital (an English noun; Chinese is left as it is). */
-export const sentenceStart = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

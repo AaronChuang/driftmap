@@ -1,12 +1,13 @@
 import type {ReactNode} from 'react'
 import type {Table} from './database.js'
-import {nounCount, sentenceStart, t, withCount} from './words.js'
+import {nounCount, t, withCount} from './words.js'
 
 /** A list's scope, search box and items: the changed ones or all of them in a comparison. */
 export function ListHeading({
   comparing,
   changed,
   total,
+  title,
   noun,
   scope,
   setScope,
@@ -17,6 +18,9 @@ export function ListHeading({
   comparing: boolean
   changed: number
   total: number
+  /** What the list holds, as its heading starts (`Types`). */
+  title: string
+  /** What the list holds, mid-sentence (`types`). */
   noun: string
   scope: 'changed' | 'all'
   setScope: (scope: 'changed' | 'all') => void
@@ -37,7 +41,7 @@ export function ListHeading({
           </button>
         </div>
       ) : (
-        <p>{withCount(sentenceStart(noun), total)}</p>
+        <p>{withCount(title, total)}</p>
       )}
       {/* A comparison that changed none of them says so, rather than leaving the list to look unchanged by accident. */}
       {comparing && !changed ? (

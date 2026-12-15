@@ -56,7 +56,7 @@ export function scopeTitle(scope: Scope): string {
 export function sublabelOf(component: Component): {sublabel?: string} {
   if (component.sublabel) return {sublabel: component.sublabel}
   if (component.inner && component.size && !component.key.startsWith('type:')) {
-    return {sublabel: t(`${component.size} 個型別`, nounCount(component.size, 'type'))}
+    return {sublabel: t(`${component.size} 個型別`, nounCount(component.size, 'type', 'types'))}
   }
   return {}
 }

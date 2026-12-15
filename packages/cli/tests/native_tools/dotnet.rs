@@ -79,6 +79,7 @@ fn native_dotnet_host_and_design_time_conventions() {
         "MinimalHost/MinimalHost.csproj",
         "TelemetryHost/TelemetryHost.csproj",
         "RoslynHost/RoslynHost.csproj",
+        "ConfiguredHost/ConfiguredHost.csproj",
         "EfCore6Host/EfCore6Host.csproj",
         "EfCore5Host/EfCore5Host.csproj",
     ];
@@ -98,6 +99,10 @@ fn native_dotnet_host_and_design_time_conventions() {
         }
     }
     let host = runner.clone().with_variables(values.clone());
+    // A granted variable named in another case than the key, as Linux keeps it: IdentityUrl's, which no URI parses.
+    let mut cased = values.clone();
+    cased.insert("ASPNETCORE_IDENTITYURL".to_owned(), "granted, not a URI".to_owned());
+    let granted = runner.clone().with_variables(cased);
     // Telemetry runs the helper on the oldest installed runtime it supports (CI's .NET 8), so the packages that
     // TelemetryHost carries are newer than the runtime's copies whichever later runtimes are installed.
     values.insert("DOTNET_ROLL_FORWARD".to_owned(), "Major".to_owned());
@@ -236,6 +241,28 @@ fn native_dotnet_host_and_design_time_conventions() {
         assert_eq!(column["data"]["databaseType"], column["data"]["type"], "{column}");
     }
     never_started("MinimalHost");
+
+    // An application that requires configuration just to build its host: without it, its own error says so; with
+    // inputs.appConfiguration, the placeholder is its lowest-priority configuration, so appsettings.json's Mode wins.
+    let configured = "ConfiguredHost/ConfiguredHost.csproj";
+    let error = collect("dotnet-di", configured, json!({})).unwrap_err();
+    assert!(format!("{error:#}").contains("IdentityUrl is required"), "{error:#}");
+    let placeholders = json!({"appConfiguration": {"IdentityUrl": "http://localhost", "Mode": "placeholder"}});
+    let registered = services(&collect("dotnet-di", configured, placeholders).unwrap());
+    for service in ["ConfiguredHost.IdentityEndpoint", "ConfiguredHost.IConfiguredMode"] {
+        assert!(registered.contains(service), "{service} in {registered:?}");
+    }
+    assert!(!registered.contains("ConfiguredHost.IPlaceholderMode"), "{registered:?}");
+    // A granted variable wins over the placeholder whatever its case: the host reads the granted value, which here
+    // fails the application's own parse, rather than the placeholder, which would build.
+    let d = definition(
+        "dotnet-di",
+        json!({"project": configured, "dotnet": dotnet, "appConfiguration": {"IdentityUrl": "http://localhost"}}),
+        json!({"timeoutMs":300000,"network":false,"environment":["HOME","TMPDIR","NUGET_PACKAGES","DOTNET_ROOT","DOTNET_ROLL_FORWARD","ASPNETCORE_IDENTITYURL"]}),
+    );
+    let error = extractors::collect(root, &d, &granted).unwrap_err();
+    assert!(format!("{error:#}").contains("URI"), "{error:#}");
+    never_started("ConfiguredHost");
 
     // OpenTelemetry 1.21 brings System.Diagnostics.DiagnosticSource 11, newer than the runtime's: the application's
     // own copy loads, as it does when the application runs, and its host events still stop it.
@@ -415,40 +442,74 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     for hidden in ["Hidden", "secret", "PrivateNested"] {
         assert!(!signatures.contains(hidden));
     }
-    // Members of the fixture's records, by label. Other types (Vogen's CustomerId) declare operators of their own.
-    let record_members = |record: &str| -> Vec<String> {
+    // A record's compiler-generated members aren't listed, its hand-written ones are, and its type names the
+    // generated ones.
+    let members = |record: &str| {
         let prefix = format!("Fixture.{record}.");
         items(&api, "entities")
             .iter()
-            .filter(|node| node["id"].as_str().unwrap_or("").contains(&prefix))
-            .map(|node| node["label"].as_str().unwrap_or("").to_owned())
-            .collect()
+            .filter_map(|node| node["id"].as_str()?.split_once(&prefix).map(|(_, member)| member.to_owned()))
+            .collect::<std::collections::BTreeSet<_>>()
     };
-    for record in ["Identifier", "Route", "CaseInsensitiveRoute"] {
-        let members = record_members(record);
-        for synthesized in [
-            "<Clone>$",
-            "PrintMembers",
-            "EqualityContract",
-            "op_Equality",
-            "op_Inequality",
-            "Deconstruct",
-        ] {
-            assert!(
-                !members.iter().any(|label| label == synthesized),
-                "compiler-generated {record}.{synthesized} is listed: {members:?}"
-            );
-        }
-    }
-    assert!(
-        record_members("Identifier").iter().any(|label| label == "Value"),
-        "a positional record property is listed"
+    let generated = |record: &str| {
+        let prefix = format!("Fixture.{record}.");
+        let id = format!(":T:Fixture.{record}");
+        let node = items(&api, "entities")
+            .iter()
+            .find(|node| node["id"].as_str().is_some_and(|node| node.ends_with(&id)))
+            .unwrap();
+        node["data"]["contract"]["native"]["generated"]
+            .as_array()
+            .map_or(&[][..], Vec::as_slice)
+            .iter()
+            .map(|member| member["id"].as_str().unwrap().split_once(&prefix).unwrap().1.to_owned())
+            .collect::<std::collections::BTreeSet<_>>()
+    };
+    let named = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    assert_eq!(members("Identifier"), named(&["#ctor", "#ctor(System.Int32)", "Value"]));
+    assert_eq!(
+        generated("Identifier"),
+        named(&[
+            "Deconstruct(System.Int32@)",
+            "Equals(Fixture.Identifier)",
+            "Equals(System.Object)",
+            "GetHashCode",
+            "ToString",
+            "op_Equality(Fixture.Identifier,Fixture.Identifier)",
+            "op_Inequality(Fixture.Identifier,Fixture.Identifier)",
+        ])
     );
-    let route = record_members("CaseInsensitiveRoute");
-    assert!(
-        route.iter().any(|label| label == "Equals") && route.iter().any(|label| label == "GetHashCode"),
-        "a record's own equality is listed: {route:?}"
+    assert_eq!(
+        members("CaseInsensitiveRoute"),
+        named(&[
+            "#ctor(System.String)",
+            "Equals(Fixture.CaseInsensitiveRoute)",
+            "GetHashCode",
+            "Name"
+        ])
     );
+    let route = generated("CaseInsensitiveRoute");
+    assert!(
+        route.contains("Deconstruct(System.String@)") && route.contains("ToString"),
+        "{route:?}"
+    );
+    assert!(route.is_disjoint(&members("CaseInsensitiveRoute")), "{route:?}");
+    assert!(generated("OpaqueKey").is_empty());
+    // Each generated member is described as compatibility compares it: by its contract, and a label without nullable
+    // annotations, so a nullable-only change to a positional parameter changes neither.
+    let identifier = items(&api, "entities")
+        .iter()
+        .find(|node| node["id"].as_str().is_some_and(|id| id.ends_with(":T:Fixture.Identifier")))
+        .unwrap();
+    let deconstruct = identifier["data"]["contract"]["native"]["generated"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|member| member["label"].as_str().is_some_and(|label| label.starts_with("Deconstruct")))
+        .unwrap();
+    assert_eq!(deconstruct["label"], "Deconstruct(out System.Int32)");
+    assert_eq!(deconstruct["kind"], "method");
+    assert_eq!(deconstruct["data"]["contract"]["signatures"][0]["parameters"][0]["passing"], "out");
     assert_eq!(items(&api, "entities").iter().filter(|node| node["label"] == "Create").count(), 2);
 
     let model = collect("dotnet-code-model", json!({})).unwrap();
@@ -703,7 +764,7 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
         .iter()
         .filter(|node| node["kind"] == "registration")
         .collect();
-    assert_eq!(registrations.len(), 19);
+    assert_eq!(registrations.len(), 23);
     let registration_ids: Vec<_> = registrations.iter().filter_map(|node| node["id"].as_str()).collect();
     assert!(
         registration_ids
@@ -719,13 +780,59 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
             "a closed generic factory is identified by its type arguments: {registration_ids:?}"
         );
     }
-    assert_eq!(
-        registrations
+    let factories: Vec<_> = registrations
+        .iter()
+        .filter(|node| node["data"]["registrationKind"] == "factory")
+        .collect();
+    assert_eq!(factories.len(), 8);
+    for factory in &factories {
+        let written = factory.to_string();
+        assert!(
+            !["<>", "b__", "DisplayClass"].iter().any(|generated| written.contains(generated)),
+            "a factory is named by its source, never by the names its compiler makes up: {written}"
+        );
+    }
+    let factory_ids: Vec<_> = factories.iter().filter_map(|node| node["id"].as_str()).collect();
+    for (suffix, shown) in [
+        (
+            ":unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda",
+            "lambda in Composition.Services",
+        ),
+        (
+            ":unkeyed:registration:factory:Fixture:Fixture.Composition::Services:lambda#2",
+            "lambda in Composition.Services #2",
+        ),
+        (
+            ":System.String:factory:registration:factory:Fixture:Fixture.Composition::Services:lambda",
+            "lambda in Composition.Services",
+        ),
+        (
+            ":unkeyed:registration:factory:Fixture:Fixture.Composition::AddNamed:lambda",
+            "lambda in Composition.AddNamed",
+        ),
+        (
+            ":unkeyed:registration:factory:Fixture:Fixture.Composition::AddGeneric<Fixture:Fixture.OtherMessage>:lambda",
+            "lambda in Composition.AddGeneric<OtherMessage>",
+        ),
+        (
+            ":unkeyed:registration:factory:Fixture:Fixture.Registrar`1[Fixture:Fixture.Message]::Add:lambda",
+            "lambda in Registrar<Message>.Add",
+        ),
+    ] {
+        let factory = factories
             .iter()
-            .filter(|node| node["data"]["registrationKind"] == "factory")
-            .count(),
-        4
-    );
+            .find(|node| node["id"].as_str().is_some_and(|id| id.ends_with(suffix)))
+            .unwrap_or_else(|| panic!("a lambda is its declaring member's and its occurrence there, {suffix}: {factory_ids:?}"));
+        assert_eq!(factory["data"]["factory"], shown, "a factory reads as its source names it");
+    }
+    for closed in ["Message", "OtherMessage"] {
+        assert!(
+            factories
+                .iter()
+                .any(|node| node["data"]["factory"] == format!("Composition.Build<{closed}>")),
+            "a named factory reads as C# names it: {factory_ids:?}"
+        );
+    }
     assert_eq!(
         registrations
             .iter()
@@ -880,6 +987,23 @@ fn native_dotnet_roslyn_service_collection_and_ef_model_integration() {
     assert_eq!(canonical(&di), canonical(&asynchronous));
     let parameterless = collect("dotnet-di", json!({"factoryMethod":"ParameterlessServices"})).unwrap();
     assert_eq!(count(&parameterless, "entities", "registration"), 1);
+    // A function and a member added before the factories renumber every name the compiler makes up for them.
+    let moved = root.join("Moved.cs");
+    let compiled = fs::read_to_string(&moved).unwrap();
+    let shifted = compiled.replace(
+        "    public static IServiceCollection Services(JsonElement input)\n    {\n",
+        "    public static Func<int> Shifted() => () => 1;\n\n    public static IServiceCollection Services(JsonElement input)\n    {\n        Func<int> shifted = () => 2;\n        _ = shifted();\n",
+    );
+    assert_ne!(compiled, shifted);
+    fs::write(&moved, shifted).unwrap();
+    let recompiled = collect("dotnet-di", json!({"factoryMethod":"Services"})).unwrap();
+    fs::write(&moved, compiled).unwrap();
+    let recompilation = compare(&di, &recompiled);
+    assert!(
+        recompilation["changes"].as_array().unwrap().is_empty(),
+        "recompiling unchanged registrations changes none of them: {:#}",
+        recompilation["changes"]
+    );
 
     let schema = collect("efcore-schema", json!({"factoryMethod":"Database"})).unwrap();
     assert_eq!(count(&schema, "entities", "table"), 2);

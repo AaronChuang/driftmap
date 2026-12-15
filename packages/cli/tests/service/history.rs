@@ -5,7 +5,7 @@ use std::{fs, time::Duration};
 use serde_json::{Value, json};
 
 use crate::{
-    common::{Fixture, commit, git},
+    common::{Fixture, commit, commit_all, git},
     conformance::conforms,
 };
 
@@ -65,6 +65,39 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     assert_eq!(feature["default"]["before"], feature["mergeBase"]);
     assert_eq!(feature["default"]["after"], "working-tree");
     assert_eq!(feature["default"]["label"], "feature since master");
+    // The view the default opens on, described once for every surface, names both sides and counts the commits.
+    let described = view(&fixture, "projection=example&choices=true").await;
+    assert_eq!(described["choice"]["id"], "branch");
+    assert_eq!(described["text"], "Branch changes · master → your files · 1 commit");
+    assert_eq!(
+        (described["base"]["ref"].as_str(), described["commits"].as_u64()),
+        (Some("master"), Some(1))
+    );
+    assert_eq!(described["base"]["mergeBase"], feature["mergeBase"]);
+    let compact = view(&fixture, "choice=last-commit&verbosity=compact").await;
+    assert_eq!(compact["text"], "Last commit");
+    assert_eq!(fixture.get("/api/view?opening=sideways").await.status, 400);
+    assert_eq!(described["base"]["ahead"], 1);
+    // The other facts hosts ask the CLI for instead of Git: changed files, a definition's edits, a scope's identity
+    // and the open pull requests (none to list without a remote).
+    let changed = fixture.get("/api/files?from=master&to=working-tree").await.json();
+    conforms("files", &changed);
+    assert_eq!(changed["files"], json!(["data.txt"]));
+    let scoped = fixture
+        .get(&format!(
+            "/api/scoped-tree?tree={}&scope=%5B%22data.txt%22%5D",
+            changed["to"].as_str().unwrap()
+        ))
+        .await
+        .json();
+    conforms("scopedTree", &scoped);
+    conforms("definitionEdits", &fixture.get("/api/definition-edits").await.json());
+    let pulls = fixture.get("/api/pulls").await.json();
+    conforms("pulls", &pulls);
+    assert_eq!(
+        (pulls["available"].as_bool(), pulls["reason"].as_str()),
+        (Some(false), Some("this repository has no remote"))
+    );
     assert!(
         feature["branches"]
             .as_array()
@@ -131,6 +164,39 @@ async fn pairs_list_history_and_choose_a_default_with_changes() {
     // Offline review has no history.
     let offline = Fixture::new(false, true, false).await;
     assert_eq!(offline.get("/api/pairs").await.status, 403);
+    assert_eq!(offline.get("/api/view").await.status, 403);
+}
+
+#[tokio::test]
+async fn held_branch_view_describes_its_committed_after() {
+    let fixture = Fixture::new(true, false, false).await;
+    let repo = fixture.root.join("repo");
+    git(&repo, &["checkout", "--quiet", "-b", "feature"]);
+    fs::write(repo.join("feature.txt"), "held\n").unwrap();
+    let after = commit_all(&repo);
+    fs::write(repo.join("feature.txt"), "newer\n").unwrap();
+    commit_all(&repo);
+    fs::write(repo.join("draft.txt"), "uncommitted\n").unwrap();
+
+    let held = view(&fixture, &format!("choice=branch&before=master&after={after}&hold=true")).await;
+    assert_eq!(held["pair"]["after"], after);
+    assert_eq!(held["commits"], 1);
+    assert_eq!(held["choice"]["size"], "1 commit");
+    assert_eq!(held["choice"]["fact"], "1 commit");
+    let after_name = held["after"]["name"].as_str().unwrap();
+    assert_eq!(held["text"], format!("Branch changes · master → {after_name} · 1 commit"));
+
+    let live = view(&fixture, "choice=branch").await;
+    assert_eq!(live["pair"]["after"], "working-tree");
+    assert_eq!(live["commits"], 2);
+    assert_eq!(live["choice"]["size"], "2 commits + 1 uncommitted");
+}
+
+/// `GET /api/view?{query}`, which must conform.
+async fn view(fixture: &Fixture, query: &str) -> Value {
+    let view = fixture.get(&format!("/api/view?{query}")).await.json();
+    conforms("view", &view);
+    view
 }
 
 /// `GET /api/pairs?projection=example`, which must conform.

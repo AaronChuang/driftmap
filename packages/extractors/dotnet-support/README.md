@@ -188,6 +188,7 @@ An explicit adapter overrides the conventions:
 | `factoryType`, `factoryMethod` | An explicit adapter (both or neither); otherwise the conventions apply. |
 | `context` | `efcore-schema`: the `DbContext` (full or simple type name) when the application has several. |
 | `environment` | Conventions: the host environment (`DOTNET_ENVIRONMENT`/`ASPNETCORE_ENVIRONMENT`); default the granted variable, else `Development`, as `dotnet ef` uses. `Development` hosts can read your user secrets. |
+| `appConfiguration` | `dotnet-di`: placeholder values (configuration key to string) for configuration the application requires just to build its host. Set as `DOTNET_<key>` and `ASPNETCORE_<key>` (`:` as `__`) unless already set: host configuration, read before `appsettings.json`, so the lowest-priority source. Host settings are refused. |
 | `configuration` | Build configuration; default `Release`. |
 | `framework` | One target framework of a multi-targeted project. |
 | `dotnet` | The `dotnet` executable path (not a shell command); default `dotnet` on PATH. |
@@ -388,15 +389,26 @@ assemblies, including its dependency injection, from the installed framework.
   `<service>:registration:<implementation type>`, or
   `…:registration:factory:<method>` for a factory, with `#2`, `#3` for the same
   binding registered again, so a registration inserted in the middle changes no
-  other one's identity (identity version 2). Multiple registrations remain
-  separate, reflecting both enumerable resolution order and last-registration
-  selection. Changing a lifetime modifies, rather than replaces, the
-  registration. Factory method and target type identities are recorded without
-  guessing their returned type or dependencies. Instance values are not
-  serialized. Constructor dependencies become `dependsOn` relationships from an
-  implementation to the services it injects, identified by the parameter's name
-  and carrying `parameter`, `collection` and `optional` (not its position, so
-  inserting or reordering parameters changes no other dependency). They are
+  other one's identity. A factory is named by its source, never by a name the
+  compiler makes up: a named method by its type, name, type arguments and
+  parameters, and an anonymous function (a lambda, an anonymous method or a
+  local function) by the type and member whose body declares it, with the
+  member's type arguments
+  (`…:registration:factory:App:App.Setup::AddCore:lambda`, then `…:lambda#2` for
+  the member's next one for the same service). The compiler numbers its closure
+  classes and functions by their place (`<>c__DisplayClass18_0`,
+  `<AddCore>b__19_0`), so those names shift whenever the registering code is
+  recompiled, and an unchanged registration would read as removed and another
+  added (identity version 3). The registration's `factory` is the factory as C#
+  names it (`Setup.Create<Order>`, or `lambda in Setup.AddCore` and
+  `lambda in Setup.AddCore #2`), without guessing its returned type or
+  dependencies. Multiple registrations remain separate, reflecting both
+  enumerable resolution order and last-registration selection. Changing a
+  lifetime modifies, rather than replaces, the registration. Instance values are
+  not serialized. Constructor dependencies become `dependsOn` relationships from
+  an implementation to the services it injects, identified by the parameter's
+  name and carrying `parameter`, `collection` and `optional` (not its position,
+  so inserting or reordering parameters changes no other dependency). They are
   `derived`, not authoritative: the container's own selection rule is replayed,
   picking the greediest public constructor whose parameters are all registered
   or defaulted. `IEnumerable<T>` parameters resolve to `T`, closed generic
@@ -482,7 +494,8 @@ schema changes. The host fixtures (`tests/fixtures/hosts`) cover
 context selection), `CreateWebHostBuilder` with a `Startup` class and an
 `IDesignTimeDbContextFactory<T>` that takes precedence, and minimal hosting
 behind a catch-all handler, with ASP.NET Core loaded from the installed shared
-framework; none of their hosts may start:
+framework, and a minimal host that requires configuration `appConfiguration`
+supplies below its own `appsettings.json`; none of their hosts may start:
 
 ```sh
 PROJECTIONS_NATIVE_DOTNET=1 \

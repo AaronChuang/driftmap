@@ -1,10 +1,23 @@
 //! Effect candidates require a declared dependency, not simply a TypeScript project.
 
+use super::policies::Policy;
+use super::steps::Toolchain;
 use serde_json::{Value, json};
 use std::path::Path;
 
 const EXTRACTOR: &str = "effect-di";
+
+/// Proposed for a project that depends on Effect, with its configuration.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .detect(|scan, matched| manifests(scan.id, scan.root, matched))
+    .prepare(|definition, scan, matched, adopted| {
+        prepare(definition, scan.id, scan.root, scan.listing.files, matched, scan.committed, adopted)
+    })
+    .toolchain(Toolchain::Node)];
 const EFFECT: &str = "effect";
+
+/// Bytes of a `package.json` read at most: discovery reads every one in the repository, and a larger one is skipped.
+const MAX_MANIFEST: u64 = 1024 * 1024;
 
 pub(super) fn manifests<'a>(id: &str, root: &Path, matched: Vec<(&'a str, &'a String)>) -> Vec<(&'a str, &'a String)> {
     if id != EXTRACTOR {
@@ -14,8 +27,7 @@ pub(super) fn manifests<'a>(id: &str, root: &Path, matched: Vec<(&'a str, &'a St
     matched
         .into_iter()
         .filter(|(_, file)| {
-            std::fs::read_to_string(project.join(file))
-                .ok()
+            super::files::whole(&project, file, MAX_MANIFEST)
                 .and_then(|text| serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).ok())
                 .is_some_and(|manifest| {
                     ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
@@ -62,7 +74,9 @@ pub(super) fn prepare(
         }
     };
     let start = directory(&selected);
-    let mut needs: Vec<Value> = super::typescript::installed(&project, &start, committed).into_iter().collect();
+    let mut needs: Vec<Value> = super::typescript::installed(&project, &start, committed, adopted.unwrap_or(&*definition))
+        .into_iter()
+        .collect();
     if super::typescript::package(&project, &start, EFFECT).is_none() {
         needs.push(json!({"kind":"install", "message": format!(
             "the project's Effect declarations are not installed: run {}",
@@ -111,5 +125,35 @@ mod tests {
                 .iter()
                 .any(|need| need["message"].as_str().unwrap().contains("Effect declarations"))
         );
+    }
+
+    #[test]
+    fn reads_no_manifest_that_is_linked_or_oversized() {
+        let outside = tempfile::tempdir().unwrap();
+        let declares = r#"{"dependencies":{"effect":"^3"}}"#;
+        std::fs::write(outside.path().join("package.json"), declares).unwrap();
+        let tmp = tempfile::tempdir().unwrap();
+        let (limit, large) = ("limit/package.json".to_owned(), "large/package.json".to_owned());
+        let padding = " ".repeat(usize::try_from(MAX_MANIFEST).unwrap() - declares.len());
+        for (file, extra) in [(&limit, ""), (&large, " ")] {
+            std::fs::create_dir(tmp.path().join(file).parent().unwrap()).unwrap();
+            std::fs::write(tmp.path().join(file), format!("{declares}{padding}{extra}")).unwrap();
+        }
+        // A manifest of exactly the limit is read; one byte more is skipped.
+        assert_eq!(
+            manifests(EXTRACTOR, tmp.path(), vec![("**/package.json", &limit)]),
+            vec![("**/package.json", &limit)]
+        );
+        let mut matched = vec![("**/package.json", &large)];
+        #[cfg(unix)]
+        let (linked, through) = ("linked/package.json".to_owned(), "through/package.json".to_owned());
+        #[cfg(unix)]
+        {
+            std::fs::create_dir(tmp.path().join("linked")).unwrap();
+            std::os::unix::fs::symlink(outside.path().join("package.json"), tmp.path().join(&linked)).unwrap();
+            std::os::unix::fs::symlink(outside.path(), tmp.path().join("through")).unwrap();
+            matched.extend([("**/package.json", &linked), ("**/package.json", &through)]);
+        }
+        assert_eq!(manifests(EXTRACTOR, tmp.path(), matched), vec![]);
     }
 }

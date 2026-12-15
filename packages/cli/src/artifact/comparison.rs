@@ -5,6 +5,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 
 use super::attribution::{attribution, check_saved_attribution, ordered_notices};
+use super::builtin::{builtin_comparator, definition_builtin};
 use super::missing::missing_input_notices;
 use super::{byte_sha256, extraction::sha256_digest, fields, validate_extraction};
 use projections_engine::Pairing;
@@ -37,9 +38,24 @@ pub const DEFAULT_COMPARATOR: &str = "default";
 
 /// The custom comparator a definition names, if any: its comparator file's
 /// path, from either form (`"comparator": "<path>"` or `{"file": "<path>"}`).
+/// A built-in comparator's ID is not a path ([`comparator_rules`] covers both).
 pub fn custom_comparator(definition: &Value) -> Option<&str> {
     let comparator = &definition["comparator"];
-    comparator.as_str().or_else(|| comparator["file"].as_str())
+    comparator
+        .as_str()
+        .filter(|id| builtin_comparator(id).is_none())
+        .or_else(|| comparator["file"].as_str())
+}
+
+/// The comparator file the rules interpreter runs for a definition: a custom
+/// comparator's (its path, with `rules`, the file read from the definition's
+/// revision) or a built-in comparator's (its ID, with the file this executable
+/// embeds); `None` for the default comparator. The ID is what the comparison records.
+pub fn comparator_rules<'a>(definition: &'a Value, rules: Option<&'a [u8]>) -> Option<(&'a str, Option<&'a [u8]>)> {
+    if let Some(builtin) = definition_builtin(definition) {
+        return Some((builtin.id, Some(rules.unwrap_or(builtin.rules))));
+    }
+    custom_comparator(definition).map(|path| (path, rules))
 }
 
 /// The rules comparator module embedded in this executable, compiled once.
@@ -212,7 +228,9 @@ pub fn compare_extractions_with(before: &Value, after: &Value, rules: Option<&[u
 
 /// [`compare_extractions_with`], the custom comparator's rules read from
 /// `file` (`--comparator FILE`), which its diagnostics name, rather than from
-/// the definition's comparator path.
+/// the definition's comparator path. A comparator file supplied for a
+/// definition with the default comparator applies in its place, recorded by its
+/// file name, and the comparison's first notice says so ([`override_notice`]).
 pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u8]>, file: Option<&str>) -> Result<Value> {
     let before = validate_extraction(before)?;
     let after = validate_extraction(after)?;
@@ -221,8 +239,8 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
     }
     let definition = &before["provenance"]["definition"];
     let options = definition["comparator"].get("options").cloned().unwrap_or_else(|| json!({}));
-    let (comparison, comparator) = match custom_comparator(definition) {
-        Some(path) => {
+    let (comparison, comparator) = match comparator_rules(definition, rules) {
+        Some((path, rules)) => {
             let rules = rules.with_context(|| {
                 format!(
                     "Projection {} uses the custom comparator {path}; supply that file from the definition's revision (--comparator FILE)",
@@ -238,19 +256,33 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
                 &options,
             )?
         }
-        None => {
-            ensure!(
-                rules.is_none(),
-                "Projection {} uses the default comparator; a custom comparator was supplied unnecessarily",
-                before["projection"]["id"]
-            );
-            (
+        None => match rules {
+            Some(rules) => {
+                let name = overriding_name(file.unwrap_or(SUPPLIED_COMPARATOR));
+                ensure!(
+                    projections_comparator_runtime::is_comparator_file(name),
+                    "Projection {} uses the default comparator, and {name} isn't named as a comparator file is (comparator.yaml, or a name ending in .comparator.yaml or .comparator.yml) to apply in its place",
+                    before["projection"]["id"]
+                );
+                run_comparator_file(
+                    name,
+                    file.unwrap_or(name),
+                    rules,
+                    &before["extraction"],
+                    &after["extraction"],
+                    &options,
+                )?
+            }
+            None => (
                 default_comparison(&before["extraction"], &after["extraction"], &options)?,
                 default_comparator()?,
-            )
-        }
+            ),
+        },
     };
-    let notices = missing_input_notices(&before, &after);
+    let mut notices = missing_input_notices(&before, &after);
+    if overrides(definition, &comparator["id"]) {
+        notices.insert(0, override_notice(text_of(&comparator["id"])));
+    }
     let mut document = json!({
         "format": "projections.comparison", "version": 0,
         "before": before, "after": after, "comparison": comparison,
@@ -259,6 +291,48 @@ pub fn compare_extractions_from(before: &Value, after: &Value, rules: Option<&[u
     set_attribution(&mut document);
     set_notices(&mut document, &notices);
     Ok(document)
+}
+
+/// What a supplied comparator file is called when no path names it.
+const SUPPLIED_COMPARATOR: &str = "comparator.yaml";
+
+/// A comparator file applied over a definition's default comparator, as a
+/// comparison records it: its file name alone, since a saved document holds no
+/// path of the machine that made it.
+fn overriding_name(file: &str) -> &str {
+    std::path::Path::new(file)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or(file)
+}
+
+/// Whether comparator `id` is a comparator file applied in place of
+/// `definition`'s default comparator (`compare --comparator` for a definition
+/// that names none), rather than the comparator the definition names: a
+/// comparator file's name, never another comparator's ID.
+fn overrides(definition: &Value, id: &Value) -> bool {
+    custom_comparator(definition).is_none()
+        && definition_builtin(definition).is_none()
+        && id.as_str().is_some_and(projections_comparator_runtime::is_comparator_file)
+}
+
+/// The notice a comparison by a comparator file its definition doesn't name
+/// leads with, when `document` is one.
+pub fn override_notice_of(document: &Value) -> Option<String> {
+    let id = &document["comparator"]["id"];
+    overrides(&document["before"]["provenance"]["definition"], id).then(|| override_notice(text_of(id)))
+}
+
+/// The notice a comparison by a comparator file its definition doesn't name
+/// leads with.
+fn override_notice(name: &str) -> String {
+    format!(
+        "Compared with the comparator file `{name}` in place of the definition's default comparator: the definition names no comparator file."
+    )
+}
+
+fn text_of(value: &Value) -> &str {
+    value.as_str().unwrap_or_default()
 }
 
 /// Records on a comparison document whether what produced its extractions
@@ -331,6 +405,8 @@ pub fn presence_summary(document: &Value) -> Option<String> {
 
 /// At most this many notices accompany a comparison.
 pub const MAX_NOTICES: usize = 20;
+/// The most characters one notice of a comparison holds.
+pub const MAX_NOTICE_CHARS: usize = 4096;
 
 /// Records how the compared revisions define the projection differently on a
 /// comparison document. Notices are informational; an empty list is omitted.
@@ -361,8 +437,8 @@ fn comparison_notices(value: &Value) -> Result<Vec<String>> {
         .map(|notice| {
             let notice = notice
                 .as_str()
-                .filter(|text| !text.trim().is_empty() && text.chars().count() <= 4096)
-                .context("Comparison notices must be nonempty strings of at most 4096 characters")?;
+                .filter(|text| !text.trim().is_empty() && text.chars().count() <= MAX_NOTICE_CHARS)
+                .with_context(|| format!("Comparison notices must be nonempty strings of at most {MAX_NOTICE_CHARS} characters"))?;
             Ok(notice.to_owned())
         })
         .collect()
@@ -407,6 +483,13 @@ pub fn validate_comparison(value: &Value) -> Result<Value> {
 /// they are; its `attribution` is derived again from its extractions, never
 /// taken as saved, and its notices follow it.
 pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<Value> {
+    checked_comparison(value, rules).map(|(comparison, _)| comparison)
+}
+
+/// A saved comparison validated as [`validate_comparison_with`] does, and whether its comparator was rerun and
+/// reproduced it (`false` when it was checked against its extractions as saved: a custom comparator without its
+/// file, or another version's default or built-in comparator, whose notice says so).
+pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value, bool)> {
     fields(
         value,
         &[
@@ -437,18 +520,32 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        return as_saved(value, notices);
+        return Ok((as_saved(value, notices)?, false));
     }
-    let mut comparison = compare_extractions_with(&value["before"], &value["after"], rules)?;
-    // Another version's default comparator (a document saved by an older CLI) can't be reproduced, but it is checked
-    // against its extractions as a custom comparator's is: it can't hide or invent changes.
-    if rules.is_none() && value["comparator"]["id"] == "default" && value["comparator"] != comparison["comparator"] {
+    // A comparator file applied over the definition's default comparator: rerun when it is supplied again, else
+    // checked against its extractions as a custom comparator's is.
+    let overridden = overrides(&value["before"]["provenance"]["definition"], &value["comparator"]["id"]);
+    if overridden && rules.is_none() {
+        return Ok((as_saved(value, notices)?, false));
+    }
+    let file = value["comparator"]["id"].as_str().filter(|_| overridden);
+    let mut comparison = compare_extractions_from(&value["before"], &value["after"], rules, file)?;
+    // Another version's default or built-in comparator (a document saved by another CLI) can't be reproduced, but it
+    // is checked against its extractions as a custom comparator's is: it can't hide or invent changes.
+    let id = &value["comparator"]["id"];
+    let embedded = definition_builtin(&value["before"]["provenance"]["definition"]).map_or(DEFAULT_COMPARATOR, |builtin| builtin.id);
+    if rules.is_none() && *id == embedded && value["comparator"] != comparison["comparator"] {
+        // First of the saved notices, so it survives their limit ([`MAX_NOTICES`]): it says why this wasn't reproduced.
         let mut notices = notices;
-        notices.push(format!(
-            "Another version of the default comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
+        notices.insert(
+            0,
+            format!(
+            "Another version of the {} comparator ({}) compared these extractions: this is the comparison as saved, checked against them. Compare them again to apply this version's.",
+            id.as_str().unwrap_or_default(),
             value["comparator"]["digest"].as_str().unwrap_or_default()
-        ));
-        return as_saved(value, notices);
+            ),
+        );
+        return Ok((as_saved(value, notices)?, false));
     }
     ensure!(
         value["comparator"] == comparison["comparator"],
@@ -460,5 +557,5 @@ pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<V
         "Comparison does not match the comparator result"
     );
     set_notices(&mut comparison, &notices);
-    Ok(comparison)
+    Ok((comparison, true))
 }

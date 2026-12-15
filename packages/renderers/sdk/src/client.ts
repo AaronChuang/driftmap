@@ -22,7 +22,7 @@ import {
   type ScrollPosition,
 } from './protocol.js'
 import {documentRings} from './rings.js'
-import {markSelectable, setData} from './client/dataset.js'
+import {markHandled, markSelectable, setData} from './client/dataset.js'
 import {optionalThemeTokenNames, resolveThemeTokens} from './tokens.js'
 import {dispatch, echoedGeneration, replayed, resumeSession, type RendererHandlers} from './client/host-messages.js'
 import {documentRequests} from './client/documents.js'
@@ -30,8 +30,8 @@ import {fittingDetails} from './client/details.js'
 import {fittingIds} from './client/scope.js'
 import {sendFile} from './client/files.js'
 import {sourceRequests, type SourceRange} from './client/sources.js'
-import {afterFrames, paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
-import {bundledFontsTimeoutMs} from './constants.js'
+import {paintAcknowledgements, resizesAcknowledged} from './client/painted-size.js'
+import {bundledFontsTimeoutMs, aspectPrecision, paintFallbackMs, reportPrecision} from './constants.js'
 
 export type {RendererHandlers} from './client/host-messages.js'
 export type {SourceRange} from './client/sources.js'
@@ -112,7 +112,8 @@ export interface RendererClient {
    * Tells the host how much the renderer draws now (`DrawnSize`): what it lays out after its folds and the Changes
    * scope, and how much of that is drawn as a change. Required: call it for every document before acknowledging its
    * first paint (`rendered`), and again whenever it changes; a picture that draws nothing says `{items: 0, changes: 0}`.
-   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`.
+   * Counts are rounded to whole numbers, none negative, with no more `changes` than `items`. Opened on an item
+   * (`RendererFocus.id`), say whether the picture draws it (`focused`).
    */
   drawn: (size: DrawnSize) => void
   /**
@@ -129,6 +130,13 @@ export interface RendererClient {
    * a host can arrange held panes for the larger fitted scale. Clamped to `rendererLimits.aspect`.
    */
   aspect: (ratio: number) => void
+  /**
+   * Reports the frame width, CSS px, at which the content is drawn whole at its own size, with the room kept around it,
+   * over the whole transition, so a host that sizes its box to the content (an image that hugs it) can give the frame
+   * that width. Omit it when the content fills whatever width it is given. Rounded up to a whole pixel and clamped to
+   * 1–`rendererLimits.maxWidth`; a host drops a width that isn't a number.
+   */
+  width: (px: number) => void
   /**
    * Declares progress values at which the host may hold during playback, and optionally how many step slots the
    * presentation spans (`timelineSlots`), for the host's default pace.
@@ -253,6 +261,7 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     markSelectable(view, message)
     dispatch(handlers, message)
     for (const subscriber of subscribers) subscriber(message)
+    markHandled(view, message)
   })
   const listener = (event: MessageEvent) => {
     if (event.source !== parent || (target !== '*' && event.origin !== target)) return
@@ -266,13 +275,13 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
   }
   view.addEventListener('message', listener)
   const observers = new Set<ResizeObserver>()
-  const round = (value: number) => Math.round(value * 100) / 100
+  const round = (value: number) => Math.round(value * reportPrecision) / reportPrecision
   const clamp = (value: number) => Math.min(rendererLimits.maxHeight, Math.max(0, Math.ceil(value)))
   const acknowledgements = paintAcknowledgements(view, {
     post,
     latestInit: () => messages.get('init'),
     again: resizesAcknowledged(options.acknowledgeResizes),
-    schedule: callback => afterFrames(callback, view),
+    schedule: callback => afterPaint(callback, view),
   })
   const client: RendererClient = {
     channel,
@@ -309,8 +318,12 @@ export function connectRenderer(handlers: RendererHandlers, options: ConnectOpti
     aspect: ratio =>
       post({
         type: 'aspect',
-        ratio: Math.min(rendererLimits.aspect.max, Math.max(rendererLimits.aspect.min, Math.round(ratio * 1000) / 1000)),
+        ratio: Math.min(
+          rendererLimits.aspect.max,
+          Math.max(rendererLimits.aspect.min, Math.round(ratio * aspectPrecision) / aspectPrecision),
+        ),
       }),
+    width: px => post({type: 'width', px: Math.min(rendererLimits.maxWidth, Math.max(1, Math.ceil(px)))}),
     steps: (ends, slots) =>
       post({
         type: 'steps',
@@ -460,7 +473,7 @@ export function applyEnvironment(environment: RendererEnvironment, element: HTML
  * Browsers pause animation frames in hidden or offscreen cross-origin frames,
  * where nothing is painted; a short timer then acknowledges instead.
  */
-export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = 200): () => void {
+export function afterPaint(callback: () => void, view: Window = globalThis.window, fallbackMs = paintFallbackMs): () => void {
   let second = 0
   let done = false
   const first = view.requestAnimationFrame(() => {

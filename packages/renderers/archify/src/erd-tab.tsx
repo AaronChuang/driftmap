@@ -90,6 +90,7 @@ export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: 
         comparing={comparing}
         changed={tab.changed}
         total={tab.tables.length}
+        title={t('資料表', 'Tables')}
         noun={t('資料表', 'tables')}
         scope={state.tables.scope}
         setScope={scope => go(filtering('tables', {scope}))}
@@ -123,13 +124,13 @@ export function TableList({tab, comparing, state, go}: {tab: ErdTab; comparing: 
               <>
                 <Name text={table.label} />
                 <span className="ad-entry-route" data-change={itemChange(comparing, table)}>
-                  {t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column'))}
+                  {t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column', 'columns'))}
                 </span>
               </>
             ),
             title: table => `${table.label} · ${table.context}`,
             choose: table => go(current => ({tableChosen: table.id, ...picking(table.id)(current)})),
-            count: n => t(`${n} 張資料表`, nounCount(n, 'table')),
+            count: n => t(`${n} 張資料表`, nounCount(n, 'table', 'tables')),
           }}
           chosen={tab.focus}
           comparing={comparing}

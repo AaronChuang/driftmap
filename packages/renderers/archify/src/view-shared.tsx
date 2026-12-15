@@ -12,7 +12,7 @@ export const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', b
 export function changeNote(type: Type): string | undefined {
   if (type.status === 'added' || type.status === 'removed') return changeWords()[type.status]
   const count = type.members.filter(member => member.status !== 'unchanged').length
-  return count ? t(`${count} 個成員有變更`, `${nounCount(count, 'member')} changed`) : undefined
+  return count ? t(`${count} 個成員有變更`, `${nounCount(count, 'member', 'members')} changed`) : undefined
 }
 
 /** Where a type is: the last part of its project or file. */

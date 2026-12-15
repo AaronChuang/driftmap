@@ -1,6 +1,7 @@
 // How a zoomable canvas opens: fitted, or at the readable text floor.
 import type {OpeningCanvas, OpeningMeasurement} from '../types.js'
 import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
+import {openingListed, paintedAlpha, pxQuoteScale, roughPxQuoteScale} from '../constants.js'
 
 /**
  * The zoomable canvases the renderer draws (scroll containers marked `data-zoom`), as they are now: for each, whether
@@ -10,7 +11,7 @@ import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
  * subject holds: lines, which may cross an edge of the view, unlike the cards they join.
  */
 export function opening(root: Element = document.body, relationships: readonly string[] = []): OpeningMeasurement {
-  const round = (value: number) => Math.round(value * 10) / 10
+  const round = (value: number) => Math.round(value * roughPxQuoteScale) / roughPxQuoteScale
   const canvases = [...root.querySelectorAll<HTMLElement>('[data-zoom]')]
     .filter(element => visible(element) && element.clientWidth > 0 && element.clientHeight > 0)
     .map((element): OpeningCanvas => {
@@ -52,7 +53,7 @@ export function opening(root: Element = document.body, relationships: readonly s
         entities: drawn.length,
         area,
         content: content ? (content.map(round) as OpeningCanvas['content']) : null,
-        outside: outside.slice(0, 5),
+        outside: outside.slice(0, openingListed),
         changes,
         scrolls: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1,
         smallestText: smallestText(element),
@@ -88,20 +89,18 @@ function contentStart(drawn: Element[], area: OpeningCanvas['area'], relationshi
   // the view reaches across: the cards it overlaps.
   const reached = outer.filter(({rect}) => rect.left < area[2] + 1 && rect.right > area[0] - 1)
   const reachedTop = reached.length ? Math.min(...reached.map(({rect}) => rect.top)) : top
+  // Which corner the view opens at: the first card's top left, the top centre, the drawing's top left, the top left of
+  // what the view reaches across, or none of them.
+  const openingCorner = () => {
+    if (!down(top)) return across(leftmost) && down(reachedTop) ? 'reached-top-left' : false
+    if (across(first.rect.left)) return 'top-left'
+    if (across(middle)) return 'top-centre'
+    return across(leftmost) ? 'drawing-top-left' : false
+  }
   return {
     element: describe(first.entity),
-    corner: [Math.round(first.rect.left * 10) / 10, Math.round(top * 10) / 10],
-    inView: down(top)
-      ? across(first.rect.left)
-        ? 'top-left'
-        : across(middle)
-          ? 'top-centre'
-          : across(leftmost)
-            ? 'drawing-top-left'
-            : false
-      : across(leftmost) && down(reachedTop)
-        ? 'reached-top-left'
-        : false,
+    corner: [Math.round(first.rect.left * roughPxQuoteScale) / roughPxQuoteScale, Math.round(top * roughPxQuoteScale) / roughPxQuoteScale],
+    inView: openingCorner(),
   }
 }
 
@@ -131,7 +130,7 @@ function cutAtStart(drawn: Element[], area: OpeningCanvas['area'], relationships
         (down && rect.left < area[0] - 1 && rect.right > area[0] + 1) || (across && rect.top < area[1] - 1 && rect.bottom > area[1] + 1)
       )
     })
-    .slice(0, 5)
+    .slice(0, openingListed)
     .map(({entity, rect}) => `${describe(entity)} at [${[rect.left, rect.top, rect.right, rect.bottom].map(Math.round).join(', ')}]`)
 }
 
@@ -153,7 +152,7 @@ function smallestText(root: Element): number | null {
     const element = node.parentElement
     if (!element || !node.textContent?.trim() || !element.getClientRects().length) continue
     const style = getComputedStyle(element)
-    if (style.visibility === 'hidden' || visuallyHidden(element, style) || effectiveOpacity(element) <= 0.01) continue
+    if (style.visibility === 'hidden' || visuallyHidden(element, style) || effectiveOpacity(element) <= paintedAlpha) continue
     let scale = 1
     const view = element.ownerDocument.defaultView!
     if (element instanceof view.SVGElement) {
@@ -179,5 +178,5 @@ function smallestText(root: Element): number | null {
     const size = Number.parseFloat(style.fontSize) * scale
     if (size > 0) smallest = Math.min(smallest, size)
   }
-  return Number.isFinite(smallest) ? Math.round(smallest * 100) / 100 : null
+  return Number.isFinite(smallest) ? Math.round(smallest * pxQuoteScale) / pxQuoteScale : null
 }

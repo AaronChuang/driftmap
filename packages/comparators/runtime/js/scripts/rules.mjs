@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {chmod, copyFile, mkdir, rm, writeFile} from 'node:fs/promises'
+import {cargoTargetDirectory} from '../../../../../tools/scripts/cargo-target-directory.mjs'
 
 const rules = spawnSync(process.execPath, [fileURLToPath(new URL('../../../rules/scripts/build.mjs', import.meta.url))], {stdio: 'inherit'})
 if (rules.error) throw rules.error
@@ -30,7 +31,7 @@ const executable = `projections-rules${process.platform === 'win32' ? '.exe' : '
 await mkdir(new URL('../dist/native/', import.meta.url), {recursive: true})
 // Replace rather than overwrite: macOS kills a signed executable rewritten in place, its cached signature no longer matching.
 await rm(new URL(`../dist/native/${executable}`, import.meta.url), {force: true})
-await copyFile(join(root, 'target', 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
+await copyFile(join(cargoTargetDirectory(root), 'release', executable), new URL(`../dist/native/${executable}`, import.meta.url))
 await chmod(new URL(`../dist/native/${executable}`, import.meta.url), 0o755)
 await writeFile(
   new URL('../dist/native/platform.json', import.meta.url),

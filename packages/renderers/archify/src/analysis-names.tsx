@@ -23,7 +23,7 @@ export const levelWords = (): Record<Level, string> => ({
   entity: t('資料實體之間的導覽', 'Navigations between entities'),
 })
 
-export const kindWords = (): Record<RelationshipKind, string> => ({
+export const kindLabels = (): Record<RelationshipKind, string> => ({
   inheritance: t('繼承', 'inherits'),
   realization: t('實作', 'implements'),
   association: t('欄位／屬性', 'field or property'),

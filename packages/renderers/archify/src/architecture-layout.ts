@@ -25,7 +25,7 @@ export interface Placed {
 
 /** A component's box, wide enough for its name and its sublabel. */
 export function boxWidth(component: Component): number {
-  const sublabel = component.sublabel ?? (component.size ? t(`${component.size} 個型別`, nounCount(component.size, 'type')) : '')
+  const sublabel = component.sublabel ?? (component.size ? t(`${component.size} 個型別`, nounCount(component.size, 'type', 'types')) : '')
   return Math.max(
     minBoxWidth,
     Math.ceil(Math.max(component.label.length * labelCharWidth, sublabel.length * sublabelCharWidth) + boxPadding),

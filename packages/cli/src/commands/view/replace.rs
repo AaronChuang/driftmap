@@ -25,6 +25,7 @@ mod tests {
     fn record(trust: bool, build: Option<&str>) -> Record {
         Record {
             url: "http://127.0.0.1:1/t/".into(),
+            control: None,
             pid: 1,
             trust,
             build: build.map(str::to_owned),

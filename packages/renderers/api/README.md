@@ -36,11 +36,22 @@ in ID order within their section; at most 500 rows are shown, with a notice, but
 every change is always drawn, with the declarations containing it. A
 declaration's qualified name is shown under its label only when it differs from
 the label; in a list of more than 30 rows, rows are compact and a nested
-declaration is named by its qualified name alone. It wraps (`BreakableText`)
-where its row is taller than a line anyway, its signature wrapping or stacked
-under it; only a row that would otherwise be one line keeps it to one line, cut
-with an ellipsis and marked as a density cut (`name-fit.ts`: the list measures
-all its rows at once and marks the cuts in place, so a long list isn't redrawn).
+declaration is named by its qualified name alone, from its package down (a
+package or module, by `contract.declaration`, written by its own name, the last
+segment of its import path before any `/vN`, or as many last segments as tell
+apart packages of the same own name: `client/dynamic`, `server/dynamic`). It
+wraps (`BreakableText`) where its row is taller than a line anyway, its
+signature wrapping or stacked under it; only a row that would otherwise be one
+line keeps it to one line, cut at its start by CSS (the button runs right to
+left around its left-to-right text, so its ellipsis is at its left) and marked
+as a density cut (`name-fit.ts`: the list measures all its rows at once and
+marks the cuts in place, so a long list isn't redrawn). Its whole name is its
+tooltip. A path prefix every route shares on whole segments
+(`sharedRoutePrefix`) is shown once on the Routes section and left out of each
+compact route's name; a required prefix that is a route's whole path isn't
+shared. The prefix is the revision shown's (After in the diff), so an unchanged
+route reads the same whatever the other revision removes; a removed route
+outside it keeps its whole path and says so (`GET /old (not under /api)`).
 Declarations that would share a qualified name are told apart by what differs,
 tried in order and added only where it helps: their package (`data.package`,
 their own or their nearest container's, written first: `@scope/pkg · Name`),
@@ -79,7 +90,21 @@ pop rows in and out.
     a signature of overloads is compared overload by overload, each matched to
     its most similar, so only the overloads that changed are marked;
   - a relabelled declaration shows its previous label struck out before its
-    current one, and a changed ID shows `old → new`.
+    current one, and a changed ID shows `old → new`;
+  - anything else that changed is listed under the signature, each field's old
+    value struck out before its new one. When the signature text is the same but
+    its `data.contract` changed (an alias it names gains a union member, an
+    unexported options type it names changes a property), the contract's
+    structured facts are told apart in the renderer's own terms: a parameter's
+    optionality, variadic flag, passing or default (`parameter a · optionality`
+    `required → optional`), a union member gained or lost
+    (`parameter platform · union member` `"workerd"`), an object type's changed
+    property (`parameter options · hash` `hash?: Function` →
+    `hash?: HashFunction`), a generic parameter, a supertype or an overload. Any
+    other list shows the items it gained and lost, an object of scalars as an
+    object literal (`{ kind: "namespace", source: "server.ts" }`). A contract
+    value nested deeper is named instead
+    (`contract details changed: native.merged`), never drawn as JSON.
 
   Unchanged declarations are drawn exactly as in an unchanged comparison, with
   an empty footer. Every row of a comparison reserves its footer, so status

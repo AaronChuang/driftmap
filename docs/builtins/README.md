@@ -20,6 +20,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`typescript-public-api`](extractors/typescript-public-api.md) | TypeScript compiler public export model. | `api/v0` | [`api`](renderers/api.md) |
 | [`rust-public-api`](extractors/rust-public-api.md) | rustdoc JSON public items. | `api/v0` | [`api`](renderers/api.md) |
 | [`go-public-api`](extractors/go-public-api.md) | go/types exported declarations, method sets and fields. | `api/v0` | [`api`](renderers/api.md) |
+| [`go-request-flows`](extractors/go-request-flows.md) | The HTTP routes a Go module registers (net/http, chi, gorilla/mux, gin, echo, fiber), the module functions they call and the databases, caches, queues, outside services and feature flags those read, write, call or check. | `architecture/v0` | [`architecture`](renderers/graph.md) |
 | [`swift-public-api`](extractors/swift-public-api.md) | Swift compiler symbol graph public declarations. | `api/v0` | [`api`](renderers/api.md) |
 | [`python-public-api`](extractors/python-public-api.md) | A Python package's public modules, functions, classes and constants, parsed without importing it. | `api/v0` | [`api`](renderers/api.md) |
 | [`cargo-dependencies`](extractors/cargo-dependencies.md) | Resolved Cargo metadata. | `graph/v0` | [`dependencies`](renderers/graph.md) |
@@ -79,18 +80,18 @@ When you need domain-specific rules, a comparator file layers them on top of it.
 <!-- prettier-ignore -->
 | Renderer | What it draws | Also answers to |
 |---|---|---|
-| [Agentic workflows](renderers/agentic-workflows.md) | Each workflow's triggers, scope, outputs and budgets, and the direction each change moves them. | — |
-| [API](renderers/api.md) | Exported declarations with before and after signatures. | — |
+| [Agentic workflows](renderers/agentic-workflows.md) | each workflow's triggers, scope, outputs and budgets, and the direction each change moves them. | — |
+| [API](renderers/api.md) | exported declarations with before and after signatures. | — |
 | [Archify diagrams](renderers/archify.md) | Projections renderer for code models drawn with Archify's diagram layout: a type and the types around it as a class diagram, with its changes. | — |
-| [Code statistics](renderers/code-statistics.md) | Per-language counts as bars or share, staged by the comparison's steps. | — |
-| [Database](renderers/database.md) | Relationship-aware ERD cards with staged schema transitions. | `schema` |
-| [Dependency injection](renderers/dependency-injection.md) | Composed registrations with their lifetime marks, staged by the comparison's steps. | — |
-| [File packing](renderers/file-packing.md) | Files as circles sized by their bytes, packed inside their folders. | `treemap` |
-| [Gallery](renderers/gallery.md) | Renderer scenarios, each drawn by its own built-in renderer, nested. | — |
-| [GitHub Actions](renderers/github-actions.md) | A workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |
-| [Graph](renderers/graph.md) | Staged, identity-stable graph transitions (graph, graph-horizontal, dag, architecture, infrastructure and dependencies). | `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` |
-| [Runtime security policies](renderers/runtime-policy.md) | Hooks, the rules that act there, their effect and who they apply to. | — |
-| [Text diff](renderers/text-diff.md) | Captured text outputs compared line by line. | — |
+| [Code statistics](renderers/code-statistics.md) | per-language counts as bars or share, staged by the comparison's steps. | — |
+| [Database](renderers/database.md) | relationship-aware ERD cards with staged schema transitions. | `schema` |
+| [Dependency injection](renderers/dependency-injection.md) | composed registrations with their lifetime marks, staged by the comparison's steps. | — |
+| [File packing](renderers/file-packing.md) | files as circles sized by their bytes, packed inside their folders. | `treemap` |
+| [Gallery](renderers/gallery.md) | renderer scenarios, each drawn by its own built-in renderer, nested. | — |
+| [GitHub Actions](renderers/github-actions.md) | a workflow's triggers, its jobs and their needs, each job's runner, timeout and actions, and its matrix as a grid of runs. | — |
+| [Graph](renderers/graph.md) | staged, identity-stable graph transitions (graph, graph-horizontal, dag, architecture, infrastructure and dependencies). | `graph-horizontal`, `dag`, `architecture`, `infrastructure`, `dependencies` |
+| [Runtime security policies](renderers/runtime-policy.md) | hooks, the rules that act there, their effect and who they apply to. | — |
+| [Text diff](renderers/text-diff.md) | captured text outputs compared line by line. | — |
 
 <!-- end generated: renderers -->
 

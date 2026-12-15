@@ -120,7 +120,7 @@ export function MethodSizes({analysis, naming}: {analysis: ReturnType<typeof ana
       <p className="ad-analysis-none">
         {t(
           `共 ${count} 個方法；抽取結果沒有它們的行數，所以無法列出最長的方法。`,
-          `${nounCount(count, 'method')}; the extraction has no line counts for them, so the longest can't be listed.`,
+          `${nounCount(count, 'method', 'methods')}; the extraction has no line counts for them, so the longest can't be listed.`,
         )}
       </p>
     )
@@ -130,7 +130,7 @@ export function MethodSizes({analysis, naming}: {analysis: ReturnType<typeof ana
       <p className="ad-analysis-none">
         {t(
           `共 ${count} 個方法，${long} 個達 ${longMethodLines} 行以上`,
-          `${nounCount(count, 'method')}, ${long} of ${longMethodLines} lines or more`,
+          `${nounCount(count, 'method', 'methods')}, ${long} of ${longMethodLines} lines or more`,
         )}
         {long ? t('（表中行數以粗體標示）', ' (their lines in bold below)') : null}
       </p>

@@ -112,10 +112,14 @@ export function vueTags(template: string): string[] {
 
 /** A tag as the component it names would be imported: `article-preview` is `ArticlePreview`. */
 export function pascal(tag: string): string {
-  return tag
-    .split('-')
-    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-    .join('')
+  return (
+    tag
+      .split('-')
+      // An identifier, not words: Vue resolves `article-preview` to the component imported as `ArticlePreview`.
+      // eslint-disable-next-line words/no-derived-casing
+      .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+      .join('')
+  )
 }
 
 function tags(template: string): {name: string; written: string; attributes: string}[] {

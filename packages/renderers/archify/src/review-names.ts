@@ -4,7 +4,7 @@ import type {QueueItem} from './review-queue.js'
 import type {Models} from './view-models.js'
 import {t} from './words.js'
 
-export const kindWords = (): Record<QueueItem['kind'], string> => ({
+export const kindLabels = (): Record<QueueItem['kind'], string> => ({
   route: t('HTTP 路由', 'HTTP route'),
   api: t('公開 API', 'Public API'),
   table: t('資料表', 'Table'),

@@ -129,7 +129,7 @@ function Node({child, depth, prefix, path, context}: {child: Child; depth: numbe
         </button>
         {'scope' in child.drill && child.drill.scope.level === 'project' ? <Language project={child.drill.scope.project} /> : null}
         {holds ? (
-          <span className="ad-tree-count" title={t(`${child.types} 個型別`, nounCount(child.types, 'type'))}>
+          <span className="ad-tree-count" title={t(`${child.types} 個型別`, nounCount(child.types, 'type', 'types'))}>
             {child.types}
           </span>
         ) : null}
@@ -137,7 +137,7 @@ function Node({child, depth, prefix, path, context}: {child: Child; depth: numbe
           <Changed
             id={`${id}-changed`}
             count={child.changedTypes}
-            title={t(`${child.changedTypes} 個型別有變更`, `${nounCount(child.changedTypes, 'type')} changed`)}
+            title={t(`${child.changedTypes} 個型別有變更`, `${nounCount(child.changedTypes, 'type', 'types')} changed`)}
           />
         ) : null}
       </div>
@@ -245,13 +245,13 @@ export function StructureTree({structure, scope, comparing, go, folded = false}:
             >
               {t('全部專案', 'All projects')}
             </button>
-            <span className="ad-tree-count" title={t(`${projects.length} 個專案`, nounCount(projects.length, 'project'))}>
+            <span className="ad-tree-count" title={t(`${projects.length} 個專案`, nounCount(projects.length, 'project', 'projects'))}>
               {projects.length}
             </span>
             <Changed
               id={`${id}-changed`}
               count={changedProjects}
-              title={t(`${changedProjects} 個專案有變更`, `${nounCount(changedProjects, 'project')} changed`)}
+              title={t(`${changedProjects} 個專案有變更`, `${nounCount(changedProjects, 'project', 'projects')} changed`)}
             />
           </div>
         </div>

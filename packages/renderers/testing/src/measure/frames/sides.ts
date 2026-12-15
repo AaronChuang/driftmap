@@ -1,10 +1,11 @@
-// A frame's sides: rows that leave a gap in the edge their neighbours draw, and edges drawn against a frame's own.
+// A frame's sides: rows that leave a gap in the edge their neighbours draw.
 import type {CoveredFrame} from '../../types.js'
 import {colorAlpha, describe, px, visible} from '../paint.js'
+import {leastRows, noLength, paintedAlpha, rowCellSlack} from '../../constants.js'
 
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 
-const transparent = (color: string) => colorAlpha(color) <= 0.01
+const transparent = (color: string) => colorAlpha(color) <= paintedAlpha
 
 /**
  * The sides a box's inset shadows draw a sharp, visible edge along: offset toward a side, or spread all round (as a data
@@ -21,11 +22,11 @@ export function shadowSides(style: CSSStyleDeclaration): Set<Side> {
       .split(/\s+/u)
       .filter(part => /^-?[\d.]+px$/u.test(part))
       .map(px)
-    if (blur > 0.01) continue
-    if (x > 0.01 || spread > 0.01) sides.add('left')
-    if (x < -0.01 || spread > 0.01) sides.add('right')
-    if (y > 0.01 || spread > 0.01) sides.add('top')
-    if (y < -0.01 || spread > 0.01) sides.add('bottom')
+    if (blur > noLength) continue
+    if (x > noLength || spread > noLength) sides.add('left')
+    if (x < -noLength || spread > noLength) sides.add('right')
+    if (y > noLength || spread > noLength) sides.add('top')
+    if (y < -noLength || spread > noLength) sides.add('bottom')
   }
   return sides
 }
@@ -39,10 +40,15 @@ export const bordered = (style: CSSStyleDeclaration, side: Side) =>
 /** Whether a box draws an edge along a side: a visible border, or a sharp, visible inset shadow. */
 export const drawsSide = (style: CSSStyleDeclaration, side: Side) => bordered(style, side) || shadowSides(style).has(side)
 
-const sides = ['left', 'right'] as const
+export const sides = ['left', 'right'] as const
 
 /** How far a box's side is from its container's, inward. */
-const inward = (box: DOMRect, outer: DOMRect, side: Side) => (side === 'left' ? box.left - outer.left : outer.right - box.right)
+export function inward(box: DOMRect, outer: DOMRect, side: Side): number {
+  if (side === 'left') return box.left - outer.left
+  if (side === 'right') return outer.right - box.right
+  if (side === 'top') return box.top - outer.top
+  return outer.bottom - box.bottom
+}
 
 /**
  * Whether a row draws its container's edge along a side: itself, or a shown cell at that side its full height (less
@@ -53,7 +59,12 @@ function rowDraws(row: Element, side: Side): boolean {
   const box = row.getBoundingClientRect()
   return [...row.children].some(cell => {
     const at = cell.getBoundingClientRect()
-    return Math.abs(inward(at, box, side)) <= 1 && at.height >= box.height - 2.5 && visible(cell) && drawsSide(getComputedStyle(cell), side)
+    return (
+      Math.abs(inward(at, box, side)) <= 1 &&
+      at.height >= box.height - rowCellSlack &&
+      visible(cell) &&
+      drawsSide(getComputedStyle(cell), side)
+    )
   })
 }
 
@@ -88,52 +99,20 @@ function drawnAround(element: Element, side: Side): boolean {
 export function undrawnSides(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
   for (const parent of root.querySelectorAll('*')) {
-    if (parent instanceof SVGElement || parent.childElementCount < 3 || !visible(parent)) continue
+    if (parent instanceof SVGElement || parent.childElementCount < leastRows || !visible(parent)) continue
     const box = parent.getBoundingClientRect()
     const rows = [...parent.children].filter(row => {
       if (row instanceof SVGElement || !visible(row)) return false
       const at = row.getBoundingClientRect()
       return at.height > 0 && sides.every(side => Math.abs(inward(at, box, side)) <= 1)
     })
-    if (rows.length < 3) continue
+    if (rows.length < leastRows) continue
     for (const side of sides) {
       const drawing = rows.filter(row => rowDraws(row, side))
       if (drawing.length < 2 || drawing.length === rows.length || !rounded(parent, side) || drawnAround(parent, side)) continue
       for (const row of rows) {
         if (!drawing.includes(row)) found.push({element: describe(parent), fill: describe(row), side, gap: true})
       }
-    }
-  }
-  return found
-}
-
-/**
- * Edged boxes drawn against a frame's edge: a box with a border inside an edged frame, its border touching the frame's
- * on the same side, so the two read as one thick line (a card grid set in no inset from its group's edge).
- */
-export function mergedEdges(root: Element = document.body): CoveredFrame[] {
-  const found: CoveredFrame[] = []
-  for (const frame of root.querySelectorAll('*')) {
-    if (frame instanceof SVGElement || !visible(frame)) continue
-    const style = getComputedStyle(frame)
-    const edged = sides.filter(side => bordered(style, side))
-    if (!edged.length) continue
-    const box = frame.getBoundingClientRect()
-    for (const inner of frame.querySelectorAll('*')) {
-      if (inner instanceof SVGElement || !visible(inner)) continue
-      const at = inner.getBoundingClientRect()
-      // A box beside the frame's side along it: one wholly above or below it (overflowing content) meets no edge.
-      if (at.height < 8 || at.width < 8 || at.bottom <= box.top || at.top >= box.bottom) continue
-      const innerStyle = getComputedStyle(inner)
-      const side = edged.find(edge => {
-        // From the inside of the frame's border: a box over the border (a change run drawing the frame's edge in its
-        // hue) is the edge, not beside it.
-        const gap = inward(at, box, edge) - px(style.getPropertyValue(`border-${edge}-width`))
-        return bordered(innerStyle, edge) && gap > -0.5 && gap < 1
-      })
-      if (!side) continue
-      found.push({element: describe(frame), fill: describe(inner), side})
-      break
     }
   }
   return found

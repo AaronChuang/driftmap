@@ -50,7 +50,7 @@ export function RouteBar({
         <>
           <span className="ad-route-cards">{shown.cards.map(card => route.names.get(card) ?? card).join(' → ')}</span>
           <span>
-            {t(`${shown.cards.length - 1} 步`, nounCount(shown.cards.length - 1, 'step'))}
+            {t(`${shown.cards.length - 1} 步`, nounCount(shown.cards.length - 1, 'step', 'steps'))}
             {directionNote(shown.direction)}
           </span>
         </>

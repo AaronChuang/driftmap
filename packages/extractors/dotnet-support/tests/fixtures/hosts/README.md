@@ -19,6 +19,9 @@ Applications without a Projections adapter, discovered the way `dotnet ef` does:
 * `FactoryHost`: `Program.CreateHostBuilder(string[])` registering its contexts only through
   `AddPooledDbContextFactory` and `AddDbContextFactory`, as a GraphQL server (Hot Chocolate) does:
   the host makes them through `IDbContextFactory<T>`.
+* `ConfiguredHost`: minimal hosting that throws while building its host unless `IdentityUrl` is
+  configured, as eShop's WebApp does, and registers by `Mode`, which its `appsettings.json` sets:
+  `inputs.appConfiguration` supplies `IdentityUrl`, and its `Mode` loses to the application's.
 * `EfCore6Host`: EF Core 6, the oldest version `efcore-schema` supports, through a design-time
   factory. Its indexes predate `ITableIndex.IsDescending` (EF Core 7).
 * `EfCore5Host`: EF Core 5, which `efcore-schema` doesn't support, through a design-time

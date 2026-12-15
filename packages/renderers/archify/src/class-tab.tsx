@@ -134,6 +134,7 @@ export function ClassList({
         comparing={comparing}
         changed={tab.changed}
         total={tab.types.length}
+        title={t('型別', 'Types')}
         noun={t('型別', 'types')}
         scope={state.types.scope}
         setScope={scope => go(filtering('types', {scope}))}
@@ -159,7 +160,7 @@ export function ClassList({
             row: type => <TypeRow type={type} code={code} comparing={comparing} />,
             title: type => type.label,
             choose: type => go(choosing(type.id)),
-            count: n => t(`${n} 個型別`, nounCount(n, 'type')),
+            count: n => t(`${n} 個型別`, nounCount(n, 'type', 'types')),
           }}
           chosen={tab.focus}
           comparing={comparing}

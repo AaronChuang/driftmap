@@ -32,17 +32,23 @@ use crate::headless::{self, Host};
 use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
+mod card;
 mod drawn;
+mod fitting;
 mod height;
 mod hugging;
+mod late;
 mod page;
 mod paint;
 mod raster;
 mod readiness;
 mod recording;
 mod reuse;
+mod scrolled;
 mod settings;
+mod size;
 mod subjects;
+mod themes;
 mod width;
 
 pub use drawn::{Drawn, measure_with};
@@ -50,6 +56,8 @@ pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
 pub use settings::{Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use size::{Extent, Size};
+pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
 
 /// What to render and how.
@@ -58,7 +66,7 @@ pub struct Request {
     pub document: Value,
     /// The repository a custom renderer bundle is read from.
     pub repo: PathBuf,
-    /// Whether custom renderers that differ from the default branch's may run.
+    /// Whether custom renderers, which are repository code, may run.
     pub trust: bool,
     /// Which revision's definition explains a comparison; it supplies the custom renderer.
     pub definition: DefinitionSource,
@@ -80,19 +88,11 @@ pub struct Request {
     pub frame: Frame,
     /// A card frame's corners in this colour (see `matte`) instead of transparent.
     pub matte: Option<String>,
-    /// The viewport, in CSS pixels.
-    pub width: u32,
-    pub height: u32,
-    /// Lets a card frame whose content asks for more than `width` widen to it, the image at most the widest snapshot
-    /// and the content scaled down beyond that (see `width`); otherwise `width` is the image's, and a warning says when
-    /// it cuts the content off.
-    pub fit_width: bool,
+    /// The image's size on each axis, CSS px: exact, capped or hugging its content (see `size`). A card or bare frame
+    /// hugs and is drawn smaller to fit; `Frame::Page` is captured at its size as given, which must be exact.
+    pub size: Size,
     /// Device pixels per CSS pixel.
     pub scale: f64,
-    /// Lets a card frame whose content asks for more than `height`, or runs into its top or bottom, grow to it, at most
-    /// the tallest snapshot (`hugging::tallest`, `height::lengthen`); otherwise `height` is the most the image is, and a
-    /// notice or warning says when it cuts the content off.
-    pub grow: bool,
     pub browser: PathBuf,
     pub transport: Transport,
     pub sandbox: browser::Sandbox,
@@ -107,6 +107,10 @@ pub struct Snapshot {
     pub notices: Vec<String>,
     /// For example that the image draws the content too small to read, or cuts it off at its width.
     pub warnings: Vec<String>,
+    /// Why the image is not a complete capture, when it isn't: the renderer did not finish painting by `--timeout`, so
+    /// it shows the page as it stood (`late::instead`). Never among `warnings`, so a caller can't present the image as
+    /// complete by printing them alone: `--png` saves it and fails, and `check --png` fails its image step.
+    pub incomplete: Option<String>,
 }
 
 /// The default time to paint `document`: a minute, and a second more for every
@@ -123,7 +127,7 @@ pub fn paint_timeout(document: &Value) -> Duration {
 
 /// Rejects settings that can't apply to the document, before any work.
 pub fn validate(request: &Request) -> Result<()> {
-    validate_settings(request.width, request.height, request.scale, request.progress, request.timeout)?;
+    validate_settings(request.size, request.scale, request.progress, request.timeout)?;
     if let Some(color) = &request.matte {
         matte(color)?;
         ensure!(request.frame == Frame::Card, "--matte fills the corners of --frame card");
@@ -208,39 +212,16 @@ fn query(name: &str, value: &str) -> String {
     format!("&{name}={encoded}")
 }
 
-/// Renders the document and returns the PNG. A card frame hugs the renderer's content: the image is as tall as the
-/// card, at most the viewport, which grows to the content first when the request lets it (`grow`).
+/// Renders the document and returns the PNG. A card or bare frame is as large as its size asks (`size`): hugging the
+/// renderer's content, or exactly a size, its content drawn smaller when it is larger than that.
 pub async fn render(request: Request) -> Result<Snapshot> {
     render_with(request, &browser::Pool::single_use()).await
 }
 
 /// Renders as [`render`] does, in a browser from `browsers`, which keeps it for the next render.
 pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<Snapshot> {
-    let hug = request.frame == Frame::Card;
-    let mut prepared = prepare(request).await?;
-    let host = prepared.host;
-    let mut notices = std::mem::take(&mut prepared.notices);
-    let mut options = prepared.capture;
-    hugging::hug(&mut options, hug);
-    let browsers = browsers.clone();
-    let captured = tokio::task::spawn_blocking(move || {
-        let (mut browser, page) = open(&options, &browsers)?;
-        let shot = shoot_card(&mut browser, &page.session, &mut options);
-        browsers.give(browser, page)?;
-        shot
-    })
-    .await;
-    host.close().await;
-    let (png, settled, cropped, narrowed) = captured.context("Snapshot capture task failed")??;
-    notices.extend(cropped);
-    if !settled {
-        notices.push(UNSETTLED.to_owned());
-    }
-    Ok(Snapshot {
-        png,
-        notices,
-        warnings: narrowed,
-    })
+    let mut snapshots = render_themes(request, &[], browsers).await?;
+    Ok(snapshots.remove(0))
 }
 
 const UNSETTLED: &str = "The renderer kept changing after it acknowledged painting; the snapshot shows its last frame";
@@ -331,16 +312,27 @@ async fn prepare(request: Request) -> Result<Prepared> {
         sandbox: request.sandbox,
         theme: request.theme,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
-        width: request.width,
-        height: request.height,
+        width: request.size.first(request.frame != Frame::Page)[0],
+        height: request.size.first(request.frame != Frame::Page)[1],
         scale: request.scale,
         zoom: 1.0,
         projection: hugging::projection(&request.document),
         hug: false,
-        grow: request.grow,
-        fit_width: request.fit_width,
+        size: request.size,
+        widened: None,
+        image: None,
+        bound: None,
+        fills: false,
+        grow_limit: None,
         focusable: hugging::unfocused(&request.focus),
+        whole: size::whole(&request.focus),
+        entity: request.focus.entity.clone(),
+        framed: false,
+        missed: false,
         snapshot: true,
+        also: Vec::new(),
+        themed: Vec::new(),
+        lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: request.cancel,
     };
@@ -371,17 +363,51 @@ struct Capture {
     zoom: f64,
     /// The projection, as warnings name it.
     projection: String,
-    /// Crops the capture to the card frame's height (the page's `hug`); `--frames` keeps every frame the viewport's size.
+    /// Sizes the image to its content as `size` asks (the page's `hug`): the page fitted to the content (`fitting::fit`),
+    /// widened when the content is cut off (`width::fit`), and the capture cropped to the image.
     hug: bool,
-    /// Grows a hugging card's page to the height its content asks for (see `hugging::open`).
-    grow: bool,
-    /// Widens a hugging card's page to the width its content asks for (see `width::fit`).
-    fit_width: bool,
-    /// Whether a card the tallest snapshot cuts off may suggest `--focus changes` (see `hugging::unfocused`).
+    /// The image's size on each axis (see `size`).
+    size: Size,
+    /// The page width, CSS px, a capture that cut the content off widened the page to (`width::widen`).
+    widened: Option<u32>,
+    /// The image's size, CSS px, once the page is fitted to it (`fitting::fit`): the capture's clip is this at `zoom`'s
+    /// inverse. None for a capture of the whole page.
+    image: Option<[u32; 2]>,
+    /// The axis, and its limit, that drew the content smaller (`zoom` below 1), once the page is fitted.
+    bound: Option<(size::Axis, u32)>,
+    /// Whether the content fills even the largest page, so its renderer fits it there, smaller than its own size by more
+    /// than the zoom says (`width::widen`).
+    fills: bool,
+    /// The most the page grows to its content's height, CSS px, when less than the tallest page: content whose height
+    /// follows its width, at an exact width, is fitted to the box by its renderer, not drawn smaller (`fitting::fit`).
+    grow_limit: Option<u32>,
+    /// Whether the request asks for no `--focus` or `--fit` (see `hugging::unfocused`): a card the tallest snapshot cuts
+    /// off may then suggest `--focus changes`, and one cut at its top or bottom is captured taller (`height`) unless the
+    /// image is `framed` on an item.
     focusable: bool,
+    /// Whether the request opens the image on all of the content (no `--focus` or `--fit`, or `--focus all`), whose own
+    /// width a hugging image then takes (`size::measure`).
+    whole: bool,
+    /// The item the request opens the image on (`--entity`), when it names one.
+    entity: Option<String>,
+    /// Whether the renderer opened on that item, as it reported once the page was ready (`hugging::open`, the
+    /// renderer's `drawn` report saying `focused`): it frames the item and what it connects to at a readable size and
+    /// cuts the rest off on purpose, so the image is neither widened (`width::widen`) nor grown (`hugging::fit`) to the
+    /// whole content, says nothing of what it cuts off, and nothing suggests `--entity` again
+    /// (`hugging::Cropped::notice`). A renderer that doesn't say, or says it draws nothing the ID names, gets the
+    /// capture's usual rules and warnings.
+    framed: bool,
+    /// Whether the renderer said it draws nothing the requested item's ID names, which the capture warns of.
+    missed: bool,
     /// Whether the page marks its snapshot readiness (`data-projections-snapshot`, see `readiness`), which a capture
     /// that sees it lapse waits for again; the viewer's own page marks its readiness another way (see `page`).
     snapshot: bool,
+    /// The other themes each capture is drawn in too, from the same layout (see `themes`).
+    also: Vec<Theme>,
+    /// The captures drawn in their other themes so far (`themes::captured`).
+    themed: Vec<themes::Themed>,
+    /// How long capturing the other themes has taken so far, which a fit's own time leaves out (`width::fit`).
+    lent: Duration,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
 }
@@ -402,20 +428,22 @@ fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result
     let text = page::probe(
         browser,
         session,
-        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting}) => \
-         JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', \
-         projectionsSnapshotWaiting ?? '']))(document.documentElement.dataset)",
+        "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting, \
+         projectionsSnapshotTheme}) => JSON.stringify([projectionsSnapshot ?? '', projectionsSnapshotError ?? '', \
+         projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', projectionsSnapshotTheme ?? '']))\
+         (document.documentElement.dataset)",
         deadline,
     )?;
     let value: Value = text
         .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or(json!(["", "", "", ""]));
+        .unwrap_or(json!(["", "", "", "", ""]));
     let field = |index: usize| value[index].as_str().unwrap_or_default().to_owned();
     Ok(readiness::Mark {
         state: field(0),
         error: field(1),
         viewport: field(2),
         waiting: field(3),
+        theme: field(4),
     })
 }
 
@@ -445,15 +473,9 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
         Some(session),
         deadline,
     )?;
-    // Best effort: older browsers may lack some of these; the page applies the theme itself.
+    themes::emulate_media(&mut browser, session, options.theme, deadline);
+    // Best effort: older browsers may lack some of these.
     for (method, params) in [
-        (
-            "Emulation.setEmulatedMedia",
-            json!({"media": "screen", "features": [
-                {"name": "prefers-color-scheme", "value": options.theme.name()},
-                {"name": "prefers-reduced-motion", "value": "reduce"},
-            ]}),
-        ),
         ("Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"})),
         ("Emulation.setLocaleOverride", json!({"locale": "en-US"})),
         ("Emulation.setScrollbarsHidden", json!({"hidden": true})),
@@ -492,19 +514,6 @@ fn shoot(browser: &mut Browser, session: &str, url: &str, options: &Capture) -> 
     stable_capture(browser, session, options, deadline)
 }
 
-/// Opens the snapshot page and captures it once it has painted, a hugging card first given the height its content asks
-/// for (`hugging::open`), then as tall as its content when that ran into its top or bottom (`capture_card`), and
-/// captured again as wide as its content when that was cut off and the request lets it (`width::fit`): the PNG, whether
-/// two consecutive captures matched, a notice when the image cuts the content's height off, and warnings when it draws
-/// the content too small to read or cuts it off at its width, top or bottom.
-#[allow(clippy::type_complexity)]
-fn shoot_card(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>, Vec<String>)> {
-    let height = options.height;
-    let first = capture_card(browser, session, options)?;
-    let ((png, settled, cropped, cut), warning) = width::fit(browser, session, options, height, first, capture_card)?;
-    Ok((png, settled, cropped, warning.into_iter().chain(cut).collect()))
-}
-
 /// Captures a hugging card (`capture_hugging`), again as tall as its content when that ran into its top or bottom
 /// (`height::capture`).
 #[allow(clippy::type_complexity)]
@@ -518,12 +527,20 @@ fn capture_card(browser: &mut Browser, session: &str, options: &mut Capture) -> 
 /// (`hugging::focusable`).
 fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) -> Result<(Vec<u8>, bool, Option<String>)> {
     let deadline = Instant::now() + options.timeout;
-    let cropped = hugging::open(browser, session, options, deadline)?;
-    let (png, settled) = stable_capture(browser, session, options, deadline)?;
-    let notice = cropped
-        .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
-        .transpose()?;
-    Ok((png, settled, notice))
+    let mut stages = || -> Result<(Vec<u8>, bool, Option<String>)> {
+        let opened = hugging::open(browser, session, options, deadline)?;
+        let cropped = fitting::fit(browser, session, options, opened, deadline)?;
+        let (png, settled) = stable_capture(browser, session, options, deadline)?;
+        let notice = cropped
+            .map(|cropped| hugging::notice(browser, session, options, &cropped, deadline))
+            .transpose()?;
+        Ok((png, settled, notice))
+    };
+    // Out of time after the page was ready (capturing it, or settling its frames), it is out of time all the same.
+    let captured = stages().map_err(|error| late::past(error, options, deadline))?;
+    // In its other themes too, before anything measures the page or opens it again, each in a time of its own.
+    themes::captured(browser, session, options, &captured.0)?;
+    Ok(captured)
 }
 
 /// A string-valued expression evaluated in the page.
@@ -538,26 +555,23 @@ fn evaluate_string(browser: &mut Browser, session: &str, expression: &str, deadl
 }
 
 /// Waits until the page reports it painted at the viewport `options` sets (the capture readiness rule,
-/// `readiness::readiness`), failing when it reports a failure or the deadline passes, which saves nothing.
+/// `readiness::readiness`), failing when it reports a failure, or with `readiness::Unready` when the deadline passes.
 fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline: Instant) -> Result<()> {
     let mut last = readiness::Mark::default();
+    let unready = |last: &readiness::Mark| readiness::unready(last, options.width, options.height, options.theme, options.timeout);
     loop {
-        ensure!(
-            Instant::now() < deadline,
-            "{}",
-            readiness::unready(&last, options.width, options.height, options.timeout)
-        );
+        if Instant::now() >= deadline {
+            return Err(unready(&last).into());
+        }
         last = match page_state(browser, session, deadline) {
             Ok(mark) => mark,
             // Out of time while reading the page: why it wasn't ready says more than the browser's timeout.
-            Err(_) if Instant::now() >= deadline => {
-                bail!("{}", readiness::unready(&last, options.width, options.height, options.timeout))
-            }
+            Err(_) if Instant::now() >= deadline => return Err(unready(&last).into()),
             Err(error) => return Err(error),
         };
-        match readiness::readiness(&last, options.width, options.height) {
+        match readiness::readiness(&last, options.width, options.height, options.theme) {
             readiness::Readiness::Ready => return Ok(()),
-            readiness::Readiness::Failed(message) => bail!("{message}"),
+            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
         }
     }
@@ -590,8 +604,13 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
         let shot = browser.call("Page.captureScreenshot", parameters, Some(session), deadline)?;
         let png = browser::base64_decode(shot["data"].as_str().context("No screenshot data")?)?;
         ensure!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "The browser returned no PNG");
-        match readiness::readiness(&page_state(browser, session, deadline)?, options.width, options.height) {
-            readiness::Readiness::Failed(message) => bail!("{message}"),
+        match readiness::readiness(
+            &page_state(browser, session, deadline)?,
+            options.width,
+            options.height,
+            options.theme,
+        ) {
+            readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting if options.snapshot => {
                 // Captures from before it lapsed don't count, nor do the attempts they took; `deadline` still bounds it.
                 wait_ready(browser, session, options, deadline)?;

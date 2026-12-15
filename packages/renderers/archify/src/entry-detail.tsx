@@ -25,7 +25,7 @@ const viewWords = (): Partial<Record<Tab, string>> => ({
   slices: t('功能切片', 'Feature slices'),
 })
 
-const kindWords = (): Record<Entry['kind'], string> => ({
+const kindLabels = (): Record<Entry['kind'], string> => ({
   http: t('Web API', 'Web API'),
   background: t('背景工作', 'Background work'),
   ui: t('畫面事件', 'UI event'),
@@ -128,7 +128,7 @@ export function EntryDetail({models, id, entry, comparing, state, go, written, i
         <div>
           <p className="ad-detail-kind">
             {entry
-              ? t(`入口 · ${kindWords()[entry.kind]}`, `Entry · ${kindWords()[entry.kind]}`)
+              ? t(`入口 · ${kindLabels()[entry.kind]}`, `Entry · ${kindLabels()[entry.kind]}`)
               : t('從這個方法開始', 'Started from this method')}
             {comparing && entry ? changeNote(entry.status, entry.replaces, changes) : ''}
           </p>

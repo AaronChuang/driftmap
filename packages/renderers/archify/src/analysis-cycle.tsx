@@ -4,7 +4,7 @@
 import {useState} from 'react'
 import type {Cycle, Level} from './analysis.js'
 import {stepsOf, thinnestStep, type CycleFinding, type Step} from './analysis-findings.js'
-import {kindWords, levelWords, NameButton, type Naming} from './analysis-names.js'
+import {kindLabels, levelWords, NameButton, type Naming} from './analysis-names.js'
 import {CycleRing} from './analysis-ring.js'
 import {analysisMemberLimit, analysisRingLimit, analysisStepEdgeLimit} from './constants.js'
 import {findKeys} from './jump-palette.js'
@@ -158,7 +158,7 @@ function StepEdges({step, level, naming}: {step: Step; level: Level; naming: Nam
             <NameButton naming={naming} level="type" id={edge.from} />
             <span className="ad-cycle-arrow"> → </span>
             <NameButton naming={naming} level="type" id={edge.to} />
-            <span className="ad-analysis-tag">{bracketed(kindWords()[edge.kind])}</span>
+            <span className="ad-analysis-tag">{bracketed(kindLabels()[edge.kind])}</span>
           </li>
         ))}
       </ul>

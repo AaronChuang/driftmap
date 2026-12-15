@@ -85,13 +85,79 @@ variances:
     reason: "The Projections workflow's jobs: GitHub Actions resolves a job's `needs` only within its own workflow, so every job ci-ok aggregates, its plan output and its ci-ok and ci-miss entries live here. Each job's steps live in a composite action under .github/actions/."
     metrics:
       scc.code_lines:
-        max: 513
+        max: 502
+  docs/builtins/renderers/graph.md:
+    kind: declarative
+    reason: "Its table of the built-in extractors the graph renderer draws by default is generated from the catalog (npm run docs:generate), one row per extractor; this fork's code-model extractors add two rows."
+    metrics:
+      scc.code_lines:
+        max: 501
+  docs/setup/quick-start.md:
+    kind: cohesion
+    reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."
+    metrics:
+      filesystem.longest_line:
+        max: 490
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
     metrics:
       filesystem.longest_line:
         max: 1077
+  packages/engine/verified/src/components.rs:
+    kind: cohesion
+    reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'
+    metrics:
+      scc.complexity:
+        max: 170
+  packages/engine/verified/src/content.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 176
+  packages/engine/verified/src/correspondence.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 87
+  packages/engine/verified/src/generated.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 186
+  packages/engine/verified/src/keys.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 125
+  packages/engine/verified/src/sort.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 202
+  packages/engine/verified/src/tolerance.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 88
+  packages/engine/verified/src/waves.rs:
+    kind: cohesion
+    reason: *verus-proofs
+    metrics:
+      scc.complexity:
+        max: 83
+  packages/extractors/catalog/src/lib.rs:
+    kind: declarative
+    reason: "The catalog of built-in extractors: the registry of every crate with its timeout, and the packages each may read, one line per extractor, so the tables grow with the catalog. This fork's five code-model and feature-model extractors are listed beside upstream's."
+    metrics:
+      scc.code_lines:
+        max: 516
   packages/host/core/src/ui/components/badge.tsx:
     kind: declarative
     reason: "A shadcn/ui component kept as upstream (packages/host/core/src/ui/components/README.md): each element's or variant's Tailwind class list is one string, the form upstream ships and Tailwind's class sorting keeps, so diffs against upstream stay readable. oxfmt can't wrap a string."
@@ -193,7 +259,7 @@ variances:
     reason: "The renderer check catalog: each check's explanation is one string, shown verbatim in check reports and the docs. A catalog reads best as one list; oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
-        max: 768
+        max: 735
   packages/schemas/src/typebox/comparator-tests.ts:
     kind: declarative
     reason: "Schema descriptions: each `description` is one string, published verbatim in the JSON Schema and the generated schema reference. oxfmt can't wrap a string."
@@ -212,57 +278,3 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 487
-  docs/setup/quick-start.md:
-    kind: cohesion
-    reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."
-    metrics:
-      filesystem.longest_line:
-        max: 490
-  packages/engine/verified/src/components.rs:
-    kind: cohesion
-    reason: &verus-proofs 'Verus proofs: scc counts every `&&`, `||`, `==>` and `if` in a `requires`, `ensures`, invariant or spec function as a branch, though these are logical formulas Verus checks and erases, not code that runs. A proof stays beside the function it proves, as Verus requires. packages/engine/VERIFICATION.md measures proof against code.'
-    metrics:
-      scc.complexity:
-        max: 170
-  packages/engine/verified/src/content.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 176
-  packages/engine/verified/src/correspondence.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 87
-  packages/engine/verified/src/generated.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 186
-  packages/engine/verified/src/keys.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 125
-  packages/engine/verified/src/sort.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 202
-  packages/engine/verified/src/tolerance.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 88
-  packages/engine/verified/src/waves.rs:
-    kind: cohesion
-    reason: *verus-proofs
-    metrics:
-      scc.complexity:
-        max: 83

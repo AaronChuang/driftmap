@@ -21,12 +21,16 @@ import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
 import {handleRequest} from './frame/requests.js'
+import {rendererLoadCheck} from './frame/documents.js'
+import {loadChecked, startUrl} from './frame/checked.js'
 import type {RendererFrameEvent, RendererFrameOptions, RendererFrameStatus} from './frame/types.js'
 import type {RendererDocuments} from './registry.js'
+import {progressAcknowledgementMs} from './constants.js'
 
 /** The renderer's messages the frame only passes on, as events. */
 const passedOn = [
   'aspect',
+  'width',
   'steps',
   'open',
   'hover',
@@ -108,12 +112,13 @@ export class RendererFrame {
     this.builtinDocuments = options.builtinDocuments
     this.heights = new HeightRequests(this.view)
     this.channel = nonce(this.view)
-    this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? 1000, progress =>
+    this.flow = new ProgressFlow(this.view, options.acknowledgementTimeoutMs ?? progressAcknowledgementMs, progress =>
       this.send({type: 'progress', ...progress}),
     )
     this.url = frameUrl(options, this.view, this.channel)
     this.opened = new OpenedDocument(options.documents)
-    const iframe = frameElement(options, this.opened.first ? undefined : this.url, this.fill)
+    const check = rendererLoadCheck()
+    const iframe = frameElement(options, startUrl(this.url, this.opened.first, check), this.fill)
     this.iframe = iframe
     this.gate = new MessageGate(this.view, iframe, this.channel)
     const readyTimeoutMs = options.readyTimeoutMs ?? rendererLimits.readyTimeoutMs
@@ -122,6 +127,7 @@ export class RendererFrame {
     this.view.addEventListener('message', this.received)
     options.container.append(iframe)
     if (this.opened.first) this.open()
+    loadChecked(iframe, this.url, this.lifecycle, check, this.opened.first)
     this.resize = observeViewport(iframe, this.view, viewport => this.send({type: 'viewport', ...viewport}))
     this.sized = observeFrameSize(iframe, size => this.onEvent({type: 'resized', size}))
   }
@@ -147,7 +153,8 @@ export class RendererFrame {
     // Numbered, so the gate drops a renderer's acknowledgement of an earlier one.
     this.gate.generation++
     if (this.status !== 'ready') return
-    this.send(initMessage(init, this.capabilities, this.gate.generation))
+    // The environment set since rides along: an init made earlier, sent again, carries the environment of its day.
+    this.send(initMessage(this.init, this.capabilities, this.gate.generation))
     this.reconcile(was)
     if (progress) this.setProgress(progress)
   }
@@ -213,6 +220,21 @@ export class RendererFrame {
 
   focus(): void {
     this.iframe.focus()
+  }
+
+  /**
+   * How the frame is sized, for a host that waits for it to arrive at a height: whether it fills its container, the
+   * height its renderer last asked for (as applied), its element's style and laid-out heights, and its last height
+   * requests with how long ago each was made (`HeightRequests.recent`).
+   */
+  sizeReport(): {fill: boolean; requested: number; style: string; client: number; recent: readonly {px: number; agoMs: number}[]} {
+    return {
+      fill: this.fill,
+      requested: this.requestedHeight,
+      style: this.iframe.style.height,
+      client: this.iframe.clientHeight,
+      recent: this.heights.recent(),
+    }
   }
 
   /** Fills the container's height, or follows the renderer's requested height again. */

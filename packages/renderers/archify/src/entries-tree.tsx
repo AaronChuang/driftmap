@@ -147,6 +147,7 @@ export function EntryNav({
         comparing={comparing}
         changed={changed}
         total={scoped}
+        title={t('入口', 'Entries')}
         noun={t('入口', 'entries')}
         scope={state.entries.scope}
         setScope={scope => go(filtering('entries', {scope}))}

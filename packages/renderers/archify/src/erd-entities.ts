@@ -40,7 +40,7 @@ export function tableCard(table: Table, id: string, row: number, col: number, co
     id,
     label: table.label,
     ...(columns.length < table.columns.length
-      ? {sublabel: t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column'))}
+      ? {sublabel: t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column', 'columns'))}
       : {}),
     row,
     col,

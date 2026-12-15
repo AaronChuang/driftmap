@@ -92,6 +92,7 @@ pub const VOCABULARIES: &[(&str, &[&str])] = &[
     ("infrastructure/v0", &["architecture/v0"]),
     ("runtime-policy/v0", &["architecture/v0"]),
     ("agentic-workflows/v0", &["architecture/v0"]),
+    ("aspire/v0", &["architecture/v0"]),
     ("scenarios/v0", &["graph/v0"]),
     ("code-model/v0", &["architecture/v0"]),
 ];
@@ -196,6 +197,8 @@ pub const DATA_RULES: &[DataRule] = &[
             field("declaredLifetime", String, false),
             field("ordinal", Number, false),
             field("implementation", String, false),
+            field("registrationKind", String, false),
+            field("factory", String, false),
             field("module", String, false),
         ],
     },

@@ -12,11 +12,19 @@
 use serde_json::{Value, json};
 
 use super::committed::{Committed, EVERY_REVISION, Fit};
+use super::policies::Policy;
+use super::steps::Toolchain;
 use std::path::Path;
 
 mod root;
 
 pub(super) const EXTRACTOR: &str = "nestjs-di";
+
+/// Proposed only for a project that depends on Nest, with what it needs.
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .applies(|scan, matched| !excluded(scan.id, scan.root, scan.listing.files, matched))
+    .prepare(|definition, scan, matched, adopted| prepare(definition, scan.id, scan.root, scan.listing, matched, scan.committed, adopted))
+    .toolchain(Toolchain::Node)];
 
 /// The oldest `@nestjs/core` with the preview mode and serialized graph the extractor reads.
 const MINIMUM_NEST: [u32; 2] = [9, 3];
@@ -116,7 +124,12 @@ pub(super) fn prepare(
         .map(|entry| package(files, entry))
         .or_else(|| application(files, matched));
     let start = entry.as_deref().map(directory).or(application).unwrap_or("");
-    needs.extend(super::typescript::installed(&project, start, committed));
+    needs.extend(super::typescript::installed(
+        &project,
+        start,
+        committed,
+        adopted.unwrap_or(&*definition),
+    ));
     if let Some(application) = application {
         needs.extend(core(&project, application, committed));
         needs.extend(root::unbuilt(
