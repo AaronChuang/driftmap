@@ -4,24 +4,27 @@
 import {useEffect, useId, useRef, useState, type FocusEvent} from 'react'
 import {childrenOf, type ArchitectureModel, type Child, type Scope} from './architecture.js'
 import {projectLanguage, relativeNamespace} from './architecture-scope.js'
+import {serviceOfScope} from './architecture-services.js'
 import {Name} from './name.js'
 import {onTreeKey} from './tree-keys.js'
 import {scoping, showingClass, type Change} from './view-state.js'
 import {nounCount, t} from './words.js'
 
-/** Whether a node is on the way to the scope: its project, or its namespace in that project. */
-function onPath(scope: Scope, child: Child): boolean {
-  if (!('scope' in child.drill) || scope.level === 'projects') return false
+/** Whether a node is on the way to the scope: its service, its project, or its namespace in that project. */
+function onPath(structure: ArchitectureModel, scope: Scope, child: Child): boolean {
+  if (!('scope' in child.drill)) return false
   const at = child.drill.scope
+  if (at.level === 'projects') return at.service !== undefined && at.service === serviceOfScope(structure.projectService, scope)
+  if (scope.level === 'projects') return false
   if (at.level === 'project') return at.project === scope.project
-  return at.level === 'namespace' && scope.level === 'namespace' && at.project === scope.project && at.namespace === scope.namespace
+  return scope.level === 'namespace' && at.project === scope.project && at.namespace === scope.namespace
 }
 
 /** Whether a node is the scope itself. */
-function isScope(scope: Scope, child: Child): boolean {
+function isScope(structure: ArchitectureModel, scope: Scope, child: Child): boolean {
   if (!('scope' in child.drill)) return false
   const at = child.drill.scope
-  return at.level === scope.level && onPath(scope, child)
+  return at.level === scope.level && onPath(structure, scope, child)
 }
 
 /** A node's name: a namespace's relative to its project. */
@@ -86,11 +89,12 @@ const tabStop = (active: string | null, path: string, current: boolean) => (acti
  * order, and the keys reach them (see tree-keys.ts).
  */
 function Node({child, depth, prefix, path, context}: {child: Child; depth: number; prefix: string; path: string; context: TreeContext}) {
-  const {scope, comparing, toggled, toggle, active, setActive, close, go} = context
+  const {structure, scope, comparing, toggled, toggle, active, setActive, close, go} = context
   const id = useId()
   const holds = 'scope' in child.drill
-  const open = holds && onPath(scope, child) !== toggled.has(child.key)
-  const current = isScope(scope, child)
+  const along = onPath(structure, scope, child)
+  const open = holds && along !== toggled.has(child.key)
+  const current = isScope(structure, scope, child)
   const changed = holds && comparing && child.changedTypes > 0
   return (
     <div
@@ -109,7 +113,7 @@ function Node({child, depth, prefix, path, context}: {child: Child; depth: numbe
             className="ad-tree-toggle"
             tabIndex={-1}
             aria-hidden="true"
-            onClick={() => (open ? close(child.key, path, holdsStop(active, path, onPath(scope, child) && !current)) : toggle(child.key))}
+            onClick={() => (open ? close(child.key, path, holdsStop(active, path, along && !current)) : toggle(child.key))}
           >
             {open ? '▾' : '▸'}
           </button>
@@ -209,7 +213,7 @@ export function StructureTree({structure, scope, comparing, go, folded = false}:
   }, [scope])
   const projects = childrenOf(structure, {level: 'projects'}, false)
   const context = {structure, scope, comparing, toggled, toggle, active, setActive, close, go}
-  const atRoot = scope.level === 'projects'
+  const atRoot = scope.level === 'projects' && !scope.service
   const changedProjects = comparing ? projects.filter(project => project.changed).length : 0
   return (
     // Folded on the tabs that read the whole model, where a scope changes nothing; open wherever it does. Each tab kind

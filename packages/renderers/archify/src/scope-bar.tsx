@@ -66,13 +66,14 @@ function LevelMenu({
 
 /** The key the level above lists a scope by. */
 function keyOf(scope: Scope): string | undefined {
+  if (scope.level === 'projects') return scope.service ? `service:${scope.service}` : undefined
   if (scope.level === 'project') return `project:${scope.project}`
-  return scope.level === 'namespace' ? `namespace:${scope.namespace}` : undefined
+  return `namespace:${scope.namespace}`
 }
 
 /** The scope from all projects down, each level with its neighbours, then a menu of what the scope holds. */
 function Trail({models, scope, centre, go}: {models: Models; scope: Scope; centre: string | undefined; go: (change: Change) => void}) {
-  const trail = trailOf(scope)
+  const trail = trailOf(scope, models.structure.projectService)
   return (
     <ol className="ad-trail" aria-label={t('位置', 'Location')}>
       {trail.map((step, index) => {

@@ -17,9 +17,12 @@ interface Models {
 /** Whether a type, by its ID, is in the scope. */
 export type Inside = (type: string) => boolean
 
-/** The types of `scope`: every one at the projects, else those of its project or namespace. */
+/** The types of `scope`: every one at the projects, else those of its service, project or namespace. */
 export function insideOf({structure}: Pick<Models, 'structure'>, scope: Scope): Inside {
-  if (scope.level === 'projects') return () => true
+  if (scope.level === 'projects') {
+    const {service} = scope
+    return service ? type => structure.types.get(type)?.service === service : () => true
+  }
   return type => {
     const info = structure.types.get(type)
     if (info?.project !== scope.project) return false
@@ -57,9 +60,9 @@ export function keepingInScope(models: Pick<Models, 'structure' | 'flows'>, chan
   }
 }
 
-/** The tables mapped from the scope's types; every table at the projects. */
+/** The tables mapped from the scope's types; every table at all the projects. */
 export function tablesInside({database}: Pick<Models, 'database'>, scope: Scope, inside: Inside): ReadonlySet<string> | undefined {
-  if (scope.level === 'projects') return undefined
+  if (scope.level === 'projects' && !scope.service) return undefined
   const tables = new Set<string>()
   for (const [type, mapped] of database.tablesOfType) if (inside(type)) for (const table of mapped) tables.add(table)
   return tables

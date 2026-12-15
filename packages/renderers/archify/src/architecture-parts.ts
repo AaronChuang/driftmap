@@ -2,7 +2,7 @@
 import type {Band} from './architecture-layout.js'
 import type {ArchitectureDiagram} from './architecture.js'
 import type {Component, Scope} from './architecture-model.js'
-import {total, type Pair} from './architecture-pairs.js'
+import {emphasized, total, type Pair} from './architecture-pairs.js'
 import {isInner, projectLabel} from './architecture-scope.js'
 import {bracketed, nounCount, t} from './words.js'
 
@@ -40,14 +40,14 @@ export function restComponent(scope: Scope, rest: readonly Component[]): Compone
 /** An outer component stands above the inner ones when it mostly calls into them, else below; stores at the bottom. */
 export function bandOf(scope: Scope, key: string, connections: readonly Pair[]): Band {
   if (isInner(scope, key)) return 'inner'
-  if (key === 'database' || key.startsWith('external:') || key === elsewhereKey) return 'store'
+  if (key === 'database' || key.startsWith('external:') || key.startsWith('infra:') || key === elsewhereKey) return 'store'
   const calling = connections.filter(each => each.from === key).reduce((sum, each) => sum + total(each), 0)
   const called = connections.filter(each => each.to === key).reduce((sum, each) => sum + total(each), 0)
   return calling > called ? 'above' : 'below'
 }
 
 export function scopeTitle(scope: Scope): string {
-  if (scope.level === 'projects') return t('專案', 'Projects')
+  if (scope.level === 'projects') return scope.service ?? t('專案', 'Projects')
   if (scope.level === 'project') return projectLabel(scope.project)
   return scope.namespace
 }
@@ -85,23 +85,50 @@ export function connectionOf(pair: Pair, comparing: boolean, id: (key: string) =
   const removed = pair.statuses.get('removed') ?? 0
   const delta = [added ? `+${added}` : '', removed ? `−${removed}` : ''].filter(Boolean).join(' ')
   const counted = comparing && (added || removed) ? `${count}${bracketed(delta)}` : String(count)
-  const change = comparing ? lineChange(count, added, removed) : undefined
+  const change = comparing ? lineChange(pair, count, added, removed) : undefined
   return {
     from: id(pair.from),
     to: id(pair.to),
-    label: pair.http ? `HTTP · ${counted}` : counted,
+    label: lineLabel(pair, count, counted),
     ...variantOf(pair),
     ...(change ? {change} : {}),
   }
 }
 
-function lineChange(count: number, added: number, removed: number): string | undefined {
+/** How a deployment's protocols read on a line. */
+const protocolNames: Record<string, string> = {
+  grpc: 'gRPC',
+  http: 'HTTP',
+  websocket: 'WebSocket',
+  postgresql: 'PostgreSQL',
+  redis: 'Redis',
+  mysql: 'MySQL',
+  mongodb: 'MongoDB',
+  amqp: 'AMQP',
+  kafka: 'Kafka',
+  nats: 'NATS',
+  tcp: 'TCP',
+}
+
+/**
+ * A line's label: how many calls it carries, after the protocols it goes by (a request across languages `HTTP`, a
+ * deployment's connection its own); a connection that only waits for the other service says so.
+ */
+function lineLabel(pair: Pair, count: number, counted: string): string {
+  const protocols = [...pair.protocols].map(protocol => protocolNames[protocol] ?? protocol)
+  const names = [...new Set(pair.http ? ['HTTP', ...protocols] : protocols)].join(' · ')
+  if (!count) return names || t('啟動依賴', 'Starts after')
+  return names ? `${names} · ${counted}` : counted
+}
+
+function lineChange(pair: Pair, count: number, added: number, removed: number): string | undefined {
+  if (!count) return pair.wired === 'unchanged' ? undefined : pair.wired
   if (added === count) return 'added'
   if (removed === count) return 'removed'
   return added || removed ? 'modified' : undefined
 }
 
 function variantOf(pair: Pair): {variant?: string} {
-  if (pair.http) return {variant: 'emphasis'}
+  if (emphasized(pair)) return {variant: 'emphasis'}
   return pair.to.startsWith('external:') ? {variant: 'dashed'} : {}
 }

@@ -249,3 +249,52 @@ test("a project goes by its C# project's name or its build file's folder, tagged
     ['C#', 'TS', 'Java', 'Python', 'Go', undefined],
   )
 })
+
+// The same model deployed as two services built from `src` and `client`, a database, and a cache only Compose wires up.
+const deployed = buildArchitectureModel(
+  [
+    ...entities,
+    row('sv-api', 'service', 'api', {name: 'api', directory: 'src'}),
+    row('sv-web', 'service', 'web', {name: 'web', directory: 'client'}),
+    row('sv-db', 'service', 'db', {name: 'db', image: 'postgres:16'}),
+    row('sv-cache', 'service', 'cache', {name: 'cache', image: 'redis:7'}, 'added'),
+  ],
+  [
+    ...relationships,
+    link('w1', 'connects', 'sv-api', 'sv-db', {protocols: ['postgresql'], via: ['DB_URL']}),
+    link('w2', 'connects', 'sv-api', 'sv-cache', {protocols: ['redis'], via: ['REDIS_URL']}, 'added'),
+    link('w3', 'connects', 'sv-web', 'sv-api', {protocols: [], via: ['depends_on']}),
+  ],
+)
+
+test('services: the top level shows each service, its code calls and the connections its deployment declares', () => {
+  const drawn = architectureDiagram(deployed, {level: 'projects'}, {comparing: true})
+  assert.deepEqual(lines(drawn).toSorted(), [
+    ['api', 'Sdk', '1', 'dashed', null],
+    ['api', 'cache', 'Redis', 'emphasis', 'added'],
+    ['api', 'db', 'PostgreSQL', 'emphasis', null],
+    ['api', '資料庫', '1', null, null],
+    ['web', 'api', 'HTTP · 1', 'emphasis', null],
+  ])
+  assert.deepEqual(
+    childrenOf(deployed, {level: 'projects'}, false).map(each => [each.label, each.drill]),
+    [
+      ['api', {scope: {level: 'projects', service: 'api'}}],
+      ['web', {scope: {level: 'projects', service: 'web'}}],
+    ],
+  )
+})
+
+test('services: a service holds the projects built in it, the others outside it', () => {
+  const scope = {level: 'projects', service: 'api'}
+  assert.deepEqual(
+    childrenOf(deployed, scope, false).map(each => each.label),
+    ['Lib', 'Web'],
+  )
+  const drawn = architectureDiagram(deployed, scope)
+  assert.ok(lines(drawn).some(([from, to, label]) => from === 'web' && to === 'Web' && label === 'HTTP · 1'))
+  assert.deepEqual(
+    trailOf({level: 'project', project: web}, deployed.projectService).map(each => each.label),
+    ['全部專案', 'api', 'Web'],
+  )
+})

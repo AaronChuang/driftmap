@@ -26,13 +26,19 @@ pub(super) fn grant(part: &mut Value, definition: &Value) {
     }
 }
 
-/// What a part reads: a project, a program's tsconfig or a database context.
-fn subject(entry: &Value) -> &str {
+/// What a part reads: a project, a program's tsconfig, a database context or a source root, with its language when it
+/// names one (`services/brain · python`); a source part that reads the whole repository is named by its language alone.
+fn subject(entry: &Value) -> String {
     let inputs = &entry["inputs"];
-    ["context", "project", "tsconfig"]
+    let read = ["context", "project", "tsconfig", "root"]
         .iter()
-        .find_map(|key| inputs[*key].as_str())
-        .unwrap_or_default()
+        .find_map(|key| inputs[*key].as_str());
+    match (read, inputs["language"].as_str()) {
+        (Some(read), Some(language)) => format!("{read} · {language}"),
+        (Some(read), None) => read.to_owned(),
+        (None, Some(language)) => language.to_owned(),
+        (None, None) => String::new(),
+    }
 }
 
 /// A composing built-in's parts as they are extracted, reported for a client to show while the extraction runs: which
@@ -122,7 +128,9 @@ mod tests {
         let progress = Mutex::new(None);
         let entries: Map<String, Value> = serde_json::from_value(json!({
             "a": {"extractor": "dotnet-code-model", "inputs": {"project": "src/Web/Web.csproj"}},
-            "b": {"extractor": "efcore-schema", "inputs": {"context": "ShopDb"}}
+            "b": {"extractor": "efcore-schema", "inputs": {"context": "ShopDb"}},
+            "c": {"extractor": "source-code-model", "inputs": {"language": "python", "root": "services/brain"}},
+            "d": {"extractor": "source-code-model", "inputs": {"language": "go"}}
         }))
         .unwrap();
         let mut parts = Parts::new(&progress, &entries);
@@ -130,7 +138,7 @@ mod tests {
         parts.finish(false);
         parts.start(1);
         let running = progress.lock().unwrap().clone().unwrap();
-        assert_eq!((running["step"].clone(), running["steps"].clone()), (json!(2), json!(2)));
+        assert_eq!((running["step"].clone(), running["steps"].clone()), (json!(2), json!(4)));
         assert_eq!(running["subject"], "ShopDb");
         assert_eq!(running["parts"][0]["failed"], false);
         assert!(running["parts"][0]["ms"].is_u64());
@@ -140,6 +148,8 @@ mod tests {
         let joining = progress.lock().unwrap().clone().unwrap();
         assert_eq!(joining["joining"], true);
         assert_eq!(joining["parts"][1]["failed"], true);
+        assert_eq!(joining["parts"][2]["subject"], "services/brain · python");
+        assert_eq!(joining["parts"][3]["subject"], "go");
     }
 
     #[test]

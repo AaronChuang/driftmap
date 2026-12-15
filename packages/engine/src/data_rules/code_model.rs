@@ -66,6 +66,20 @@ pub(super) const EXTERNAL: DataRule = DataRule {
     ],
 };
 
+pub(super) const SERVICE: DataRule = DataRule {
+    schema: "architecture/v0",
+    vocabulary: Some("code-model/v0"),
+    collection: "entities",
+    kinds: Some(&["service"]),
+    fields: &[
+        field("name", String, false),
+        field("source", Strings, false),
+        field("directory", String, false),
+        field("image", String, false),
+        field("ports", Strings, false),
+    ],
+};
+
 pub(super) const CALLS: DataRule = DataRule {
     schema: "architecture/v0",
     vocabulary: Some("code-model/v0"),
@@ -112,4 +126,12 @@ pub(super) const REQUESTS: DataRule = DataRule {
     collection: "relationships",
     kinds: Some(&["requests"]),
     fields: &[field("external", String, false), field("candidate", Boolean, false)],
+};
+
+pub(super) const CONNECTS: DataRule = DataRule {
+    schema: "architecture/v0",
+    vocabulary: Some("code-model/v0"),
+    collection: "relationships",
+    kinds: Some(&["connects"]),
+    fields: &[field("protocols", Strings, false), field("via", Strings, false)],
 };

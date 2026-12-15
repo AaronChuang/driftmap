@@ -23,7 +23,9 @@ pub(super) const POLICIES: &[Policy] = &[
     Policy::template("dotnet-public-api").propose(projects).toolchain(Toolchain::DotNet),
     Policy::template("dotnet-di").propose(projects).toolchain(Toolchain::DotNet),
     Policy::template("dotnet-code-model").propose(projects).toolchain(Toolchain::DotNet),
-    Policy::template("dotnet-feature-model").propose(projects).toolchain(Toolchain::DotNet),
+    Policy::template("dotnet-feature-model")
+        .propose(projects)
+        .toolchain(Toolchain::DotNet),
 ];
 
 /// The proposals of a .NET extractor: one per project for `dotnet-public-api`, `dotnet-code-model`, `dotnet-di` and

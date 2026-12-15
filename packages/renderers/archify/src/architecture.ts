@@ -2,7 +2,17 @@
 // types of one namespace, each with what it calls outside it, the database and outside services, and how often.
 import {boxWidth, place, type Placed} from './architecture-layout.js'
 import type {ArchitectureModel, Component, Drill, Scope} from './architecture-model.js'
-import {activityOf, addPair, changedPair, chooseLines, innerComponents, pairsOf, total, type Pair} from './architecture-pairs.js'
+import {
+  activityOf,
+  addPair,
+  changedPair,
+  chooseLines,
+  emphasized,
+  innerComponents,
+  pairsOf,
+  total,
+  type Pair,
+} from './architecture-pairs.js'
 import {
   bandOf,
   connectionOf,
@@ -110,7 +120,7 @@ export function architectureDiagram(
     const to = placeOf(pair.to)
     if (from === to) continue
     for (const end of [from, to]) if (!components.has(end)) components.set(end, {...describe(model, scope, end), changed: false, size: 0})
-    addPair(merged, from, to, pair.http, pair.statuses)
+    addPair(merged, from, to, pair.http, pair.statuses, pair)
   }
 
   const shown = [...components.values()].filter(each => !isInner(scope, each.key) || kept.has(each.key) || each.key === restKey)
@@ -120,7 +130,9 @@ export function architectureDiagram(
   const connections = chooseLines(
     every.toSorted(
       (a, b) =>
-        Number(comparing && changedPair(b)) - Number(comparing && changedPair(a)) || Number(b.http) - Number(a.http) || total(b) - total(a),
+        Number(comparing && changedPair(b)) - Number(comparing && changedPair(a)) ||
+        Number(emphasized(b)) - Number(emphasized(a)) ||
+        total(b) - total(a),
     ),
     lineLimit,
     each => comparing && changedPair(each),

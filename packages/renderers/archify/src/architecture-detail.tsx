@@ -13,7 +13,11 @@ import {t} from './words.js'
 
 /** What a scope is, in words, and its name. */
 function named(scope: Scope): {kind: string; name: string; where?: string | undefined} {
-  if (scope.level === 'projects') return {kind: t('範圍', 'Scope'), name: t('全部專案', 'All projects')}
+  if (scope.level === 'projects') {
+    return scope.service
+      ? {kind: t('服務', 'Service'), name: scope.service}
+      : {kind: t('範圍', 'Scope'), name: t('全部專案', 'All projects')}
+  }
   const language = projectLanguage(scope.project)
   if (scope.level === 'project') {
     return {kind: language ? t(`專案 · ${language}`, `Project · ${language}`) : t('專案', 'Project'), name: projectLabel(scope.project)}

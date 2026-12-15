@@ -1,13 +1,15 @@
 // What each box of an architecture diagram stands for at a scope: which component a type belongs to, and its label.
 import type {ArchitectureModel, Component, Scope} from './architecture-model.js'
+import {describeService, projectsKey} from './architecture-services.js'
 import {namespaceLabelParts} from './constants.js'
 import {t} from './words.js'
 
-/** The component a type belongs to at `scope`: its project, its namespace, or itself. */
+/** The component a type belongs to at `scope`: its service, its project, its namespace, or itself. */
 export function keyOfType(model: ArchitectureModel, scope: Scope, type: string): string | undefined {
   const info = model.types.get(type)
   if (!info) return undefined
-  if (scope.level === 'projects' || info.project !== scope.project) return `project:${info.project}`
+  if (scope.level === 'projects') return projectsKey(scope.service, info)
+  if (info.project !== scope.project) return `project:${info.project}`
   if (scope.level === 'project' || info.namespace !== scope.namespace) return `namespace:${info.namespace}`
   return `type:${type}`
 }
@@ -26,7 +28,7 @@ export function cardHolding(model: ArchitectureModel, scope: Scope, keys: Readon
 /** Whether a component is what `scope` is about rather than something it reaches. */
 export function isInner(scope: Scope, key: string): boolean {
   if (key === 'rest') return true
-  if (scope.level === 'projects') return key.startsWith('project:')
+  if (scope.level === 'projects') return key.startsWith('project:') || (!scope.service && key.startsWith('service:'))
   if (scope.level === 'project') return key.startsWith('namespace:')
   return key.startsWith('type:')
 }
@@ -78,6 +80,12 @@ export function describe(model: ArchitectureModel, scope: Scope, key: string, ty
   if (key === 'database') return {key, type: 'database', label: t('資料庫', 'Database'), inner: false}
   if (key.startsWith('external:')) return {key, type: 'external', label: key.slice('external:'.length), inner: false}
   const inner = isInner(scope, key)
+  if (key.startsWith('service:') || key.startsWith('infra:')) return describeService(model, key, inner)
+  if (key.startsWith('loose:')) {
+    const project = key.slice('loose:'.length)
+    const drill = {scope: {level: 'project', project}} as const
+    return {key, type: kindOf(project), label: projectLabel(project), sublabel: t('不在服務中', 'No service'), inner, drill}
+  }
   if (key.startsWith('project:')) {
     const project = key.slice('project:'.length)
     return {key, type: kindOf(project), label: projectLabel(project), inner, drill: {scope: {level: 'project', project}}}

@@ -86,7 +86,8 @@ function drillName(drill: Drill | undefined, cards: Cards): {name: string; detai
   if (!drill) return undefined
   if ('type' in drill) return cards.nameOf(drill.type)
   if (drill.scope.level === 'namespace') return {name: drill.scope.namespace, detail: drill.scope.project}
-  return drill.scope.level === 'project' ? {name: drill.scope.project} : undefined
+  if (drill.scope.level === 'project') return {name: drill.scope.project}
+  return drill.scope.service ? {name: drill.scope.service} : undefined
 }
 
 /** The architecture diagram of the scope, with what it left out. */

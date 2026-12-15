@@ -359,24 +359,22 @@ fn repository_files(root: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// The TypeScript programs to model: each application's `tsconfig.app.json` (an Angular application's, say), else
-/// the `tsconfig.json` beside each `package.json`. Dependencies' and build output's are left out.
+/// The TypeScript programs to model: each application's `tsconfig.app.json` (an Angular application's, say), and the
+/// `tsconfig.json` beside each `package.json` that holds no application, so every service of a repository with
+/// several (a front end, a worker, …) is modeled. Dependencies' and build output's are left out.
 fn typescript_projects(files: &[String]) -> Vec<String> {
     let kept = |file: &&String| !file.split('/').any(|part| matches!(part, "node_modules" | "dist" | "build"));
-    let applications: Vec<String> = files
-        .iter()
-        .filter(kept)
-        .filter(|file| name(file) == "tsconfig.app.json")
-        .cloned()
-        .collect();
-    if !applications.is_empty() {
-        return applications;
-    }
+    let applications: Vec<&String> = files.iter().filter(kept).filter(|file| name(file) == "tsconfig.app.json").collect();
+    let package = |file: &&String| {
+        let folder = directory(file);
+        name(file) == "tsconfig.json"
+            && files.contains(&format!("{folder}package.json"))
+            && !applications.iter().any(|application| application.starts_with(folder))
+    };
     files
         .iter()
         .filter(kept)
-        .filter(|file| name(file) == "tsconfig.json")
-        .filter(|file| files.contains(&format!("{}package.json", directory(file))))
+        .filter(|file| applications.contains(file) || package(file))
         .cloned()
         .collect()
 }
@@ -460,14 +458,18 @@ mod tests {
     }
 
     #[test]
-    fn applications_are_modeled_before_packages() {
+    fn applications_and_the_packages_holding_none_are_modeled() {
         let listed = files(&[
+            "package.json",
+            "tsconfig.json",
             "web/tsconfig.app.json",
             "web/tsconfig.json",
             "web/package.json",
+            "worker/package.json",
+            "worker/tsconfig.json",
             "node_modules/x/tsconfig.app.json",
         ]);
-        assert_eq!(typescript_projects(&listed), ["web/tsconfig.app.json"]);
+        assert_eq!(typescript_projects(&listed), ["web/tsconfig.app.json", "worker/tsconfig.json"]);
     }
 
     #[test]

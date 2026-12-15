@@ -253,7 +253,7 @@ export function ArchifyView(props: ArchifyProps) {
   const inside = useMemo(() => insideOf({structure}, reach), [structure, reach])
   // The slices read members; every project holds them all.
   const memberInside = useMemo(
-    () => (reach.level === 'projects' ? undefined : (member: string) => inside(flows.owner.get(member) ?? '')),
+    () => (reach.level === 'projects' && !reach.service ? undefined : (member: string) => inside(flows.owner.get(member) ?? '')),
     [reach, inside, flows],
   )
   const tablesIn = useMemo(() => tablesInside({database}, reach, inside), [database, reach, inside])
@@ -345,7 +345,7 @@ export function ArchifyView(props: ArchifyProps) {
           </button>
           <FailedParts parts={failed} />
           <StructureTree structure={structure} scope={state.scope} comparing={comparing} go={go} folded={readsWholeModel(state.tab)} />
-          {state.scope.level !== 'projects' && state.tab !== 'architecture' && !readsWholeModel(state.tab) ? (
+          {(state.scope.level !== 'projects' || state.scope.service) && state.tab !== 'architecture' && !readsWholeModel(state.tab) ? (
             <ListReach everywhere={state.everywhere} setEverywhere={everywhere => go(() => ({everywhere}))} />
           ) : null}
           <SideList tabs={tabs} models={models} analysed={analysed} comparing={comparing} state={state} go={go} />

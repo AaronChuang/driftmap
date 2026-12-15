@@ -171,6 +171,38 @@
                     }
                   }
                 }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["service"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "description": "Its name in the Compose file or Kubernetes manifest.",
+                          "type": "string"
+                        },
+                        "source": {
+                          "description": "Where it is declared: `compose`, `kubernetes`.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "directory": {
+                          "description": "The folder it is built from, relative to the repository; absent for an image built elsewhere.",
+                          "type": "string"
+                        },
+                        "image": {"description": "The image it runs.", "type": "string"},
+                        "ports": {
+                          "description": "The ports it listens on.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        }
+                      }
+                    }
+                  }
+                }
               }
             ]
           }
@@ -277,6 +309,29 @@
                         "candidate": {
                           "description": "Whether other actions match the request too.",
                           "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "if": {"type": "object", "required": ["kind"], "properties": {"kind": {"enum": ["connects"]}}},
+                "then": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "protocols": {
+                          "description": "How it talks to the other service: `grpc`, `http`, `postgresql`, `redis`, …; empty when it only waits for it.",
+                          "type": "array",
+                          "items": {"type": "string"}
+                        },
+                        "via": {
+                          "description": "The environment variables naming the address, or `depends_on`.",
+                          "type": "array",
+                          "items": {"type": "string"}
                         }
                       }
                     }

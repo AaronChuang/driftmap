@@ -54,6 +54,7 @@ database or sends out of the process.
 | `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
 | `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                                      |
 | `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                                |
+| `service`  | A service the repository deploys (joined model)                                    | `name`, `source` (`compose`, `kubernetes`), `directory` (the folder it is built from), `image`, `ports`                                                                                                                                         |
 
 Every entity also carries `accessibility`, and `stub` and `assembly` when it
 stands for a referenced project's symbol.
@@ -85,6 +86,7 @@ makes a change to it a change of the member.
 | `runs`       | member → sql                      | Runs a statement                                                     |                                 |
 | `contacts`   | member → external                 | Leaves the process                                                   |                                 |
 | `requests`   | member → member                   | An HTTP request reaches a web action (joined model)                  | `external`, `candidate`         |
+| `connects`   | service → service                 | A service reaches another, by an address or `depends_on` (joined)    | `protocols`, `via`              |
 
 A field's or property's initializer (`_loaded = new(() => Load())`) belongs to
 that member: its calls and reads are the member's. A method passed on as a
@@ -120,6 +122,24 @@ dependency-injection containers into one extraction:
   relationships, which would add more items than every other kind together;
 - members no relationship connects are kept, unless they are stubs or the model
   would pass 8,000 entities, and IDs are shortened.
+
+## Deployed services
+
+The joined model also reads the repository's Compose files
+(`docker-compose*.yml`, `compose*.yaml`) and Kubernetes manifests (any other
+YAML holding a workload, `Service` or `ConfigMap`; a Helm template isn't YAML
+and is passed over). Each Compose service and each workload is a `service`; a
+Kubernetes `Service` is another name for the workloads its selector picks. A
+service's `directory` is its Dockerfile's folder; a workload's is the one folder
+with a Dockerfile named like it or its image. A renderer places a project under
+the service built from the deepest folder holding it.
+
+`connects` comes from each address in a service's environment (a URL, a
+`host:port`, a `${NAME:-default}`; ConfigMap references resolved) that names
+another service, by its name, an alias or a cluster DNS name's first label, and
+from `depends_on`. Its protocol is the address's scheme, else `grpc` for a
+variable named `…GRPC…`, else the target image's (`postgres`, `redis`, …), else
+`http` for a `…URL…` or `…HTTP…` variable, else `tcp`.
 
 ## Requests between languages
 

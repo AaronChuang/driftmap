@@ -79,6 +79,22 @@ export const codeModelDataRules = [
   {
     schema: 'architecture/v0',
     vocabulary: 'code-model/v0',
+    collection: 'entities',
+    kinds: ['service'],
+    fields: {
+      name: {type: 'string', description: 'Its name in the Compose file or Kubernetes manifest.'},
+      source: {type: 'strings', description: 'Where it is declared: `compose`, `kubernetes`.'},
+      directory: {
+        type: 'string',
+        description: 'The folder it is built from, relative to the repository; absent for an image built elsewhere.',
+      },
+      image: {type: 'string', description: 'The image it runs.'},
+      ports: {type: 'strings', description: 'The ports it listens on.'},
+    },
+  },
+  {
+    schema: 'architecture/v0',
+    vocabulary: 'code-model/v0',
     collection: 'relationships',
     kinds: ['calls'],
     fields: {order: {type: 'number', description: 'Its place among the calls the method makes, from 0.'}},
@@ -119,6 +135,19 @@ export const codeModelDataRules = [
     fields: {
       external: {type: 'string', description: 'The ID of the HTTP request (`external`) that reaches the action.'},
       candidate: {type: 'boolean', description: 'Whether other actions match the request too.'},
+    },
+  },
+  {
+    schema: 'architecture/v0',
+    vocabulary: 'code-model/v0',
+    collection: 'relationships',
+    kinds: ['connects'],
+    fields: {
+      protocols: {
+        type: 'strings',
+        description: 'How it talks to the other service: `grpc`, `http`, `postgresql`, `redis`, …; empty when it only waits for it.',
+      },
+      via: {type: 'strings', description: 'The environment variables naming the address, or `depends_on`.'},
     },
   },
 ] as const satisfies readonly DataRule[]

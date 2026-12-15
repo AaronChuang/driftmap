@@ -345,12 +345,14 @@ pub const DATA_RULES: &[DataRule] = &[
     code_model::MEMBER,
     code_model::SQL,
     code_model::EXTERNAL,
+    code_model::SERVICE,
     code_model::CALLS,
     code_model::ASSIGNS,
     code_model::SETS,
     code_model::PERSISTS,
     code_model::HOLDS,
     code_model::REQUESTS,
+    code_model::CONNECTS,
 ];
 
 fn text(value: &Datum, path: &str, nonempty: bool) -> Result<(), Failure> {

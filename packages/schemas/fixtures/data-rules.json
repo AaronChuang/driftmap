@@ -539,6 +539,19 @@
     {
       "schema": "architecture/v0",
       "vocabulary": "code-model/v0",
+      "collection": "entities",
+      "kinds": ["service"],
+      "fields": [
+        {"name":"name","type":"string","required":false},
+        {"name":"source","type":"strings","required":false},
+        {"name":"directory","type":"string","required":false},
+        {"name":"image","type":"string","required":false},
+        {"name":"ports","type":"strings","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
       "collection": "relationships",
       "kinds": ["calls"],
       "fields": [{"name":"order","type":"number","required":false}]
@@ -579,6 +592,16 @@
       "fields": [
         {"name":"external","type":"string","required":false},
         {"name":"candidate","type":"boolean","required":false}
+      ]
+    },
+    {
+      "schema": "architecture/v0",
+      "vocabulary": "code-model/v0",
+      "collection": "relationships",
+      "kinds": ["connects"],
+      "fields": [
+        {"name":"protocols","type":"strings","required":false},
+        {"name":"via","type":"strings","required":false}
       ]
     }
   ]

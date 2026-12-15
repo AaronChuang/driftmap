@@ -30,8 +30,7 @@ pub struct Record {
 
 impl Record {
     pub fn json(&self) -> Value {
-        let mut value =
-            json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust, "build": self.build});
+        let mut value = json!({"format": "projections.viewer", "version": 1, "url": self.url, "pid": self.pid, "trust": self.trust, "build": self.build});
         if let Some(control) = &self.control {
             value["control"] = json!(control);
         }

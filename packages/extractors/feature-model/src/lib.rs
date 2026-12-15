@@ -5,9 +5,11 @@
 //!
 //! The parts are ordinary built-in extractions the runner runs first, each with its own
 //! timeout and cache (see [`upstream`]); this extractor only joins them. Each language's
-//! inputs are a group (`dotnet`, …) that its module expands into parts.
+//! inputs are a group (`dotnet`, …) that its module expands into parts. The services the repository deploys (Compose
+//! files, Kubernetes manifests) are read from the checkout itself.
 
 mod compact;
+mod deployment;
 mod dotnet;
 mod finish;
 mod java;
@@ -75,6 +77,9 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
             "**/*.kt",
             "**/*.py",
             "**/*.go",
+            "**/*.yml",
+            "**/*.yaml",
+            "**/Dockerfile*",
         ],
     )
 }
@@ -137,7 +142,11 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
         }
         parts.push(json!({"name": name, "extractor": entry["extractor"], "inputs": entry["inputs"]}));
     }
+    let services = deployment::add(cx, &mut model);
     let mut extraction = model.finish(parts);
+    if services > 0 {
+        extraction["metadata"]["services"] = json!(services);
+    }
     // The repository's features, whichever parts it has: present even where it has none yet.
     extraction["presence"] = json!("present");
     if !failed.is_empty() {

@@ -1,17 +1,32 @@
 // The calls between an architecture diagram's components, counted by pair and by component.
 import type {ArchitectureModel, Component, Scope} from './architecture-model.js'
 import {describe, isInner, keyOfType} from './architecture-scope.js'
+import {serviceKey} from './architecture-services.js'
 
-/** The calls between two components, by status, and whether a request across languages is among them. */
+/**
+ * The calls between two components, by status, and whether a request across languages is among them; between services,
+ * also the protocols their deployments connect them by, and the status of that connection (`wired`).
+ */
 export interface Pair {
   from: string
   to: string
   http: boolean
   statuses: Map<string, number>
+  protocols: Set<string>
+  wired?: string | undefined
+}
+
+/** What a deployment adds to a pair: the protocols it connects by, and its status. */
+export interface Wiring {
+  protocols: Iterable<string>
+  wired?: string | undefined
 }
 
 export const total = (pair: Pair) => [...pair.statuses.values()].reduce((sum, count) => sum + count, 0)
-export const changedPair = (pair: Pair) => [...pair.statuses.keys()].some(status => status !== 'unchanged')
+export const changedPair = (pair: Pair) =>
+  [...pair.statuses.keys()].some(status => status !== 'unchanged') || (pair.wired !== undefined && pair.wired !== 'unchanged')
+/** Whether a line is drawn stronger: a request across languages, or a connection a deployment declares. */
+export const emphasized = (pair: Pair) => pair.http || pair.protocols.size > 0
 
 /** The inner components of `scope`, each with how many types it holds and whether any changed. */
 export function innerComponents(model: ArchitectureModel, scope: Scope): Map<string, Component> {
@@ -38,6 +53,13 @@ export function pairsOf(model: ArchitectureModel, scope: Scope): Map<string, Pai
     if (!from || !to || from === to || (!isInner(scope, from) && !isInner(scope, to))) continue
     addPair(pairs, from, to, link.kind === 'requests', [[link.status, 1]])
   }
+  if (scope.level === 'projects' && !scope.service) {
+    for (const link of model.connects) {
+      const from = serviceKey(model.services, link.from)
+      const to = serviceKey(model.services, link.to)
+      if (isInner(scope, from) || isInner(scope, to)) addPair(pairs, from, to, false, [], {protocols: link.protocols, wired: link.status})
+    }
+  }
   return pairs
 }
 
@@ -47,10 +69,13 @@ export function addPair(
   to: string,
   http: boolean,
   statuses: Iterable<readonly [string, number]>,
+  wiring?: Wiring,
 ): void {
   const key = `${from}>${to}`
-  const known = pairs.get(key) ?? {from, to, http: false, statuses: new Map<string, number>()}
+  const known = pairs.get(key) ?? {from, to, http: false, statuses: new Map<string, number>(), protocols: new Set<string>()}
   known.http ||= http
+  for (const protocol of wiring?.protocols ?? []) known.protocols.add(protocol)
+  known.wired ??= wiring?.wired
   for (const [status, count] of statuses) known.statuses.set(status, (known.statuses.get(status) ?? 0) + count)
   pairs.set(key, known)
 }
