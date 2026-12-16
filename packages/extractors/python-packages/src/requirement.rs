@@ -4,7 +4,7 @@
 
 /// A package name normalized as PyPI and every installer compare them (PEP 503):
 /// lowercase, with each run of `-`, `_` and `.` one `-`.
-pub(crate) fn normalize(name: &str) -> String {
+pub fn normalize(name: &str) -> String {
     let mut normalized = String::with_capacity(name.len());
     let mut separator = false;
     for character in name.trim().chars() {
@@ -23,20 +23,22 @@ pub(crate) fn normalize(name: &str) -> String {
 
 /// One requirement: `name[extra,…] specifier ; marker`, or `name @ url`.
 #[derive(Debug, Default, PartialEq)]
-pub(crate) struct Requirement {
+pub struct Requirement {
     /// The normalized name.
     pub name: String,
+    /// The extras it requests (`httpx[http2]`).
     pub extras: Vec<String>,
     /// The version specifier as written (`>=1.2,<2`), without Poetry's parentheses.
     pub specifier: Option<String>,
     /// A direct reference's URL (`name @ https://…`).
     pub url: Option<String>,
+    /// Its environment marker, as written.
     pub marker: Option<String>,
 }
 
 /// Reads a PEP 508 requirement, and the `name (specifier)` form Poetry writes
 /// in lockfile extras. `None` when it doesn't start with a package name.
-pub(crate) fn parse(text: &str) -> Option<Requirement> {
+pub fn parse(text: &str) -> Option<Requirement> {
     let text = text.trim();
     let (body, marker) = match text.split_once(';') {
         Some((body, marker)) => (body.trim(), Some(marker.trim()).filter(|m| !m.is_empty())),
@@ -72,7 +74,7 @@ pub(crate) fn parse(text: &str) -> Option<Requirement> {
 }
 
 /// The extra a marker selects (`extra == 'socks'`), when it selects one.
-pub(crate) fn marker_extra(marker: &str) -> Option<String> {
+pub fn marker_extra(marker: &str) -> Option<String> {
     let at = marker.find("extra")?;
     let rest = marker[at + "extra".len()..].trim_start().strip_prefix("==")?.trim_start();
     let quote = rest.chars().next().filter(|c| *c == '\'' || *c == '"')?;
