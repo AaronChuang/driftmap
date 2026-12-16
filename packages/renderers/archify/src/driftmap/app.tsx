@@ -218,15 +218,15 @@ export function App() {
         start: <Back />,
         end: (
           <>
-            {status ? (
-              <span className="dm-status" role="status" data-problem={shown.problem ? '' : undefined} title={status}>
-                {status}
-              </span>
-            ) : null}
             <div className="dm-corner">
+              {status ? (
+                <span className="dm-status" role="status" data-problem={shown.problem ? '' : undefined} title={status}>
+                  {status}
+                </span>
+              ) : null}
               {!status && shown.timing ? <LastTiming timing={shown.timing} skipped={skipped} onRestore={restore} /> : null}
-              <ResetButton onReset={reset} />
             </div>
+            <ResetButton onReset={reset} />
             <CompareMenu pair={pair} onChoose={setPair} />
           </>
         ),

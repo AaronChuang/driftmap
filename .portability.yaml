@@ -26,6 +26,9 @@ allow:
   - path: packages/extractors/typescript-support/src/codemodel/vue-entry.ts
     rule: posix-path-module
     reason: Joins a TypeScript program's file name, which the compiler keeps '/'-separated on every platform, with an import specifier, and looks the result up in the program's own file names.
+  - path: packages/extractors/typescript-support/src/codemodel/lazy-imports.ts
+    rule: posix-path-module
+    reason: Joins a TypeScript program's file name, which the compiler keeps '/'-separated on every platform, with a lazy import's specifier, and looks the result up in the program's own file names.
   - path: packages/renderers/archify/src/archify/shims/path.js
     rule: posix-path-module
     reason: Stands in for node:path in the browser bundle, where Archify's layout code only joins '/'-separated virtual paths and never sees a native one.

@@ -32,14 +32,10 @@ body,
   border-inline-end: 1px solid var(--border);
 }
 /*
- * How the extraction is going, floated over the view's lower corner rather than in the scope bar, so it coming and
- * going moves nothing. One line however long the server's message: the whole of it is the title.
+ * How the extraction is going, in the view's lower corner rather than in the scope bar, so it coming and going moves
+ * nothing. One line however long the server's message: the whole of it is the title.
  */
 .dm-status {
-  position: fixed;
-  z-index: 15;
-  inset-block-end: var(--projections-space-3);
-  inset-inline-start: var(--projections-space-3);
   max-width: min(36rem, 60vw);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -166,6 +162,7 @@ body,
   gap: var(--projections-space-2);
 }
 .dm-reset {
+  flex: none;
   color: var(--muted);
   background: var(--raised);
   border: 1px solid var(--border);

@@ -38,12 +38,12 @@ export function ResetButton({onReset}: {onReset: () => void}) {
       type="button"
       className="dm-reset"
       title={t(
-        '重新尋找專案、重寫設定，並清掉抽取快取與上次的結果後從頭抽取',
-        'Find the projects again, rewrite the definitions, and clear the cached extractions and last results to extract afresh',
+        '重新尋找專案、重寫 Driftmap 的設定，清掉它的快取後從頭分析；專案的程式碼不會被動到',
+        "Find the projects again, rewrite Driftmap's definitions and clear its caches to analyze afresh; the repository's code is left as it is",
       )}
       onClick={onReset}
     >
-      {t('清除並重建', 'Clear and rebuild')}
+      {t('重新分析', 'Analyze again')}
     </button>
   )
 }

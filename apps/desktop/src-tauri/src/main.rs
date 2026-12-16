@@ -125,7 +125,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let start = MenuItemBuilder::with_id("start", text("起始頁", "Start Page"))
         .accelerator("CmdOrCtrl+Shift+O")
         .build(app)?;
-    let rewrite = MenuItemBuilder::with_id("rewrite", text("重新產生這個專案的設定…", "Set Up This Repository Again…")).build(app)?;
+    let rewrite = MenuItemBuilder::with_id("rewrite", text("重新分析這個專案…", "Analyze This Repository Again…")).build(app)?;
     let own = CheckMenuItemBuilder::with_id("own-page", text("改用 viewer 的頁面顯示", "Show on the Viewer's Page"))
         .checked(!page::chosen())
         .build(app)?;
@@ -357,18 +357,18 @@ async fn rewrite(app: &AppHandle) -> Result<(), String> {
         .dialog()
         .message(if language::chinese() {
             format!(
-                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，清掉這個專案的抽取快取與上次的結果，然後重新開啟並從頭抽取一次。略過的部分與同意過的安裝指令會保留。",
+                "Driftmap 會重新尋找 {} 裡的專案，覆寫 .projections 裡它產生的設定，清掉這個專案的抽取快取與上次的結果，然後重新開啟並從頭分析一次。專案的程式碼與其他檔案不會被動到；略過的部分與同意過的安裝指令也會保留。",
                 root.display()
             )
         } else {
             format!(
-                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, clears the repository's cached extractions and last results, and opens it again, extracting it afresh. The parts left out and the installs agreed to stay.",
+                "Driftmap finds the projects in {} again, rewrites the definitions it wrote in .projections, clears the repository's cached extractions and last results, and opens it again, analyzing it afresh. The repository's code and other files are left as they are, and so are the parts left out and the installs agreed to.",
                 root.display()
             )
         })
-        .title(text("重新產生這個專案的設定？", "Set up this repository again?"))
+        .title(text("重新分析這個專案？", "Analyze this repository again?"))
         .buttons(MessageDialogButtons::OkCancelCustom(
-            text("重新產生", "Set Up Again").into(),
+            text("重新分析", "Analyze Again").into(),
             text("取消", "Cancel").into(),
         ))
         .blocking_show();
