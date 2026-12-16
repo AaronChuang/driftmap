@@ -1,10 +1,10 @@
-// The flows a code model holds: its entries (a web action, a hosted service or a page event), each member's steps in
+// The flows a code model holds: its entries (a web action, a gRPC method, a hosted service or a page event), each member's steps in
 // order, and what each flow reaches.
 import {lateStepOrder} from './constants.js'
 import type {Row} from './model.js'
 import {flowChanged} from './sequence-reach.js'
 
-export type EntryKind = 'http' | 'background' | 'ui'
+export type EntryKind = 'http' | 'grpc' | 'background' | 'ui'
 
 export interface Entry {
   id: string
@@ -45,7 +45,7 @@ export interface SequenceModel {
   members: Map<string, string[]>
 }
 
-const entryKinds: readonly EntryKind[] = ['http', 'background', 'ui']
+const entryKinds: readonly EntryKind[] = ['http', 'grpc', 'background', 'ui']
 const stepKinds: readonly Step['kind'][] = ['calls', 'requests', 'contacts', 'runs', 'persists']
 
 /** The step a relationship of this kind is, if any. */
@@ -120,6 +120,7 @@ function entriesOf(model: SequenceModel, entities: readonly Row[], comparing: bo
 }
 
 function entryDetail(row: Row): string | undefined {
+  if (typeof row.data.rpc === 'string') return row.data.rpc
   if (typeof row.data.route === 'string') {
     return [typeof row.data.httpMethod === 'string' ? row.data.httpMethod : undefined, row.data.route].filter(Boolean).join(' ')
   }

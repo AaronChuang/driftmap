@@ -55,6 +55,24 @@ test('entries list a flow that reaches a change first, with its route or trigger
   )
 })
 
+test('a gRPC method a server serves is an entry, after web actions, with its RPC', () => {
+  const served = [
+    ...entities,
+    row('Brain', 'type', 'BrainServicer', {}),
+    row('brain.submit', 'member', 'SubmitTask', {memberKind: 'method', entry: 'grpc', rpc: 'fibon.BrainService/SubmitTask'}),
+  ]
+  const model = buildSequenceModel(served, [...relationships, link('c8', 'contains', 'Brain', 'brain.submit')], false)
+  assert.deepEqual(
+    model.entries.map(entry => [entry.label, entry.kind, entry.detail ?? null]),
+    [
+      ['Login', 'http', 'POST api/auth/login'],
+      ['SubmitTask', 'grpc', 'fibon.BrainService/SubmitTask'],
+      ['ExecuteAsync', 'background', null],
+      ['ngOnInit', 'ui', 'ngOnInit'],
+    ],
+  )
+})
+
 test('a flow draws its calls between types in order, through implementations, with repeats folded', () => {
   const model = buildSequenceModel(entities, relationships, true)
   const {diagram, typeOf, truncated} = sequenceDiagram(model, 'page.init', {comparing: true})

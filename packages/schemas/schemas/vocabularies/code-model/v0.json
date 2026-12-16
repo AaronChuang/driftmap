@@ -84,8 +84,8 @@
                           "type": "string"
                         },
                         "entry": {
-                          "description": "Where a flow starts: a web action or a hosted service (joined models), or a UI event or lifecycle hook.",
-                          "enum": ["http", "background", "ui"]
+                          "description": "Where a flow starts: a web action, a hosted service or a gRPC method a server serves (joined models), or a UI event or lifecycle hook.",
+                          "enum": ["http", "background", "ui", "grpc"]
                         },
                         "triggers": {
                           "description": "What starts a `ui` entry: a template event and its element (`(click) <button>`), or a lifecycle hook.",
@@ -98,6 +98,10 @@
                         },
                         "httpMethod": {
                           "description": "The HTTP method a web action answers, when it names one.",
+                          "type": "string"
+                        },
+                        "rpc": {
+                          "description": "The gRPC method a `grpc` entry serves, as its service names it (`shop.Orders/Place`).",
                           "type": "string"
                         },
                         "reads": {
@@ -160,11 +164,14 @@
                       "properties": {
                         "category": {
                           "description": "How the call leaves the process.",
-                          "enum": ["http", "mail", "package"]
+                          "enum": ["http", "mail", "package", "grpc"]
                         },
-                        "method": {"description": "An HTTP request's method.", "type": ["string", "null"]},
+                        "method": {
+                          "description": "An HTTP request's method, or a gRPC call's RPC.",
+                          "type": ["string", "null"]
+                        },
                         "target": {
-                          "description": "An HTTP request's address, or the expression it comes from.",
+                          "description": "An HTTP request's address, or the expression it comes from; a gRPC call's path (`/shop.Orders/Place`).",
                           "type": ["string", "null"]
                         },
                         "assembly": {"description": "The package a call goes into.", "type": ["string", "null"]},
@@ -308,11 +315,11 @@
                       "type": "object",
                       "properties": {
                         "external": {
-                          "description": "The ID of the HTTP request (`external`) that reaches the action.",
+                          "description": "The ID of the HTTP request or gRPC call (`external`) that reaches the action or method.",
                           "type": "string"
                         },
                         "candidate": {
-                          "description": "Whether other actions match the request too.",
+                          "description": "Whether other actions or methods match the request too.",
                           "type": "boolean"
                         }
                       }

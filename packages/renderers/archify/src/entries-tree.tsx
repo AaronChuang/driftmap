@@ -13,6 +13,7 @@ import {nounCount, t} from './words.js'
 /** The kinds in the list's order, under the words the change summary groups them by. */
 const kinds = (): {kind: EntryKind; label: string}[] => [
   {kind: 'http', label: t('Web API', 'Web APIs')},
+  {kind: 'grpc', label: t('gRPC', 'gRPC methods')},
   {kind: 'background', label: t('背景工作', 'Background work')},
   {kind: 'ui', label: t('畫面事件', 'UI events')},
 ]

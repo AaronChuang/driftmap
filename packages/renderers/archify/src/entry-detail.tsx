@@ -25,8 +25,15 @@ const viewWords = (): Partial<Record<Tab, string>> => ({
   slices: t('功能切片', 'Feature slices'),
 })
 
+/** What an entry's detail is: a web action's route, a gRPC method's RPC, else what triggers it. */
+function entryFact(kind: Entry['kind']): string {
+  if (kind === 'http') return t('路由', 'Route')
+  return kind === 'grpc' ? t('RPC', 'RPC') : t('觸發', 'Trigger')
+}
+
 const kindLabels = (): Record<Entry['kind'], string> => ({
   http: t('Web API', 'Web API'),
+  grpc: t('gRPC', 'gRPC method'),
   background: t('背景工作', 'Background work'),
   ui: t('畫面事件', 'UI event'),
 })
@@ -140,7 +147,7 @@ export function EntryDetail({models, id, entry, comparing, state, go, written, i
       <dl className="ad-entry-facts">
         {entry?.detail ? (
           <>
-            <dt>{entry.kind === 'http' ? t('路由', 'Route') : t('觸發', 'Trigger')}</dt>
+            <dt>{entryFact(entry.kind)}</dt>
             <dd className="ad-entry-mono">{entry.detail}</dd>
           </>
         ) : null}

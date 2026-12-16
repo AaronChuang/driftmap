@@ -82,7 +82,7 @@ export function summarize(code: Model, structure: ArchitectureModel, database: D
       for (const column of table.columns) count(columns, column.status)
     }
   }
-  const entries: ChangeSummary['entries'] = {http: [], background: [], ui: []}
+  const entries: ChangeSummary['entries'] = {http: [], grpc: [], background: [], ui: []}
   // The riskiest first: removed, re-signed, added, changed directly, then those only passing through a change.
   const impacts = impactsOf(code, flows, flows.entries)
   for (const entry of flows.entries.filter(each => each.changed).toSorted(byImpact(impacts))) {

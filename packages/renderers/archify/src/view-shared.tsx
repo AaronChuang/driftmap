@@ -6,7 +6,12 @@ import {Name} from './name.js'
 import type {Entry} from './sequence.js'
 import {nounCount, t} from './words.js'
 
-export const entryWords = (): Record<Entry['kind'], string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
+export const entryWords = (): Record<Entry['kind'], string> => ({
+  http: 'HTTP',
+  grpc: 'gRPC',
+  background: t('背景', 'Background'),
+  ui: t('畫面', 'UI'),
+})
 
 /** How many of a type's members changed, or the type's own change. */
 export function changeNote(type: Type): string | undefined {

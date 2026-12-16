@@ -12,6 +12,7 @@ mod compact;
 mod deployment;
 mod dotnet;
 mod finish;
+mod grpc;
 mod java;
 mod parts;
 mod requests;
@@ -80,6 +81,7 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
             "**/*.yml",
             "**/*.yaml",
             "**/Dockerfile*",
+            "**/*.proto",
         ],
     )
 }
@@ -143,9 +145,13 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
         parts.push(json!({"name": name, "extractor": entry["extractor"], "inputs": entry["inputs"]}));
     }
     let services = deployment::add(cx, &mut model);
+    let rpc_calls = grpc::add(cx, &mut model);
     let mut extraction = model.finish(parts);
     if services > 0 {
         extraction["metadata"]["services"] = json!(services);
+    }
+    if rpc_calls > 0 {
+        extraction["metadata"]["rpcCalls"] = json!(rpc_calls);
     }
     // The repository's features, whichever parts it has: present even where it has none yet.
     extraction["presence"] = json!("present");

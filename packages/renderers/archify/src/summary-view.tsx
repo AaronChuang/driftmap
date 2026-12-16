@@ -136,7 +136,7 @@ function LayerCard({
  */
 /** The affected entries as the entry list groups them (kind, then page or controller), the riskiest group shown open. */
 function AffectedTree({summary, onEntry}: {summary: ChangeSummary; onEntry: (id: string) => void}) {
-  const affected = (['http', 'background', 'ui'] as const).flatMap(kind => summary.entries[kind])
+  const affected = (['http', 'grpc', 'background', 'ui'] as const).flatMap(kind => summary.entries[kind])
   const impacts = new Map(affected.flatMap(each => (each.impact ? [[each.entry.id, each.impact] as const] : [])))
   return (
     <EntryTree

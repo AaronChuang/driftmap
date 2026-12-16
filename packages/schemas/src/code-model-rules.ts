@@ -37,8 +37,9 @@ export const codeModelDataRules = [
       sourceHash: {type: 'string', description: "A digest of its declaration's text: a change to the text changes the member."},
       entry: {
         type: 'enum',
-        values: ['http', 'background', 'ui'],
-        description: 'Where a flow starts: a web action or a hosted service (joined models), or a UI event or lifecycle hook.',
+        values: ['http', 'background', 'ui', 'grpc'],
+        description:
+          'Where a flow starts: a web action, a hosted service or a gRPC method a server serves (joined models), or a UI event or lifecycle hook.',
       },
       triggers: {
         type: 'strings',
@@ -46,6 +47,7 @@ export const codeModelDataRules = [
       },
       route: {type: 'string', description: "The route a web action answers, without the application's path base (`api/orders/{id}`)."},
       httpMethod: {type: 'string', description: 'The HTTP method a web action answers, when it names one.'},
+      rpc: {type: 'string', description: 'The gRPC method a `grpc` entry serves, as its service names it (`shop.Orders/Place`).'},
       reads: {type: 'strings', description: 'The IDs of the members it reads (joined models).'},
       annotations: {
         type: 'strings',
@@ -73,9 +75,12 @@ export const codeModelDataRules = [
     collection: 'entities',
     kinds: ['external'],
     fields: {
-      category: {type: 'enum', values: ['http', 'mail', 'package'], description: 'How the call leaves the process.'},
-      method: {type: 'nullable-string', description: "An HTTP request's method."},
-      target: {type: 'nullable-string', description: "An HTTP request's address, or the expression it comes from."},
+      category: {type: 'enum', values: ['http', 'mail', 'package', 'grpc'], description: 'How the call leaves the process.'},
+      method: {type: 'nullable-string', description: "An HTTP request's method, or a gRPC call's RPC."},
+      target: {
+        type: 'nullable-string',
+        description: "An HTTP request's address, or the expression it comes from; a gRPC call's path (`/shop.Orders/Place`).",
+      },
       assembly: {type: 'nullable-string', description: 'The package a call goes into.'},
       via: {type: 'string', description: 'The member it was sent through, when a caller supplied its address.'},
     },
@@ -137,8 +142,8 @@ export const codeModelDataRules = [
     collection: 'relationships',
     kinds: ['requests'],
     fields: {
-      external: {type: 'string', description: 'The ID of the HTTP request (`external`) that reaches the action.'},
-      candidate: {type: 'boolean', description: 'Whether other actions match the request too.'},
+      external: {type: 'string', description: 'The ID of the HTTP request or gRPC call (`external`) that reaches the action or method.'},
+      candidate: {type: 'boolean', description: 'Whether other actions or methods match the request too.'},
     },
   },
   {

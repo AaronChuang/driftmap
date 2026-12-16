@@ -77,6 +77,12 @@ lifecycle hooks).
   configuration, so only the end of the address is compared, and a relative
   address (`api/x`) may match the end of a longer route; see the
   [code model](../../../docs/models/code-model.md#requests-between-languages).
+- gRPC: the services and RPCs the repository's `.proto` files declare link each
+  member calling an RPC through a client of its service to the methods serving
+  it (`requests`, through an `external` of category `grpc`), in Python, Kotlin,
+  Java and Node; each serving method is a `grpc` entry with `data.rpc`, and
+  `metadata.rpcCalls` counts the calls linked; see the
+  [code model](../../../docs/models/code-model.md#grpc-between-services).
 
 Members no flow can pass through (no relationship but their declaration, and not
 an entry) are kept, so class diagrams show every member and what nothing uses

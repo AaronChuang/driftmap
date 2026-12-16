@@ -53,7 +53,7 @@ database or sends out of the process.
 | `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model); `annotations`; `routes`                                                                                        |
 | `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
 | `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                                      |
-| `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                                |
+| `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`, `grpc`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                        |
 | `service`  | A service the repository deploys (joined model)                                    | `name`, `source` (`compose`, `kubernetes`), `directory` (the folder it is built from), `image`, `ports`                                                                                                                                         |
 
 Every entity also carries `accessibility`, and `stub` and `assembly` when it
@@ -85,7 +85,7 @@ makes a change to it a change of the member.
 | `persists`   | member → type                     | An ORM write of an entity type (`Add`, `Update`, `ExecuteUpdate`, …) | `operation`                     |
 | `runs`       | member → sql                      | Runs a statement                                                     |                                 |
 | `contacts`   | member → external                 | Leaves the process                                                   |                                 |
-| `requests`   | member → member                   | An HTTP request reaches a web action (joined model)                  | `external`, `candidate`         |
+| `requests`   | member → member                   | An HTTP request or gRPC call reaches its server (joined model)       | `external`, `candidate`         |
 | `connects`   | service → service                 | A service reaches another, by an address or `depends_on` (joined)    | `protocols`, `via`              |
 
 A field's or property's initializer (`_loaded = new(() => Load())`) belongs to
@@ -97,6 +97,9 @@ callback (`subscribe(this.load)`) is called from where it is passed.
 `data.entry` marks the members a flow starts from:
 
 - `http`: a web controller's public action (C#, set when the model is joined).
+- `grpc`: a method serving an RPC of a service the repository's `.proto` files
+  declare, with `data.rpc` naming it (`fibon.BrainService/SubmitTask`); set when
+  the model is joined (see [gRPC between services](#grpc-between-services)).
 - `background`: a hosted service's `ExecuteAsync` or `StartAsync` (C#, set when
   joined).
 - `ui`: an Angular component's or directive's method that a template event
@@ -184,6 +187,33 @@ unknown part, is not exact. Exact matches win; a request several actions match
 is linked to each as a `candidate`, and one more than three match is left
 unlinked. A flow follows `requests`, so a change on the server reaches the pages
 that call it.
+
+## gRPC between services
+
+The joined model reads the services and RPCs the repository's `.proto` files
+declare (outside installed packages and build output) and links each call of an
+RPC to the methods serving it, across languages, by reading the members' code:
+
+- A member calls an RPC where its code calls a method of the RPC's name
+  (`stub.SubmitTask(`, `brainService.submitTask(`, case aside, or binds one with
+  `.bind(`) in a file that makes or uses a client of its service:
+  `BrainServiceStub`, `BrainServiceCoroutineStub` (grpc-java and grpc-kotlin),
+  kotlinx-rpc's `withService<BrainService>`, `new proto.BrainService(`
+  (@grpc/proto-loader), or the Python module generated from the service's file
+  (`brain_service_pb2`).
+- A member serves an RPC where its type extends what the service generates
+  (`BrainServiceServicer`, `…BrainServiceImplBase`,
+  `…BrainServiceCoroutineImplBase`, or kotlinx-rpc's `BrainService` interface)
+  and has the RPC's name, or where a Node server registers it for the RPC
+  (`server.addService(proto.WorkerService.service, {ControlDocker: handle})`).
+
+Each call is an `external` of category `grpc` (`method` the RPC, `target` its
+path, `/fibon.BrainService/SubmitTask`) the member `contacts`, and `requests`
+the methods serving it, a `candidate` each when several do and none when more
+than three do; each serving method is a `grpc` entry. Code `protoc` generates
+(`_pb2`, `_pb.js`) is not read. A client made in one file and handed to another
+that neither makes one nor imports the service's generated module is not
+followed.
 
 ## Not modeled
 
