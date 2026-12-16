@@ -169,3 +169,22 @@ fn ktor_handlers_are_web_actions_at_their_full_paths_calling_what_their_function
         "the function registering a handler doesn't run its code"
     );
 }
+
+#[test]
+fn exposed_statements_on_table_objects_name_their_tables() {
+    let ktor = ktor();
+    let delete = &entity(&ktor, "jvm:M:app.MessageRepository.deleteAll():sql:1");
+    assert_eq!(
+        (delete["label"].as_str(), delete["data"]["api"].as_str(), &delete["data"]["tables"]),
+        (Some("delete messages"), Some("exposed"), &json!(["messages"]))
+    );
+    assert_eq!(
+        entity(&ktor, "jvm:M:app.MessageRepository.findBySession(String):sql:1")["label"],
+        "select messages"
+    );
+    assert_eq!(
+        entity(&ktor, "jvm:M:app.MessageRepository.saveDraft(String):sql:1")["label"],
+        "insert Drafts",
+        "a table named by no argument is named by its object"
+    );
+}

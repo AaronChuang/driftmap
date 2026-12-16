@@ -54,6 +54,7 @@ impl<'s> Reader<'s> {
             found.extend(named(superclass).into_iter().map(|n| Supertype {
                 written: self.text(n).to_owned(),
                 base: true,
+                arguments: Vec::new(),
             }));
         }
         for clause in named(node) {
@@ -62,6 +63,7 @@ impl<'s> Reader<'s> {
                     found.extend(named(list).into_iter().map(|n| Supertype {
                         written: self.text(n).to_owned(),
                         base: false,
+                        arguments: Vec::new(),
                     }));
                 }
             }

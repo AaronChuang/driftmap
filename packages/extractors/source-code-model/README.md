@@ -59,16 +59,22 @@ is a constructor call.
   HTTP method and full path (`jvm:M:app.OrderRoutesKt.GET /api/orders/{id}()`),
   an `http` entry with its `route` and `httpMethod`. The path joins the
   `route("/…")` blocks around it and the paths the own route functions it is in
-  are called at (`route("/api") { orderRoutes() }`), from the functions no
-  other route function calls. Its code is the handler's, after the parameters
-  and locals of the functions it is written in, so calls through them resolve;
-  those functions only register it.
+  are called at (`route("/api") { orderRoutes() }`), from the functions no other
+  route function calls. Its code is the handler's, after the parameters and
+  locals of the functions it is written in, so calls through them resolve; those
+  functions only register it.
 - Requests (`external`, `contacts`) through `RestTemplate`, `WebClient`,
   `RestClient` and `@FeignClient` interfaces; statements (`sql`, `runs`) through
   `@Query`, `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient`, JDBC's
   `Connection` and `Statement` and JPA's `EntityManager`; entity writes
   (`persists`) through Spring Data repositories' `save…` and `delete…` and
   `EntityManager`.
+- Exposed: a DSL statement on a table object (`OrdersTable.insert { … }`,
+  `update`, `upsert`, `deleteWhere`, `selectAll` and their kin) is a `sql`
+  entity with `api` `exposed`, labelled with its operation and table
+  (`update orders`) and `tables` holding the table: the name the object's
+  `Table("orders")` (or `IntIdTable`, `UUIDTable`, …) gives it, else the
+  object's name without `Table`. Exposed's DAO entities are not read.
 
 Not modeled: lambdas' parameter types (their calls are kept when the receiver's
 type is known otherwise), generics' type arguments as receiver types,

@@ -13,7 +13,12 @@ export const changeOf = (status: string) => {
 }
 
 /** An outside call's category in words. */
-export const categoryWords = (): Record<string, string> => ({http: 'HTTP', mail: t('郵件', 'Mail'), package: t('套件', 'Package')})
+export const categoryWords = (): Record<string, string> => ({
+  http: 'HTTP',
+  grpc: 'gRPC',
+  mail: t('郵件', 'Mail'),
+  package: t('套件', 'Package'),
+})
 
 const statusWords = (): Record<string, string> => ({
   added: t('新增', 'Added'),
@@ -35,7 +40,12 @@ export function Badge({status}: {status: string}) {
   ) : null
 }
 
-const entryKinds = (): Record<string, string> => ({http: 'HTTP', background: t('背景', 'Background'), ui: t('畫面', 'UI')})
+const entryKinds = (): Record<string, string> => ({
+  http: 'HTTP',
+  grpc: 'gRPC',
+  background: t('背景', 'Background'),
+  ui: t('畫面', 'UI'),
+})
 
 /** An entry's kind in words. */
 export const entryKind = (entry: Node) => entryKinds()[String(entry.data.entry)] ?? String(entry.data.entry)

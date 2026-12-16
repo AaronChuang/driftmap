@@ -119,6 +119,16 @@ function entriesOf(model: SequenceModel, entities: readonly Row[], comparing: bo
   )
 }
 
+/** Words as they compare: without slashes, spaces and case. */
+const bare = (text: string) => text.replaceAll(/[\s/]/gu, '').toLowerCase()
+
+/**
+ * The detail an entry shows beside its name: none when the name already says it, as a Ktor handler's does
+ * (`GET /api/orders` for the route `GET api/orders`).
+ */
+export const shownDetail = (entry: Pick<Entry, 'label' | 'detail'>) =>
+  entry.detail !== undefined && bare(entry.label) !== bare(entry.detail) ? entry.detail : undefined
+
 function entryDetail(row: Row): string | undefined {
   if (typeof row.data.rpc === 'string') return row.data.rpc
   if (typeof row.data.route === 'string') {

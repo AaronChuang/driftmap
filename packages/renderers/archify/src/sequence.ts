@@ -23,7 +23,7 @@ import {FlowDrawing} from './sequence-walk.js'
 import {drawingLocale} from './words.js'
 
 export {fitParticipants} from './sequence-fit.js'
-export {buildSequenceModel, type Entry, type EntryKind, type SequenceModel} from './sequence-model.js'
+export {buildSequenceModel, shownDetail, type Entry, type EntryKind, type SequenceModel} from './sequence-model.js'
 export {entriesThrough, reached} from './sequence-reach.js'
 export {showsActors, type Reached, type Role, type Shows} from './sequence-roles.js'
 

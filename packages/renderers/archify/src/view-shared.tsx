@@ -3,7 +3,7 @@
 import {changeWords} from './detail-words.js'
 import {placeOf as placeIn, type Type} from './model.js'
 import {Name} from './name.js'
-import type {Entry} from './sequence.js'
+import {shownDetail, type Entry} from './sequence.js'
 import {nounCount, t} from './words.js'
 
 export const entryWords = (): Record<Entry['kind'], string> => ({
@@ -46,7 +46,7 @@ export function EntryRow({entry, chosen, onChoose}: {entry: Entry; chosen: boole
           <Name text={`${entry.ownerLabel}.${entry.label}`} />
         </span>
         <span className="ad-type-place" title={entry.detail}>
-          {[entryWords()[entry.kind], entry.detail].filter(Boolean).join(' · ')}
+          {[entryWords()[entry.kind], shownDetail(entry)].filter(Boolean).join(' · ')}
         </span>
       </button>
     </li>

@@ -53,14 +53,19 @@ impl<'s> Reader<'s> {
                     "constructor_invocation" => named(inner).into_iter().find(|n| is_type(*n)).map(|t| Supertype {
                         written: self.text(t).to_owned(),
                         base: true,
+                        arguments: child_of_kind(inner, "value_arguments")
+                            .map(|list| self.arguments(list).into_iter().map(|(_, value)| value).collect())
+                            .unwrap_or_default(),
                     }),
                     "explicit_delegation" => named(inner).into_iter().find(|n| is_type(*n)).map(|t| Supertype {
                         written: self.text(t).to_owned(),
                         base: false,
+                        arguments: Vec::new(),
                     }),
                     _ => Some(Supertype {
                         written: self.text(inner).to_owned(),
                         base: false,
+                        arguments: Vec::new(),
                     }),
                 }
             })

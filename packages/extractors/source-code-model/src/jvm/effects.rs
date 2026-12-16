@@ -1,12 +1,12 @@
 //! Calls into packages that leave the process: HTTP requests through Spring's `RestTemplate`, `WebClient` and
-//! `RestClient`, SQL statements through JDBC, `JdbcTemplate`, `JdbcClient` and JPA's `EntityManager`, and entity writes
-//! through Spring Data repositories and `EntityManager`.
+//! `RestClient`, SQL statements through JDBC, `JdbcTemplate`, `JdbcClient` and JPA's `EntityManager`, entity writes
+//! through Spring Data repositories and `EntityManager`, and Exposed's DSL statements on its table objects.
 
 use serde_json::json;
 
 use super::constant_of;
 use super::flow::{Flow, Typed};
-use super::index::base;
+use super::index::{Index, base};
 use super::ir::Expr;
 use super::text::{known, placeholder, written};
 use crate::model::REQUEST_METHODS;
@@ -39,6 +39,44 @@ const JDBC_TEMPLATE: &[&str] = &[
 ];
 
 const STATEMENT: &[&str] = &["executeQuery", "executeUpdate", "execute", "executeLargeUpdate", "addBatch"];
+
+/// Exposed's table bases: a table object names its table by its constructor's first argument, else by its own name
+/// without `Table`.
+const EXPOSED_TABLES: &[&str] = &[
+    "Table",
+    "IdTable",
+    "IntIdTable",
+    "LongIdTable",
+    "UIntIdTable",
+    "ULongIdTable",
+    "UUIDTable",
+    "CompositeIdTable",
+];
+
+/// Exposed's DSL statements on a table, and the operation each runs.
+const EXPOSED: &[(&str, &str)] = &[
+    ("insert", "insert"),
+    ("insertAndGetId", "insert"),
+    ("insertIgnore", "insert"),
+    ("insertIgnoreAndGetId", "insert"),
+    ("insertReturning", "insert"),
+    ("batchInsert", "insert"),
+    ("upsert", "upsert"),
+    ("upsertReturning", "upsert"),
+    ("batchUpsert", "upsert"),
+    ("replace", "upsert"),
+    ("batchReplace", "upsert"),
+    ("update", "update"),
+    ("updateReturning", "update"),
+    ("deleteWhere", "delete"),
+    ("deleteIgnoreWhere", "delete"),
+    ("deleteAll", "delete"),
+    ("deleteReturning", "delete"),
+    ("selectAll", "select"),
+    ("select", "select"),
+    ("selectBatched", "select"),
+    ("selectAllBatched", "select"),
+];
 
 /// A request a `WebClient` or `RestClient` chain is building, by its method: what `.get()` returns.
 const SPEC: &str = "http-request:";
@@ -82,7 +120,11 @@ pub fn call(flow: &mut Flow<'_, '_>, expr: &Expr) {
     };
     match flow.typed(object) {
         Typed::Foreign(receiver) => foreign(flow, &receiver, name, arguments),
-        Typed::Own(owner) => persists(flow, owner, name),
+        Typed::Own(owner) => {
+            if !exposed(flow, owner, name) {
+                persists(flow, owner, name);
+            }
+        }
         Typed::Unknown => {}
     }
 }
@@ -142,6 +184,34 @@ fn persists(flow: &mut Flow<'_, '_>, owner: usize, name: &str) {
     if let Some(entity) = entity {
         write(flow, entity, name);
     }
+}
+
+/// An Exposed statement on a table object (`OrdersTable.update { … }`), recorded with its operation and table;
+/// whether the call was one.
+fn exposed(flow: &mut Flow<'_, '_>, owner: usize, name: &str) -> bool {
+    let Some((_, operation)) = EXPOSED.iter().find(|(method, _)| *method == name) else {
+        return false;
+    };
+    let Some(table) = exposed_table(flow.ix(), owner) else {
+        return false;
+    };
+    let member = flow.member.clone();
+    flow.builder.query(&member, "exposed", &format!("{operation} {table}"), vec![table]);
+    true
+}
+
+/// The table an Exposed table object stands for, when the type is one.
+fn exposed_table(index: &Index<'_>, owner: usize) -> Option<String> {
+    let ty = index.types[owner].ty;
+    let supertype = ty.supertypes.iter().find(|supertype| {
+        let written = base(&supertype.written);
+        supertype.base && EXPOSED_TABLES.contains(&written.rsplit('.').next().unwrap_or_default())
+    })?;
+    if let Some(Expr::Text(name)) = supertype.arguments.first() {
+        return Some(name.clone());
+    }
+    let own = ty.name.strip_suffix("Table").filter(|name| !name.is_empty()).unwrap_or(&ty.name);
+    Some(own.to_owned())
 }
 
 fn write(flow: &mut Flow<'_, '_>, entity: usize, operation: &str) {

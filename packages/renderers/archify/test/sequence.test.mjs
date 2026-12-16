@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildSequenceModel, entriesThrough, fitParticipants, sequenceDiagram} from '../node_modules/.cache/test/sequence.js'
+import {buildSequenceModel, entriesThrough, fitParticipants, sequenceDiagram, shownDetail} from '../node_modules/.cache/test/sequence.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -71,6 +71,12 @@ test('a gRPC method a server serves is an entry, after web actions, with its RPC
       ['ngOnInit', 'ui', 'ngOnInit'],
     ],
   )
+})
+
+test("an entry's detail is left out beside a name that already says it", () => {
+  assert.equal(shownDetail({label: 'GET /api/v1/orders/{id}', detail: 'GET api/v1/orders/{id}'}), undefined)
+  assert.equal(shownDetail({label: 'Login', detail: 'POST api/auth/login'}), 'POST api/auth/login')
+  assert.equal(shownDetail({label: 'ngOnInit', detail: undefined}), undefined)
 })
 
 test('a flow draws its calls between types in order, through implementations, with repeats folded', () => {

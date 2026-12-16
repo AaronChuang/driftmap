@@ -6,7 +6,7 @@ import {byImpact, type Impact} from './entry-changes.js'
 import {groupBy, GroupTree, type TreeGroup, type TreeItems} from './group-tree.js'
 import {ListHeading} from './list-heading.js'
 import {Name} from './name.js'
-import type {Entry, EntryKind} from './sequence.js'
+import {shownDetail, type Entry, type EntryKind} from './sequence.js'
 import {filtering, type Change, type ViewState} from './view-state.js'
 import {nounCount, t} from './words.js'
 
@@ -51,7 +51,7 @@ function changeWords(entry: Entry, impact: Impact | undefined): {text: string; c
 /** An entry's route or trigger, after what a comparison did to it, so two of one name tell apart. */
 function EntryRoute({entry, impact}: {entry: Entry; impact: Impact | undefined}) {
   const words = changeWords(entry, impact)
-  const text = [words?.text, entry.detail].filter(Boolean).join(' · ')
+  const text = [words?.text, shownDetail(entry)].filter(Boolean).join(' · ')
   if (!text) return null
   return (
     <span className="ad-entry-route" data-change={words?.change}>

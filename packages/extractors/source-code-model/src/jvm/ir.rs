@@ -29,6 +29,8 @@ pub struct Supertype {
     pub written: String,
     /// Whether it is the class extended rather than an interface implemented.
     pub base: bool,
+    /// The arguments its constructor is called with, where the declaration calls it (Kotlin's `: Table("orders")`).
+    pub arguments: Vec<Expr>,
 }
 
 pub struct Type {
