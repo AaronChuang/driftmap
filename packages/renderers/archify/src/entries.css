@@ -172,6 +172,13 @@
 .ad-entry-route[data-change] {
   color: var(--pk-change-strong);
 }
+/* An entry whose flow calls nothing beyond its own type: its sequence diagram would be empty. */
+.ad-entry-quiet {
+  flex: none;
+  margin-inline-start: var(--projections-space-1);
+  font-size: var(--projections-font-size-xs);
+  color: var(--muted);
+}
 /* A type nothing in the model refers to, dimmed with its tag, as in the diagrams. */
 .ad-entry-line[data-unused] {
   opacity: 0.55;

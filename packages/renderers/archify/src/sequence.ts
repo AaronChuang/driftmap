@@ -24,7 +24,7 @@ import {drawingLocale} from './words.js'
 
 export {fitParticipants} from './sequence-fit.js'
 export {buildSequenceModel, shownDetail, type Entry, type EntryKind, type SequenceModel} from './sequence-model.js'
-export {entriesThrough, reached} from './sequence-reach.js'
+export {callsNothing, entriesThrough, reached} from './sequence-reach.js'
 export {showsActors, type Reached, type Role, type Shows} from './sequence-roles.js'
 
 /** An Archify sequence diagram: what `renderSequence` reads. */

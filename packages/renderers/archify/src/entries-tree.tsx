@@ -72,16 +72,19 @@ interface Props {
   searching: boolean
   /** An entry whose way shows open without choosing it. */
   reveal?: string | null | undefined
+  /** The entries whose flow calls nothing beyond their own type, dimmed with a tag: their sequence diagram is empty. */
+  quiet?: ReadonlySet<string> | undefined
 }
 
-export function EntryTree({entries, impacts, chosen, comparing, choose, searching, reveal}: Props) {
+export function EntryTree({entries, impacts, chosen, comparing, choose, searching, reveal, quiet}: Props) {
   const items: TreeItems<Entry> = {
     key: entry => entry.id,
     changed: entry => entry.changed,
     row: entry => (
       <>
-        <span className="ad-entry-line">
+        <span className="ad-entry-line" data-unused={quiet?.has(entry.id) === true ? '' : undefined}>
           <Name text={entry.label} />
+          {quiet?.has(entry.id) === true ? <span className="ad-entry-quiet">{t('無呼叫', 'no calls')}</span> : null}
           {comparing && entry.changed ? (
             <span className="ad-tree-changed" data-change-hue="modified" aria-label={t('有變更', 'changed')}>
               ∼
@@ -123,6 +126,7 @@ export function EntryNav({
   direct,
   startedFrom,
   none,
+  quiet,
 }: {
   entries: readonly Entry[]
   /** How many entries the scope holds before the list's filters. */
@@ -141,6 +145,8 @@ export function EntryNav({
   startedFrom: ReactNode
   /** What the list says when it lists nothing. */
   none: string
+  /** The entries whose flow calls nothing beyond their own type. */
+  quiet?: ReadonlySet<string> | undefined
 }) {
   return (
     <nav className="ad-types ad-entry-nav" aria-label={t('入口', 'Entries')}>
@@ -176,6 +182,7 @@ export function EntryNav({
           comparing={comparing}
           choose={choose}
           searching={state.entries.query.trim() !== ''}
+          quiet={quiet}
         />
       ) : (
         <p className="ad-none">{none}</p>

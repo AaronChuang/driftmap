@@ -91,11 +91,14 @@ function TabButton({
   each,
   selected,
   count,
+  empty,
   setTab,
 }: {
   each: Shown
   selected: boolean
   count: Count | undefined
+  /** Whether the scope holds nothing for it to draw: it stays a tab, dimmed. */
+  empty: boolean
   setTab: (tab: Tab) => void
 }) {
   return (
@@ -106,7 +109,8 @@ function TabButton({
       // One tab stop, the tab shown; the arrows move between the tabs (onTabKey).
       tabIndex={selected ? 0 : -1}
       data-tab={each.tab}
-      title={each.detail}
+      data-empty={empty ? '' : undefined}
+      title={empty ? `${each.detail}\n${t('這個範圍沒有可畫的內容', 'Nothing in this scope to draw')}` : each.detail}
       // Its name says what its numbers count, which the numbers alone don't.
       aria-label={tabName(each.label, each.tab, count)}
       onClick={() => setTab(each.tab)}
@@ -201,8 +205,10 @@ export function DiagramNav({
   const views = shown.filter(each => entryViews.has(each.tab))
   const before = shown.filter(each => !entryViews.has(each.tab) && shown.indexOf(each) < shown.indexOf(views[0] ?? each))
   const after = shown.filter(each => !entryViews.has(each.tab) && !before.includes(each))
+  // A cycle count of none is a finding, not an empty tab.
+  const emptyOf = (each: Shown) => each.tab !== 'analysis' && counts[entryViews.has(each.tab) ? 'sequence' : each.tab]?.total === 0
   const button = (each: Shown, count: Count | undefined) => (
-    <TabButton key={each.tab} each={each} selected={tab === each.tab} count={count} setTab={setTab} />
+    <TabButton key={each.tab} each={each} selected={tab === each.tab} count={count} empty={emptyOf(each)} setTab={setTab} />
   )
   return (
     <div

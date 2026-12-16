@@ -88,18 +88,22 @@ export function renderArchitectureDiagram(
 
 /**
  * Lays out and draws the ERD `make` builds with Archify's ERD renderer, made to fit (`fitErd`): with the diagram drawn,
- * whose cards name its tables.
+ * whose cards name its tables, and how many lines were left out.
  */
-export function renderErdDiagram(make: (expanded: ReadonlySet<string>) => DrawnErd): {rendered: Rendered; drawn: DrawnErd | undefined} {
+export function renderErdDiagram(make: (expanded: ReadonlySet<string>) => DrawnErd): {
+  rendered: Rendered
+  drawn: DrawnErd | undefined
+  omitted: number
+} {
   try {
     const fitted = fitErd(make, diagram => {
       const compiled = compileErd(diagram, {template: '', discoverFixes: false})
       compiled.validate()
       return compiled.renderSvg()
     })
-    return {rendered: sized(fitted.svg), drawn: fitted.drawn}
+    return {rendered: sized(fitted.svg), drawn: fitted.drawn, omitted: fitted.omitted}
   } catch (error) {
-    return {rendered: problemsOf(error), drawn: undefined}
+    return {rendered: problemsOf(error), drawn: undefined, omitted: 0}
   }
 }
 

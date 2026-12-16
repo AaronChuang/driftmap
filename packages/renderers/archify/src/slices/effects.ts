@@ -2,6 +2,9 @@ import {rank} from './flow.js'
 import type {Graph} from './graph.js'
 import type {Slice} from './slices.js'
 
+/** The APIs whose statements an ORM builds from code, known by their operation and table rather than their text. */
+const BUILT = new Set(['exposed', 'sqlalchemy', 'gorm'])
+
 /** What a slice does to one table: the columns it writes, the EF operations on it and raw statements naming it. */
 export interface TableEffect {
   table: string
@@ -25,8 +28,11 @@ export interface External {
 
 export interface Effects {
   tables: TableEffect[]
-  /** `candidate`: one of the texts the member it is read from is set to, so the statement may be another of them. */
-  statements: {id: string; label: string; tables: string[]; by: string; status: string; candidate: boolean}[]
+  /**
+   * Statements it runs: raw SQL, by the tables it names, or one an ORM builds (`built`), by its operation and table.
+   * `candidate`: one of the texts the member it is read from is set to, so the statement may be another of them.
+   */
+  statements: {id: string; label: string; tables: string[]; by: string; status: string; candidate: boolean; built: boolean}[]
   externals: External[]
 }
 
@@ -81,6 +87,7 @@ export function effects(graph: Graph, slice: Slice): Effects {
           by: member,
           status: node.status,
           candidate: node.data.candidate === true,
+          built: typeof node.data.api === 'string' && BUILT.has(node.data.api),
         })
       } else if (edge.kind === 'contacts') {
         const node = graph.nodes.get(edge.to)

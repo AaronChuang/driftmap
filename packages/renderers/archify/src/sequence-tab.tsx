@@ -12,7 +12,7 @@ import {DiagramPane} from './pane.js'
 import {ParticipantFilter} from './participant-filter.js'
 import {namespaceKey} from './analysis-links.js'
 import {relativeNamespace} from './architecture-scope.js'
-import {alwaysDrawn, reached, sequenceDiagram, showsActors, type Entry, type Reached, type Role} from './sequence.js'
+import {alwaysDrawn, callsNothing, reached, sequenceDiagram, showsActors, type Entry, type Reached, type Role} from './sequence.js'
 import type {Models} from './view-models.js'
 import {Notes, type PaneCommon} from './view-shared.js'
 import {filtered, showingClass, type Change, type ViewState} from './view-state.js'
@@ -75,6 +75,7 @@ export function useSequenceTab(
           changed: flows.byId.get(entry)?.status !== 'unchanged',
         }
       : undefined
+  const quiet = useMemo(() => new Set(scoped.filter(each => callsNothing(flows, each.id)).map(each => each.id)), [flows, scoped])
   const {tab, overrides} = state
   const drawn = useMemo(() => {
     if (tab !== 'sequence' || !entry) return undefined
@@ -95,6 +96,7 @@ export function useSequenceTab(
     drawn,
     impacts,
     direct,
+    quiet,
   }
 }
 
@@ -200,6 +202,7 @@ export function EntryList({
       impacts={tab.impacts}
       direct={tab.direct}
       startedFrom={startedFrom}
+      quiet={tab.quiet}
       none={noEntries(tab.scoped.length > 0, tab.tableWriters, noneWords(tab.any))}
     />
   )

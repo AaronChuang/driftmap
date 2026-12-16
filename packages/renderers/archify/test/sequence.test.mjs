@@ -1,6 +1,13 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {buildSequenceModel, entriesThrough, fitParticipants, sequenceDiagram, shownDetail} from '../node_modules/.cache/test/sequence.js'
+import {
+  buildSequenceModel,
+  callsNothing,
+  entriesThrough,
+  fitParticipants,
+  sequenceDiagram,
+  shownDetail,
+} from '../node_modules/.cache/test/sequence.js'
 
 const row = (id, kind, label, data = {}, status = 'unchanged', ends = {}) => ({id, kind, label, data, status, ...ends})
 const link = (id, kind, from, to, data = {}, status = 'unchanged') => row(id, kind, '', data, status, {from, to})
@@ -207,4 +214,10 @@ test('an entry passes through every type its flow reaches, through requests and 
   assert.deepEqual(names('IStore'), ['Login', 'ngOnInit'])
   assert.deepEqual(names('Page'), ['ngOnInit'])
   assert.deepEqual(names('Lonely'), ['ExecuteAsync'])
+})
+
+test('an entry whose flow stays in its own type calls nothing', () => {
+  const model = buildSequenceModel(entities, relationships, true)
+  assert.equal(callsNothing(model, 'lonely.run'), true)
+  assert.equal(callsNothing(model, 'ctl.login'), false, 'it calls a store, an outside service and the database')
 })

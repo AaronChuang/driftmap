@@ -22,7 +22,7 @@ export function EffectsColumn({
       ))}
       {written.statements.length ? (
         <div className="fs-table">
-          <p className="fs-table-name">{t('原生 SQL', 'Raw SQL')}</p>
+          <p className="fs-table-name">{t('SQL 陳述式', 'SQL statements')}</p>
           <ul className="fs-list">
             {written.statements.map(statement => (
               <li
@@ -33,7 +33,7 @@ export function EffectsColumn({
                 data-mark={mark(statement.id)}
               >
                 <span className="fs-name" title={statement.label}>
-                  {statement.tables.length ? statement.tables.join(t('、', ', ')) : t('（表名未知）', '(table unknown)')}
+                  {statementName(statement)}
                 </span>
                 {statement.candidate ? <span className="fs-via">{t('其中之一', 'one of these')}</span> : null}
                 <Badge status={statement.status} />
@@ -138,4 +138,10 @@ function TableCard({table, mark, name}: {table: TableEffect; mark: (id: string) 
       </ul>
     </div>
   )
+}
+
+/** A statement as the list names it: an ORM's by its operation and table (`update orders`), raw SQL by its tables. */
+function statementName(statement: Effects['statements'][number]): string {
+  if (statement.built) return statement.label
+  return statement.tables.length ? statement.tables.join(t('、', ', ')) : t('（表名未知）', '(table unknown)')
 }

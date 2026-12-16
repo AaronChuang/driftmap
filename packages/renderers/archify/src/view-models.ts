@@ -32,7 +32,7 @@ export function useModels(model: RendererProps<typeof accepts>['model'], compari
     return comparing ? {...built, entries: pairEntries(built.entries)} : built
   }, [rows, comparing])
   const database = useMemo(() => buildDatabaseModel(rows.entities, rows.relationships), [rows])
-  const movements = useMemo(() => movementsOf(rows.relationships), [rows])
+  const movements = useMemo(() => movementsOf(rows.relationships, rows.entities), [rows])
   const structure = useMemo(() => buildArchitectureModel(rows.entities, rows.relationships), [rows])
   const labelOf = useMemo(() => new Map(rows.entities.map(row => [row.id, row.label])), [rows])
   return useMemo(() => ({code, flows, database, movements, structure, labelOf}), [code, flows, database, movements, structure, labelOf])

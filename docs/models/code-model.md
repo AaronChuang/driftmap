@@ -134,7 +134,10 @@ dependency-injection containers into one extraction:
 
 - `table`, `column` and `relation` from the database model, and `maps` (property
   → column) from the ORM's mapping; a primary key's columns carry
-  `data.primaryKey`, since the key itself doesn't join;
+  `data.primaryKey`, since the key itself doesn't join. Where no ORM's model
+  describes the database, the tables a repository's SQL migrations build
+  (Flyway's `V1__…sql`, `*.up.sql`, a `migrations` folder's scripts,
+  `schema.sql`) stand for it, one schema per folder;
 - `resolves` (interface type → implementation type, `lifetime`, `application`)
   from the container, and `dispatches` (interface member → implementing member),
   so a flow follows a call through an interface;

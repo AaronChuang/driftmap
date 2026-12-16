@@ -98,6 +98,28 @@ test('the overview shows key columns and changed ones, and a crowded table in fu
   assert.equal(drawn.diagram.entities.find(each => each.label === 'Checkins').attributes.length, 4, 'the crowded table shows every column')
 })
 
+test('a line routed through another table is left out, and a table’s key to itself is drawn as no line', () => {
+  const selfReferring = [
+    ...relationships,
+    link('f2', 'relation', 'Checkins', 'Checkins', {columns: ['InviteId'], principalColumns: ['Id']}),
+  ]
+  const database = buildDatabaseModel(entities, selfReferring)
+  assert.equal(erdDiagram(database, null).diagram.relationships.length, 1, 'only the key to another table is a line')
+  let calls = 0
+  const fitted = fitErd(
+    expanded => erdDiagram(database, null, {expanded}),
+    diagram => {
+      if (calls++ === 0) {
+        const message = `[clean-flow/edge-through-node] erd relationships[0] id "${diagram.relationships[0].id}" crosses entity "t9"`
+        throw Object.assign(new Error('blocked'), {archifyDiagnostics: [{code: 'layout/constraint', message}]})
+      }
+      return '<svg/>'
+    },
+  )
+  assert.equal(fitted.omitted, 1)
+  assert.equal(fitted.drawn.diagram.relationships.length, 0)
+})
+
 test('an entry’s data flow runs from its sources through entities into the columns they map to', () => {
   const flows = buildSequenceModel(entities, relationships, true)
   const database = buildDatabaseModel(entities, relationships)
@@ -130,6 +152,31 @@ test('an entry’s data flow runs from its sources through entities into the col
   // A table is written by the entries that write any of its columns or persist an entity mapped to it.
   assert.deepEqual(entriesWritingTable(flows, database, movements, 'Checkins'), ['ctl.create'])
   assert.deepEqual(entriesWritingTable(flows, database, movements, 'Invites'), [])
+})
+
+test('an entry writes a table a statement it runs writes, by the table’s name, and not one it only reads', () => {
+  const withSql = [
+    ...entities,
+    row('Repo', 'type', 'InviteRepository', {project: 'Web.csproj'}),
+    row('repo.add', 'member', 'Add', {memberKind: 'method'}),
+    row('repo.find', 'member', 'Find', {memberKind: 'method'}),
+    row('repo.add:sql:1', 'sql', 'insert invites', {api: 'exposed', text: null, tables: ['invites']}),
+    row('repo.find:sql:1', 'sql', 'select checkins', {api: 'exposed', text: null, tables: ['checkins']}),
+  ]
+  const linked = [
+    ...relationships,
+    link('c20', 'contains', 'Repo', 'repo.add'),
+    link('c21', 'contains', 'Repo', 'repo.find'),
+    link('k20', 'calls', 'ctl.create', 'repo.add', {order: 1}),
+    link('k21', 'calls', 'ctl.create', 'repo.find', {order: 2}),
+    link('r20', 'runs', 'repo.add', 'repo.add:sql:1'),
+    link('r21', 'runs', 'repo.find', 'repo.find:sql:1'),
+  ]
+  const flows = buildSequenceModel(withSql, linked, false)
+  const database = buildDatabaseModel(withSql, linked)
+  const movements = movementsOf(linked, withSql)
+  assert.deepEqual(entriesWritingTable(flows, database, movements, 'Invites'), ['ctl.create'])
+  assert.deepEqual(movements.get('repo.find'), undefined, 'a select writes nothing')
 })
 
 test('a data flow that doesn’t fit tries shorter labels, then leaves out what Archify reports', () => {

@@ -55,3 +55,9 @@ export function entriesThrough(model: SequenceModel, depth = sequenceDepth): Map
   }
   return through
 }
+
+/** Whether nothing the entry's flow reaches lies outside its own type: no other type, outside service or table. */
+export function callsNothing(model: SequenceModel, entry: string): boolean {
+  const owner = model.owner.get(entry)
+  return [...reached(model, entry).members].every(member => model.owner.get(member) === owner)
+}

@@ -153,6 +153,10 @@ export function ErdPane({tab, go, cards}: {tab: ErdTab; go: (change: Change) => 
   const drawn = tab.drawn
   if (!drawn) return tab.tables.length ? null : <div className="ad-empty">{t('這個範圍沒有資料表。', 'This scope has no tables.')}</div>
   const rest = drawn.drawn?.rest ?? 0
+  const notes = [
+    rest ? t(`另有 ${rest} 張相關的表沒有畫出`, `${rest} related tables not drawn`) : '',
+    drawn.omitted ? t(`省略 ${drawn.omitted} 條穿過其他表的線`, `${drawn.omitted} lines through other tables left out`) : '',
+  ].filter(Boolean)
   return (
     <DiagramPane
       // A table's neighbourhood is read at a legible size, centred on it; every table at once is an overview, whole.
@@ -164,7 +168,7 @@ export function ErdPane({tab, go, cards}: {tab: ErdTab; go: (change: Change) => 
       mark={cards.mark(tab.tableOf)}
       onPick={cards.pick(tab.tableOf)}
       nameOf={cards.names(tab.tableOf)}
-      controls={rest ? <span className="ad-note">{t(`另有 ${rest} 張相關的表沒有畫出`, `${rest} related tables not drawn`)}</span> : null}
+      controls={notes.length ? <span className="ad-note">{notes.join(t('，', '; '))}</span> : null}
       hint={t(
         '點資料表可以看它的欄位、寫入它的入口，或以它為中心',
         'Click a table to see its columns and the entries that write it, or to center on it',

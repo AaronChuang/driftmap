@@ -60,7 +60,8 @@ export function erdDiagram(
   const {placed, rest} = table ? aroundFocus(model, table, comparing) : {placed: overview(model), rest: 0}
   const slugOf = new Map(placed.map(({table: each}, index) => [each.id, `t${index}`]))
   const slug = (id: string) => slugOf.get(id) ?? id
-  const drawn = model.relations.filter(relation => slugOf.has(relation.from) && slugOf.has(relation.to))
+  // A table's foreign key to itself is no line between two cards; its column shows it.
+  const drawn = model.relations.filter(relation => relation.from !== relation.to && slugOf.has(relation.from) && slugOf.has(relation.to))
   const {references, referenced} = foreignKeys(drawn, slug)
   const context = {references, referenced, compact: !table, expanded, comparing}
   const diagram: ErdDiagram = {

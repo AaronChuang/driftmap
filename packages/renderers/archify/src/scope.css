@@ -164,6 +164,10 @@
 .ad-nav button:hover {
   background: var(--hover);
 }
+/* A tab the scope holds nothing for, still reachable. */
+.ad-nav button[data-empty] {
+  opacity: 0.5;
+}
 .ad-nav button[aria-selected='true'] {
   background: var(--accent-soft);
   border-color: var(--accent);

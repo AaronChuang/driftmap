@@ -14,6 +14,7 @@ mod dotnet;
 mod finish;
 mod grpc;
 mod java;
+mod migrations;
 mod parts;
 mod requests;
 mod typescript;
@@ -82,6 +83,7 @@ pub fn relevance(_inputs: &Value) -> Vec<String> {
             "**/*.yaml",
             "**/Dockerfile*",
             "**/*.proto",
+            "**/*.sql",
         ],
     )
 }
@@ -146,9 +148,13 @@ pub fn join(cx: &Context, inputs: &Value) -> Result<Value> {
     }
     let services = deployment::add(cx, &mut model);
     let rpc_calls = grpc::add(cx, &mut model);
+    let migrated = migrations::add(cx, &mut model);
     let mut extraction = model.finish(parts);
     if services > 0 {
         extraction["metadata"]["services"] = json!(services);
+    }
+    if migrated > 0 {
+        extraction["metadata"]["migratedTables"] = json!(migrated);
     }
     if rpc_calls > 0 {
         extraction["metadata"]["rpcCalls"] = json!(rpc_calls);

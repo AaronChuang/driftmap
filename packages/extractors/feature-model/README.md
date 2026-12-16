@@ -77,6 +77,15 @@ lifecycle hooks).
   configuration, so only the end of the address is compared, and a relative
   address (`api/x`) may match the end of a longer route; see the
   [code model](../../../docs/models/code-model.md#requests-between-languages).
+- SQL migrations: where no ORM's model describes the database, the tables,
+  columns, primary keys and foreign keys a repository's migrations build join as
+  its schema, one per folder (`data.context`): Flyway's versioned scripts
+  (`V1__init.sql`, applied by version), `*.up.sql`, the `.sql` files of a
+  `migration` or `migrations` folder, and `schema.sql`, outside installed
+  packages, build output and tests. `CREATE TABLE`, `ALTER TABLE` (columns,
+  constraints, renames, types, nullability) and `DROP TABLE` are applied in
+  order; partitions, views, indexes, functions and data are passed over.
+  `metadata.migratedTables` counts the tables.
 - gRPC: the services and RPCs the repository's `.proto` files declare link each
   member calling an RPC through a client of its service to the methods serving
   it (`requests`, through an `external` of category `grpc`), in Python, Kotlin,
