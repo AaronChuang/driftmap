@@ -92,6 +92,7 @@ impl<'s> Reader<'s> {
                     .map(|t| self.text(t).to_owned());
                 // `val rest = RestTemplate()`: a property without a declared type has its constructor call's.
                 let type_text = declared
+                    .or_else(|| self.injected(node))
                     .or_else(|| match &initializer {
                         Some(Expr::Call { receiver: None, name, .. }) if name.starts_with(char::is_uppercase) => Some(name.clone()),
                         _ => None,
@@ -119,6 +120,29 @@ impl<'s> Reader<'s> {
     }
 
     /// A property's code: its initializer, delegate, and accessors' bodies.
+    /// The type a Koin delegate gives a property it declares no type for: `by inject<OrderService>()`,
+    /// `by lazy { get<OrderService>() }`.
+    pub(super) fn injected(&self, node: Node<'_>) -> Option<String> {
+        let delegate = self.text(child_of_kind(node, "property_delegate")?);
+        ["inject<", "get<"].iter().find_map(|marker| {
+            let rest = &delegate[delegate.find(marker)? + marker.len()..];
+            let mut depth = 1usize;
+            for (at, character) in rest.char_indices() {
+                match character {
+                    '<' => depth += 1,
+                    '>' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            return Some(rest[..at].trim().to_owned()).filter(|written| !written.is_empty());
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            None
+        })
+    }
+
     pub(super) fn property_initializer(&self, node: Node<'_>) -> Option<Expr> {
         let code: Vec<Expr> = named(node)
             .into_iter()

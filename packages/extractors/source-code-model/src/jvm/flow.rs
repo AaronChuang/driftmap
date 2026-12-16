@@ -98,7 +98,7 @@ impl<'i, 'a> Flow<'i, 'a> {
                 }
                 self.locals.insert(name.clone(), typed);
             }
-            Expr::Lambda(parameters, _) => {
+            Expr::Lambda(parameters, _, _) => {
                 for parameter in parameters {
                     self.locals.insert(parameter.clone(), Typed::Unknown);
                 }

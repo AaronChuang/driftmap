@@ -85,6 +85,13 @@ pub struct Method {
     pub signature: String,
 }
 
+/// Where a piece of code is, and the digest of its text.
+#[derive(Clone, Debug)]
+pub struct Code {
+    pub span: Span,
+    pub hash: String,
+}
+
 /// An expression or statement, as far as the model reads it.
 #[derive(Clone, Debug)]
 pub enum Expr {
@@ -119,7 +126,9 @@ pub enum Expr {
         type_text: Option<String>,
         initializer: Option<Box<Expr>>,
     },
-    Lambda(Vec<String>, Vec<Expr>),
+    /// A lambda's parameters and body, and where its code is when the language records it (Kotlin's: a Ktor handler
+    /// is one).
+    Lambda(Vec<String>, Vec<Expr>, Option<Code>),
     /// A local or anonymous class: its own type, not part of the code around it.
     Declaration,
     /// Anything else: its text, for an unknown part of an address, and what it holds.
@@ -134,7 +143,7 @@ impl Expr {
             Expr::Call { receiver, arguments, .. } => receiver.iter().map(|r| &**r).chain(arguments).collect(),
             Expr::New(_, arguments) => arguments.iter().collect(),
             Expr::Reference(receiver, _) => receiver.iter().map(|r| &**r).collect(),
-            Expr::Concat(parts) | Expr::Lambda(_, parts) | Expr::Other(_, parts) => parts.iter().collect(),
+            Expr::Concat(parts) | Expr::Lambda(_, parts, _) | Expr::Other(_, parts) => parts.iter().collect(),
             Expr::Assign(left, right) => vec![left, right],
             Expr::Local { initializer, .. } => initializer.iter().map(|i| &**i).collect(),
             _ => Vec::new(),

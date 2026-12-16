@@ -7,13 +7,14 @@ mod effects;
 mod flow;
 mod index;
 pub mod ir;
+mod ktor;
 pub mod spring;
 mod text;
 
 use anyhow::Result;
 
 use crate::Source;
-use crate::model::Builder;
+use crate::model::{Builder, Entry};
 use index::Index;
 use ir::{Expr, File};
 
@@ -31,8 +32,18 @@ pub fn model(sources: &[Source], builder: &mut Builder) -> Result<()> {
         };
         files.push(file);
     }
+    ktor::mount(&mut files);
     let index = Index::new(&files);
     declare::all(&index, builder);
+    for info in &index.types {
+        for method in &info.ty.methods {
+            if let Some((verb, route)) = ktor::route_of(&method.name)
+                && let Some(data) = builder.data_mut(&index::method_id(&info.qualified, method))
+            {
+                Entry::http(route.to_owned(), Some(verb.to_owned())).mark(data);
+            }
+        }
+    }
     flow::all(&index, builder);
     Ok(())
 }

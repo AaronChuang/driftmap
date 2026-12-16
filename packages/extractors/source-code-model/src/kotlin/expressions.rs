@@ -94,7 +94,8 @@ impl<'s> Reader<'s> {
                         type_text: named(declaration)
                             .into_iter()
                             .find(|n| is_type(*n))
-                            .map(|t| self.text(t).to_owned()),
+                            .map(|t| self.text(t).to_owned())
+                            .or_else(|| self.injected(node).filter(|_| one)),
                         initializer: if one { initializer.clone() } else { None },
                     })
                     .collect::<Vec<_>>();
@@ -144,7 +145,11 @@ impl<'s> Reader<'s> {
                     .filter(|n| n.kind() != "lambda_parameters")
                     .map(|n| self.expr(n))
                     .collect();
-                Expr::Lambda(parameters, body)
+                let code = Code {
+                    span: span(node),
+                    hash: digest(&dedented(node, self.source)),
+                };
+                Expr::Lambda(parameters, body, Some(code))
             }
             "number_literal" | "float_literal" | "character_literal" | "true" | "false" | "null" => {
                 Expr::Constant(self.text(node).to_owned())
@@ -165,6 +170,23 @@ impl<'s> Reader<'s> {
             }
         }
         match callee.kind() {
+            // `get("/p") { … }`: the grammar reads a trailing lambda after arguments as a call of the call before it;
+            // the lambda is that call's last argument.
+            "call_expression" if !arguments.is_empty() => match self.call(*callee) {
+                Expr::Call {
+                    receiver,
+                    name,
+                    arguments: mut leading,
+                } => {
+                    leading.extend(arguments);
+                    Expr::Call {
+                        receiver,
+                        name,
+                        arguments: leading,
+                    }
+                }
+                inner => Expr::Other(self.text(node).to_owned(), std::iter::once(inner).chain(arguments).collect()),
+            },
             "identifier" => Expr::Call {
                 receiver: None,
                 name: self.text(*callee).to_owned(),

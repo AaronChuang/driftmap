@@ -114,6 +114,7 @@ impl<'s> Reader<'s> {
                 Expr::Lambda(
                     parameters,
                     node.child_by_field_name("body").map(|b| vec![self.expr(b)]).unwrap_or_default(),
+                    None,
                 )
             }
             "decimal_integer_literal"

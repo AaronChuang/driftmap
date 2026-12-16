@@ -115,3 +115,57 @@ fn spring_actions_requests_statements_and_writes_are_read_from_kotlin() {
         "jvm:T:shop.domain.Order"
     ));
 }
+
+fn ktor() -> Value {
+    let root = fixtures().join("kotlin-ktor");
+    let files = repository_files(&root).unwrap();
+    let definition = json!({"id": "code", "extractor": "source-code-model", "inputs": {"language": "kotlin"}});
+    testing::extract(&testing::context(&root, definition).with_files(files), collect).unwrap()
+}
+
+/// The members the fixture's `app` package has, for a failure to name what was read instead.
+fn members_of_app(extraction: &Value) -> Vec<&str> {
+    extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .filter(|id| id.starts_with("jvm:M:app."))
+        .collect()
+}
+
+#[test]
+fn ktor_handlers_are_web_actions_at_their_full_paths_calling_what_their_functions_inject() {
+    let ktor = ktor();
+    assert!(
+        members_of_app(&ktor).iter().any(|id| id.contains("GET /api/v1/sessions")),
+        "members read: {:#?}",
+        members_of_app(&ktor)
+    );
+    let messages = "jvm:M:app.MessageRoutesKt.GET /api/v1/sessions/{sessionId}/messages()";
+    let get = &entity(&ktor, messages)["data"];
+    assert_eq!(
+        (get["entry"].as_str(), get["route"].as_str(), get["httpMethod"].as_str()),
+        (Some("http"), Some("api/v1/sessions/{sessionId}/messages"), Some("GET"))
+    );
+    assert!(get["sourceHash"].is_string(), "a handler's code is its own");
+    assert!(linked(
+        &ktor,
+        "calls",
+        messages,
+        "jvm:M:app.MessageRepository.findBySession(String)"
+    ));
+    let delete = "jvm:M:app.MessageRoutesKt.DELETE /api/v1/messages()";
+    assert_eq!(entity(&ktor, delete)["data"]["route"], "api/v1/messages");
+    assert!(linked(&ktor, "calls", delete, "jvm:M:app.MessageRepository.deleteAll()"));
+    assert_eq!(entity(&ktor, "jvm:M:app.RoutingKt.GET /health()")["data"]["route"], "health");
+    assert!(
+        !linked(
+            &ktor,
+            "calls",
+            "jvm:M:app.MessageRoutesKt.messageRoutes(Route)",
+            "jvm:M:app.MessageRepository.deleteAll()"
+        ),
+        "the function registering a handler doesn't run its code"
+    );
+}

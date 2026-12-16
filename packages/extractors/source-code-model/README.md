@@ -32,8 +32,9 @@ properties are members of its facade class (`OrdersKt`), a companion object's
 members are its class's static members, an `object` is a type, a data class is a
 `record`, a primary constructor's `val` and `var` parameters are properties, and
 an `init` block runs with the primary constructor. A property without a declared
-type takes its constructor call's (`val rest = RestTemplate()`), and a call
-named for a type is a constructor call.
+type takes its constructor call's (`val rest = RestTemplate()`) or the type a
+Koin delegate names (`by inject<OrderService>()`), and a call named for a type
+is a constructor call.
 
 - `type` entities for classes, interfaces, enums, records and annotation types,
   with nested types inside their outer type; `member` entities for fields, enum
@@ -53,6 +54,15 @@ named for a type is a constructor call.
   is an `http` entry with its `route` (the class's `@RequestMapping` prefix and
   its own path, constants read) and `httpMethod`; `@Scheduled` and message
   listener methods are `background` entries.
+- Ktor (files importing `io.ktor.server…`): each handler the routing DSL
+  registers (`get("/orders/{id}") { … }`) is a method of its own, named for its
+  HTTP method and full path (`jvm:M:app.OrderRoutesKt.GET /api/orders/{id}()`),
+  an `http` entry with its `route` and `httpMethod`. The path joins the
+  `route("/…")` blocks around it and the paths the own route functions it is in
+  are called at (`route("/api") { orderRoutes() }`), from the functions no
+  other route function calls. Its code is the handler's, after the parameters
+  and locals of the functions it is written in, so calls through them resolve;
+  those functions only register it.
 - Requests (`external`, `contacts`) through `RestTemplate`, `WebClient`,
   `RestClient` and `@FeignClient` interfaces; statements (`sql`, `runs`) through
   `@Query`, `JdbcTemplate`, `NamedParameterJdbcTemplate`, `JdbcClient`, JDBC's

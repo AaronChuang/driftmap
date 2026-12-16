@@ -8,7 +8,7 @@ use anyhow::{Result, anyhow};
 use tree_sitter::{Node, Parser};
 
 use crate::Source;
-use crate::jvm::ir::{Annotation, Expr, Field, File, Method, Parameter, Supertype, Type};
+use crate::jvm::ir::{Annotation, Code, Expr, Field, File, Method, Parameter, Supertype, Type};
 use crate::model::{dedented, digest};
 use crate::syntax::span;
 use crate::syntax::unescape;
