@@ -1845,6 +1845,17 @@ name = "projections-extractor-go-dependencies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-go-modules",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-go-modules"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
