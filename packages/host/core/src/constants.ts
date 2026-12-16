@@ -140,6 +140,20 @@ export const connectorGutter = 8
 /** How many of a renderer's latest error messages a pane keeps for its report. */
 export const keptRendererErrors = 5
 
+/**
+ * How many of the host's frames a revealed renderer frame is shown under its pane's loading status before the status
+ * leaves (`paneLifecycle`'s `presenting`). A browser doesn't render a frame while it's transparent, so a renderer's
+ * paint acknowledgement then says nothing was drawn; shown, the frame is rendered in the next frame and presented in the
+ * one after.
+ */
+export const revealPresentFrames = 2
+
+/**
+ * How long, ms, a revealed frame waits for those frames before its status leaves anyway: a safety net for a page that
+ * runs no frames while it's visible. (A hidden page doesn't wait.) Long, since a busy page's frames can be slow.
+ */
+export const revealPresentFallbackMs = 5000
+
 // playback.ts
 
 /** How long animated playback holds at each comparison step end, at 1× speed. */
