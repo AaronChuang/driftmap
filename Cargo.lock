@@ -2253,7 +2253,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-scip-file-references"
+name = "projections-extractor-scip"
 version = "0.7.0"
 dependencies = [
  "anyhow",
@@ -2261,6 +2261,20 @@ dependencies = [
  "protobuf",
  "scip",
  "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-scip-file-references"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-scip",
+ "projections-extractor-sdk",
+ "protobuf",
+ "scip",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
