@@ -105,8 +105,11 @@ callback (`subscribe(this.load)`) is called from where it is passed.
   template). `data.triggers` lists what calls it: `(click) <button> Save`,
   `ngOnInit`; a control's trigger ends with the words a person sees on it, its
   own text (a quoted interpolation's string kept, a computed one left out) or
-  else its `aria-label`, `title`, `label`, `placeholder`, `alt` or `value`.
-  Templates are read as text, for their binding syntax only.
+  else its `aria-label`, `title`, `label`, `placeholder`, `alt` or `value`,
+  static or bound to a quoted string (`:aria-label="t('chat.send')"` shows
+  `chat.send`). Templates are read as text, for their binding syntax only; a Pug
+  template (a Vue `<template lang="pug">`, an Angular `templateUrl` ending in
+  `.pug`) is read as the HTML its tags render, its code never run.
 
 ## Pages
 

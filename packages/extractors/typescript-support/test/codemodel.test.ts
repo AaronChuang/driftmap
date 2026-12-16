@@ -338,6 +338,45 @@ onMounted(async () => {
   assert.deepEqual([evidence?.source, evidence?.location?.line], ['src/components/ArticlePreview.vue', 8])
 })
 
+test('a Vue component written in Pug binds its events and renders its children as one in HTML does', async t => {
+  const {entity, edge} = await modelOf(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler'},
+        include: ['src/**/*'],
+      }),
+      'src/api.ts': `export async function send(text: string): Promise<void> { await fetch('/api/messages', {method: 'POST', body: text}) }\n`,
+      'src/Icon.vue': `<template lang="pug">\nsvg(:width="size")\n</template>\n<script setup lang="ts">\nconst size = 14\n</script>\n`,
+      'src/Composer.vue': `<template lang="pug">
+.composer
+  //- button(@click="never") Never
+  button.send(
+    type="button"
+    :aria-label="t('chat.send')"
+    @click="submit"
+  )
+    Icon
+</template>
+
+<script setup lang="ts">
+import {send} from './api'
+import Icon from './Icon.vue'
+declare function t(key: string): string
+async function submit() {
+  await send('hi')
+}
+</script>
+`,
+    },
+    'tsconfig.json',
+  )
+  const composer = 'ts:M:src/Composer.vue'
+  assert.deepEqual(entity(`${composer}#submit`)?.data?.triggers, ['(@click) <button> chat.send'])
+  assert.ok(edge('calls', `${composer}#submit`, 'ts:M:src/api.ts#send'))
+  assert.ok(edge('calls', `${composer}#setup`, 'ts:M:src/Icon.vue#setup'), 'a tag in Pug renders the component it names')
+})
+
 test('route tables give each component the paths it is shown at: nested, lazy and in another file', async t => {
   const {entity} = await modelOf(
     t,

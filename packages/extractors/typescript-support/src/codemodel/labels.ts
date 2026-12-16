@@ -11,7 +11,7 @@ export const NAMING = ['aria-label', 'title', 'label', 'placeholder', 'alt', 'va
  * closing tag, else its naming attributes.
  */
 export function controlLabel(following: string, element: string, attributes: string): string | undefined {
-  return shortened(innerWords(following, element)) ?? shortened(namingAttribute(attributes))
+  return shortened(innerWords(following, element)) ?? shortened(namingAttribute(attributes)) ?? shortened(boundNaming(attributes))
 }
 
 function innerWords(rest: string, element: string): string | undefined {
@@ -34,6 +34,20 @@ function namingAttribute(attributes: string): string | undefined {
     const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'iu').exec(attributes)
     const value = found?.[1] ?? found?.[2]
     if (value?.trim()) return value
+  }
+  return undefined
+}
+
+/**
+ * The quoted words a bound naming attribute shows, as an interpolation's are kept: `:aria-label="t('chat.send')"` in Vue
+ * or `[attr.aria-label]="'Send' | translate"` in Angular shows `chat.send` and `Send`.
+ */
+function boundNaming(attributes: string): string | undefined {
+  for (const name of NAMING) {
+    const found = new RegExp(`(?:^|\\s)(?::|v-bind:|\\[(?:attr\\.)?)${name}\\]?\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'iu').exec(attributes)
+    const expression = found?.[1] ?? found?.[2]
+    const shown = expression === undefined ? undefined : quoted(expression)
+    if (shown?.trim()) return shown
   }
   return undefined
 }

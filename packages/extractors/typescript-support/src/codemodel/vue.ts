@@ -3,6 +3,7 @@
 // bindings use. Vue's own compiler isn't loaded; this reads only the syntax of blocks, attributes, interpolations and tags.
 
 import {labelSearchLength} from '../constants.ts'
+import {pugHtml} from './pug.ts'
 
 /** A template without its HTML comments, which render nothing. */
 const withoutComments = (template: string) => template.replaceAll(/<!--[\s\S]*?-->/gu, '')
@@ -32,12 +33,13 @@ export function vueScript(text: string): string {
     .join('')
 }
 
-/** A component's template: its top-level `<template>` block's content. */
+/** A component's template: its top-level `<template>` block's content, as the HTML it renders when it is Pug. */
 export function vueTemplate(text: string): string {
   const start = /<template\b[^>]*>/iu.exec(text)
   const end = text.lastIndexOf('</template>')
   if (!start || end < 0) return ''
-  return text.slice(start.index + start[0].length, end)
+  const content = text.slice(start.index + start[0].length, end)
+  return /\blang\s*=\s*["']pug["']/iu.test(start[0]) ? pugHtml(content) : content
 }
 
 /**

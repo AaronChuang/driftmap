@@ -3,7 +3,8 @@ import {test} from 'node:test'
 import {controlLabel, triggerOf} from '../src/codemodel/labels.ts'
 import {joinPath, pathsOf, type Route} from '../src/codemodel/route-paths.ts'
 import {eventBindings} from '../src/codemodel/templates.ts'
-import {vueBindings} from '../src/codemodel/vue.ts'
+import {pugHtml} from '../src/codemodel/pug.ts'
+import {vueBindings, vueTags, vueTemplate} from '../src/codemodel/vue.ts'
 
 test("a control's label is its own words, quoted interpolations kept and computed ones left out, else a naming attribute", () => {
   const angular = `<button (click)="save()"><i class="icon"></i> {{ 'Save' | translate }} {{ count }}</button>
@@ -22,6 +23,50 @@ test("a control's label is its own words, quoted interpolations kept and compute
     ['刪除', '搜尋訂單', undefined],
   )
   assert.equal(controlLabel('never closed', 'b', ''), undefined)
+  const bound = `<button :aria-label="t('chat.send')" @click="send"><svg></svg></button><a [attr.title]="'Help' | translate" (click)="help()"></a>`
+  assert.deepEqual(
+    [...vueBindings(bound), ...eventBindings(bound)].map(binding => controlLabel(binding.following, binding.element, binding.attributes)),
+    ['chat.send', 'Help'],
+  )
+})
+
+test('a Pug template renders its tags, attributes, words and children as the HTML its bindings are read from', () => {
+  const component = `<template lang="pug">
+.composer
+  //- left out, with what it holds
+    button(@click="never") Never
+  textarea.input(
+    v-model="text"
+    :placeholder="t('chat.placeholder')",
+    @keydown="onKeydown"
+  )
+  button.send(type="button" :aria-label="t('chat.send')" @click="send")
+    ArrowUp(:size="14")
+  template(v-if="open")
+    ul
+      li: a(@click="pick") Pick #[strong {{ t('chat.one') }}]
+  p.
+    Words (not tags)
+  img(src="x.png")
+  | Done
+</template>`
+  const html = vueTemplate(component)
+  assert.deepEqual(
+    vueBindings(html).map(binding => [
+      binding.event,
+      binding.element,
+      controlLabel(binding.following, binding.element, binding.attributes),
+    ]),
+    [
+      ['keydown', 'textarea', 'chat.placeholder'],
+      ['click', 'button', 'chat.send'],
+      ['click', 'a', 'Pick chat.one'],
+    ],
+  )
+  assert.deepEqual(vueTags(html), ['div', 'textarea', 'button', 'ArrowUp', 'template', 'ul', 'li', 'a', 'strong', 'p', 'img'])
+  assert.match(html, /<p>\nWords \(not tags\)\n<\/p>/u)
+  assert.equal(pugHtml('#main.a.b(data-x="1") hi'), '<div class="a b" id="main" data-x="1">hi\n</div>')
+  assert.equal(pugHtml('p= message\nspan #{count} left'), '<p>{{ message }}\n</p>\n<span>{{ count }} left\n</span>')
 })
 
 test('route paths join under their parents, absolute children stay, and an unnamed table is mounted at the root', () => {

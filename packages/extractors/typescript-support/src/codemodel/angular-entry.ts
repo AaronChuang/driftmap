@@ -7,6 +7,7 @@ import {LIFECYCLE} from './frameworks.js'
 import type {Model} from './model.js'
 import {isCallable, memberName} from './syntax.js'
 import {controlLabel, triggerOf} from './labels.js'
+import {pugHtml} from './pug.js'
 import {eventBindings, handlerCalls} from './templates.js'
 import {addTrigger, type Triggers} from './triggers.js'
 
@@ -49,7 +50,7 @@ async function templates(model: Model, node: ts.ClassDeclaration, options: ts.Ob
   if (url !== undefined) {
     const file = path.posix.normalize(path.posix.join(path.posix.dirname(model.file(node)), url))
     const text = await readSource(model.project.context, file).catch(() => undefined)
-    if (text !== undefined) result.push(text)
+    if (text !== undefined) result.push(url.endsWith('.pug') ? pugHtml(text) : text)
   }
   return result
 }
