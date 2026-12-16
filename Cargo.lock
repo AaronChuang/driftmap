@@ -2246,9 +2246,10 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-engine",
+ "projections-extractor-scenario-catalog",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2298,6 +2299,18 @@ dependencies = [
  "projections-extractor-rust-api",
  "projections-extractor-sdk",
  "serde_json",
+]
+
+[[package]]
+name = "projections-extractor-scenario-catalog"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-engine",
+ "projections-extractor-sdk",
+ "regex",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
