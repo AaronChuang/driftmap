@@ -11,6 +11,8 @@ use anyhow::{Context, Result, ensure};
 use clap::{Args, ValueEnum};
 use serde_json::{Value, json};
 
+mod stills;
+
 use crate::{
     apng, assets, browser, html_export,
     runtime::{DefinitionSource, Runner},
@@ -133,7 +135,8 @@ impl Png {
 #[command(
     next_help_heading = "Image",
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
-    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true))
+    group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
@@ -143,8 +146,9 @@ pub struct Png {
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
-    /// page in GitHub's look, its engine in JavaScript, with the --png image (both themes with --theme light,dark) and
-    /// the text summary shown first and wherever its scripts can't run. It leaves custom renderers out
+    /// page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
+    /// It draws its own still of the view, light and dark, shown where the view will draw while it starts and, with
+    /// the text summary, wherever its scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
     pub pr_artifact: Option<PathBuf>,
     /// Comparisons: also draw the animated playback as the viewer loops it back and forth at 1× speed, from the start of its hold at the before end, to a new animated PNG FILE that loops forever and shows each frame for its duration; a hold is one frame. Browsers and GitHub play it; a viewer without animated PNG support shows its first frame
@@ -209,16 +213,17 @@ pub struct Png {
     #[arg(long, value_enum, requires = "image", conflicts_with_all = ["mode", "progress"])]
     pub side: Option<Side>,
     /// Chrome, Chromium or Edge executable. Default: PROJECTIONS_BROWSER, else found on PATH or in its usual install location
-    #[arg(long, value_name = "PATH", requires = "image")]
+    #[arg(long, value_name = "PATH", requires = "drawing")]
     pub browser: Option<PathBuf>,
     /// Run the browser without its sandbox, which Chrome needs to start as root (in a container, say). Custom renderers
     /// from the repository then run without the browser's process isolation. Default: off, unless
     /// PROJECTIONS_BROWSER_NO_SANDBOX is 1
-    #[arg(long, requires = "image")]
+    #[arg(long, requires = "drawing")]
     pub browser_no_sandbox: bool,
     /// Seconds the renderer may take to finish painting; a PNG out of time is still saved, showing what it had drawn by
-    /// then, and the command warns that it does and fails [default: 60, and more for large extractions]
-    #[arg(long, value_name = "SECONDS", requires = "image")]
+    /// then, and the command warns that it does and fails; a --pr-artifact page leaves its stills out, with a warning
+    /// [default: 60, and more for large extractions]
+    #[arg(long, value_name = "SECONDS", requires = "drawing")]
     pub timeout: Option<u64>,
 }
 
@@ -314,16 +319,14 @@ pub(super) async fn draw_with(
     if let Some(path) = &png.html {
         export_html(path, export(html_export::Target::File))?;
     }
-    let pr_artifact = |pictures: Vec<(&'static str, Vec<u8>)>| -> Result<()> {
-        png.pr_artifact.as_ref().map_or(Ok(()), |path| {
-            export_html(
-                path,
-                export(html_export::Target::PrArtifact(html_export::PrArtifact::of(&exported, pictures))),
-            )
-        })
-    };
+    if let Some(path) = &png.pr_artifact {
+        let pictures = stills::pr_artifact_pictures(png, &document, runner, source, override_revision.clone(), cancel.clone()).await;
+        export_html(
+            path,
+            export(html_export::Target::PrArtifact(html_export::PrArtifact::of(&exported, pictures))),
+        )?;
+    }
     if png.png.is_none() && !png.plays() {
-        pr_artifact(Vec::new())?;
         return Ok(Drawn::Complete);
     }
     let timeout = png.timeout.map_or_else(|| snapshot::paint_timeout(&document), Duration::from_secs);
@@ -351,6 +354,8 @@ pub(super) async fn draw_with(
         progress: png.progress,
         focus: png.focus(),
         theme: png.theme[0].snapshot(),
+        look: snapshot::Look::Projections,
+        fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,
             ImageFrame::None => snapshot::Frame::None,
@@ -402,13 +407,6 @@ pub(super) async fn draw_with(
         }
         drawn = drawn.and(save(path, &image.png, image.incomplete.is_none())?);
     }
-    pr_artifact(
-        images
-            .iter()
-            .zip(&rendered)
-            .map(|((theme, _), image)| (theme.name(), image.png.clone()))
-            .collect(),
-    )?;
     Ok(drawn)
 }
 

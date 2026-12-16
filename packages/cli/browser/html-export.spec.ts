@@ -156,6 +156,9 @@ test("selecting an item or a relationship in an exported page opens the view's d
   await expect(card.getByRole('button', {name: /^From: /u})).toBeVisible()
 })
 
+/** How long a pull request artifact page's loading indicators wait while it holds a still (INDICATOR_DELAY). */
+const indicatorDelayMs = 600
+
 /** GitHub's policy for an `embedded_html` artifact's preview frame, as measured from its response. */
 const previewPolicy =
   "object-src 'none'; style-src 'unsafe-inline'; default-src 'none'; base-uri 'none'; child-src 'none'; media-src 'none'; form-action 'none'; frame-src 'none'; img-src data: blob:; manifest-src 'none'; worker-src 'none'; connect-src 'none'; font-src data:; script-src 'unsafe-inline'; sandbox allow-scripts"
@@ -180,6 +183,57 @@ test("a pull request artifact page starts its viewer when GitHub's preview inser
   await expect(frames.first().contentFrame().locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
 })
 
+test("a pull request artifact page's still shows only on the stage's box, where the drawing lands, with no loading screen before it", async ({
+  page: tab,
+}) => {
+  // Each frame while the still shows: its box and the stage's, as the view lays out and the notices above it arrive.
+  await tab.addInitScript(delayMs => {
+    const seen: string[] = []
+    Reflect.set(globalThis, 'stillFrames', seen)
+    const box = (element: Element | null) => {
+      const rect = element?.getBoundingClientRect()
+      return rect ? [rect.left, rect.top, rect.width, rect.height].map(Math.round).join(',') : 'none'
+    }
+    const sample = () => {
+      const layer = document.querySelector('.projections-placeholder')
+      if (layer && getComputedStyle(layer).visibility === 'visible') {
+        seen.push(`${box(layer)} ${box(document.querySelector('.ph-workspace'))}`)
+      }
+      // While a still is coming or held, the view's own loading indicators wait (INDICATOR_DELAY) rather than flash before
+      // it; one under the placed still, in the stage, isn't seen at all.
+      const placed = layer && getComputedStyle(layer).visibility === 'visible' ? layer.getBoundingClientRect() : undefined
+      const covered = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return (
+          placed !== undefined &&
+          rect.left >= placed.left &&
+          rect.top >= placed.top &&
+          rect.right <= placed.right &&
+          rect.bottom <= placed.bottom
+        )
+      }
+      const shown = [...document.querySelectorAll('.ph-loading')].find(
+        element => getComputedStyle(element).visibility === 'visible' && !covered(element),
+      )
+      if (layer && shown && performance.now() < delayMs) seen.push(`loading ${shown.textContent}`)
+      if (seen.length < 2000) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  }, indicatorDelayMs)
+  await tab.goto(pathToFileURL(artifact).href)
+  await expect(tab.locator('iframe.ph-frame').first()).toHaveAttribute('srcdoc', /.+/u, {timeout: 30_000})
+  await expect(tab.locator('.projections-placeholder')).toHaveCount(0, {timeout: 30_000})
+  const frames = await tab.evaluate(() => {
+    const seen: unknown = Reflect.get(globalThis, 'stillFrames')
+    return Array.isArray(seen) ? seen.filter((frame): frame is string => typeof frame === 'string') : []
+  })
+  expect(frames.length).toBeGreaterThan(0)
+  for (const frame of frames) {
+    const [still, stage] = frame.split(' ')
+    expect(still, 'the still is on the stage').toBe(stage)
+  }
+})
+
 test("a pull request artifact page presents the comparison from disk in GitHub's policy, its details docked beside the view", async ({
   page: tab,
 }) => {
@@ -192,6 +246,9 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   await expect(frames.first()).toHaveAttribute('srcdoc', /.+/u)
   const renderer = frames.first().contentFrame()
   await expect(renderer.locator('[data-entity-id^="package:"]').first()).toBeVisible({timeout: 30_000})
+  // The still held over the stage while the view started has faded into the drawing, and the fallback is gone.
+  await expect(tab.locator('.projections-placeholder')).toHaveCount(0)
+  await expect(tab.locator('.projections-still')).toHaveCount(0)
   await tab.getByRole('radiogroup', {name: 'Scope'}).getByRole('radio', {name: /^All/u}).click()
   const panel = tab.locator('[data-detail-panel]')
   const surfaces = tab.locator('[data-detail-card], [data-detail-panel], aside[aria-label="Details"]')
@@ -218,4 +275,17 @@ test("a pull request artifact page presents the comparison from disk in GitHub's
   await panel.getByRole('button', {name: 'Close details'}).click()
   await expect(surfaces).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('a pull request artifact page whose scripts never run shows its still and its change list, after a moment', async ({browser}) => {
+  const context = await browser.newContext({javaScriptEnabled: false})
+  const tab = await context.newPage()
+  await tab.goto(pathToFileURL(artifact).href)
+  const fallback = tab.locator('.projections-still')
+  // Not at once: a page whose scripts run never shows it.
+  await expect(fallback).toBeHidden()
+  await expect(fallback).toBeVisible({timeout: 5000})
+  await expect(fallback.locator('img')).toHaveAttribute('width', /^\d+$/u)
+  await expect(fallback.locator('pre')).toContainText('change')
+  await context.close()
 })
