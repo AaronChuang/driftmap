@@ -70,7 +70,9 @@ reflection, and calls into packages other than those above.
 `migrations`) and virtual environments. A file is named as Python imports it:
 its path from its project's directory, without a `src/` layout's `src`, an
 `__init__.py` being its package. Imports resolve between own modules, relative
-ones too; anything else is a package's name.
+ones too; anything else is a package's name. An import inside a function or
+method (done there to load lazily or to avoid a cycle) binds its name for the
+whole module, unless the module's own imports bind that name.
 
 - `type` entities for classes (`enum` for `Enum` subclasses, `interface` for
   `Protocol`s) and for each module with functions or variables (`typeKind`

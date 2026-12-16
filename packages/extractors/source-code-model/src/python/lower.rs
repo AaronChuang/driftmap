@@ -42,6 +42,7 @@ pub fn lower(source: &Source, module: &str, is_package: bool) -> Result<File> {
         statements: Vec::new(),
     };
     reader.top(&mut file, tree.root_node());
+    reader.nested_imports(&mut file, tree.root_node());
     Ok(file)
 }
 
@@ -124,6 +125,22 @@ impl<'s> Reader<'s> {
         }
     }
 
+    /// The imports inside functions and methods (`from app.services.runner import runner` in a method body), as the
+    /// module's: a name such an import binds means that module's definition wherever it is read. A name the module's own
+    /// imports bind keeps their meaning.
+    fn nested_imports(&self, file: &mut File, root: Node<'_>) {
+        let mut found = Vec::new();
+        nested(root, false, &mut found);
+        for statement in found {
+            let module = std::mem::take(&mut file.imports);
+            self.import(file, statement);
+            let local = std::mem::replace(&mut file.imports, module);
+            for (name, imported) in local {
+                file.imports.entry(name).or_insert(imported);
+            }
+        }
+    }
+
     /// The module a `from … import` names, with a relative one (`from ..core import x`) resolved against the file's
     /// package.
     fn imported_module(&self, file: &File, node: Node<'_>) -> String {
@@ -163,6 +180,17 @@ enum Definition {
     Function(Function),
 }
 
+/// The import statements inside a function's body, under `node` (`inside` one already).
+fn nested<'t>(node: Node<'t>, inside: bool, found: &mut Vec<Node<'t>>) {
+    for child in named(node) {
+        match child.kind() {
+            "import_statement" | "import_from_statement" if inside => found.push(child),
+            "function_definition" => nested(child, true, found),
+            _ => nested(child, inside, found),
+        }
+    }
+}
+
 /// The blocks of an `if` or `try` statement and its clauses.
 fn blocks(node: Node<'_>) -> Vec<Node<'_>> {
     let mut found = Vec::new();
@@ -197,6 +225,16 @@ mod tests {
         assert!(matches!(&file.imports["h"], Imported::Module(m) if m == "httpx"));
         assert!(matches!(&file.imports["config"], Imported::Symbol(m, s) if m == "core" && s == "config"));
         assert!(matches!(&file.imports["S"], Imported::Symbol(m, s) if m == "app.deps" && s == "SessionDep"));
+    }
+
+    #[test]
+    fn an_import_in_a_function_binds_its_name_for_the_module_unless_the_module_binds_it() {
+        let file = file(
+            "from app.core import config\nclass S:\n    async def run(self):\n        from app.services.runner import runner\n        from app.other import config\n        import json\n        return runner.start()\n",
+        );
+        assert!(matches!(&file.imports["runner"], Imported::Symbol(m, s) if m == "app.services.runner" && s == "runner"));
+        assert!(matches!(&file.imports["config"], Imported::Symbol(m, _) if m == "app.core"));
+        assert!(matches!(&file.imports["json"], Imported::Module(m) if m == "json"));
     }
 
     #[test]
