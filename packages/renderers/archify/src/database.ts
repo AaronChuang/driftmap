@@ -1,6 +1,7 @@
 // A joined model's database as Archify ERDs: one table and the tables its foreign keys join it to, or every table.
 import {changeOf, tableCard} from './erd-entities.js'
 import {aroundFocus, overview, type PlacedTable} from './erd-layout.js'
+import {hubsOf} from './erd-groups.js'
 import type {DatabaseModel} from './database-model.js'
 import {drawingLocale, t} from './words.js'
 
@@ -57,13 +58,16 @@ export function erdDiagram(
 ): DrawnErd | undefined {
   const table = focus === null ? undefined : model.tables.get(focus)
   if (focus !== null && !table) return undefined
-  const {placed, rest} = table ? aroundFocus(model, table, comparing) : {placed: overview(model), rest: 0}
+  // In the overview, the tables most others refer to keep their keys but not their lines.
+  const hubs = table ? new Map<string, number>() : hubsOf(model)
+  const {placed, rest} = table ? aroundFocus(model, table, comparing) : {placed: overview(model, hubs), rest: 0}
   const slugOf = new Map(placed.map(({table: each}, index) => [each.id, `t${index}`]))
   const slug = (id: string) => slugOf.get(id) ?? id
   // A table's foreign key to itself is no line between two cards; its column shows it.
-  const drawn = model.relations.filter(relation => relation.from !== relation.to && slugOf.has(relation.from) && slugOf.has(relation.to))
-  const {references, referenced} = foreignKeys(drawn, slug)
-  const context = {references, referenced, compact: !table, expanded, comparing}
+  const shown = model.relations.filter(relation => slugOf.has(relation.from) && slugOf.has(relation.to))
+  const drawn = shown.filter(relation => relation.from !== relation.to && !hubs.has(relation.to))
+  const {references, referenced} = foreignKeys(shown, slug)
+  const context = {references, referenced, compact: !table, expanded, comparing, hubs}
   const diagram: ErdDiagram = {
     schema_version: 1,
     diagram_type: 'erd',
@@ -85,7 +89,7 @@ export function erdDiagram(
   return {diagram, tableOf: new Map(placed.map(({table: each}) => [slug(each.id), each.id])), rest}
 }
 
-/** What each drawn foreign-key column refers to, and the columns referred to, by `table|column`. */
+/** What each shown foreign-key column refers to, and the columns referred to, by `table|column`. */
 function foreignKeys(
   drawn: readonly DatabaseModel['relations'][number][],
   slug: (id: string) => string,

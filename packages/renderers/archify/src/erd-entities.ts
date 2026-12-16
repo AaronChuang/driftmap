@@ -12,6 +12,8 @@ export interface CardContext {
   compact: boolean
   expanded: ReadonlySet<string>
   comparing: boolean
+  /** The tables whose lines are left out of an overview, with how many tables refer to them. */
+  hubs: ReadonlyMap<string, number>
 }
 
 /** A status as a change, in a comparison. */
@@ -20,7 +22,7 @@ export const changeOf = (comparing: boolean, status: string): {change?: string} 
 
 /** A table's card at `row`, `col`, as `id`. */
 export function tableCard(table: Table, id: string, row: number, col: number, context: CardContext): ErdDiagram['entities'][number] {
-  const {references, referenced, compact, expanded, comparing} = context
+  const {references, referenced, compact, expanded, comparing, hubs} = context
   const keyed = (column: Column) => {
     const reference = references.get(`${table.id}|${column.label}`)
     const keys = [...(column.primaryKey ? ['pk'] : []), ...(reference ? ['fk'] : [])]
@@ -39,9 +41,7 @@ export function tableCard(table: Table, id: string, row: number, col: number, co
   return {
     id,
     label: table.label,
-    ...(columns.length < table.columns.length
-      ? {sublabel: t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column', 'columns'))}
-      : {}),
+    ...sublabelOf(table, columns.length, hubs.get(table.id)),
     row,
     col,
     ...(comparing && table.status === 'unchanged' && table.changed ? {change: 'modified'} : changeOf(comparing, table.status)),
@@ -69,4 +69,13 @@ function keyRank(keys: readonly string[]): number {
 function keyOf(keys: string[]): string | string[] {
   const [only] = keys
   return keys.length === 1 && only !== undefined ? only : keys
+}
+
+/** A card's second line: how many tables refer to a table whose lines are left out, and how many columns a short card has. */
+function sublabelOf(table: Table, shown: number, referrers: number | undefined): {sublabel?: string} {
+  const parts = [
+    referrers === undefined ? '' : t(`被 ${referrers} 張表參照`, `Referred to by ${nounCount(referrers, 'table', 'tables')}`),
+    shown < table.columns.length ? t(`${table.columns.length} 個欄位`, nounCount(table.columns.length, 'column', 'columns')) : '',
+  ].filter(Boolean)
+  return parts.length ? {sublabel: parts.join(' · ')} : {}
 }

@@ -1,6 +1,7 @@
 // Where an ERD's tables stand: around a focus, or all of them by context.
 import {erdOverviewColumns, erdRowLimit} from './constants.js'
 import {tablesOf, type DatabaseModel, type Table} from './database-model.js'
+import {groupsOf} from './erd-groups.js'
 
 export interface PlacedTable {
   table: Table
@@ -43,19 +44,33 @@ export function aroundFocus(model: DatabaseModel, focus: Table, comparing: boole
   return {placed, rest}
 }
 
-/** Every table, a row per context, at most six to a row. */
-export function overview(model: DatabaseModel): PlacedTable[] {
+/**
+ * Every table by context: first the tables most others refer to (`hubs`), then the groups a foreign key joins, each
+ * starting a row when it no longer fits the one begun, at most six to a row.
+ */
+export function overview(model: DatabaseModel, hubs: ReadonlyMap<string, number>): PlacedTable[] {
+  const contexts = new Map<string, Table[]>()
+  for (const table of tablesOf(model, false)) contexts.set(table.context, [...(contexts.get(table.context) ?? []), table])
   const placed: PlacedTable[] = []
   let row = 0
-  let context: string | undefined
   let col = 0
-  for (const table of tablesOf(model, false)) {
-    if (context !== undefined && (table.context !== context || col === erdOverviewColumns)) {
-      row++
-      col = 0
+  const breakRow = () => {
+    if (col === 0) return
+    row++
+    col = 0
+  }
+  const put = (list: readonly Table[]) => {
+    if (col + list.length > erdOverviewColumns) breakRow()
+    for (const table of list) {
+      if (col === erdOverviewColumns) breakRow()
+      placed.push({table, row, col: col++})
     }
-    context = table.context
-    placed.push({table, row, col: col++})
+  }
+  for (const tables of contexts.values()) {
+    breakRow()
+    put(tables.filter(each => hubs.has(each.id)))
+    breakRow()
+    for (const group of groupsOf(model, tables, hubs)) put(group)
   }
   return placed
 }

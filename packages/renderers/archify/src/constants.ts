@@ -192,6 +192,11 @@ export const dataflowOmitLimit = 10
 export const erdRowLimit = 5
 export const erdOverviewColumns = 6
 
+// erd-groups.ts
+
+/** A table this many other tables refer to stands apart in the overview, its lines left undrawn. */
+export const erdHubReferrers = 8
+
 // source.ts
 
 /** Above this many line pairs, a declaration's diff shows the whole Before removed and the whole After added. */

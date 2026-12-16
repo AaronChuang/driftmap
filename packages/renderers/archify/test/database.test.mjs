@@ -197,3 +197,28 @@ test('a data flow that doesn’t fit tries shorter labels, then leaves out what 
   assert.deepEqual(seen, ['AccountId 等 4 個, NotifyEmail', '4 項, NotifyEmail', '4 項, 1 項', '1 項'])
   assert.equal(fitted.omitted, 1)
 })
+
+test('the overview sets apart a table many refer to and keeps tables a key joins together', () => {
+  // Ten tables refer to Users; Orders and Lines join each other; Zebra joins nothing.
+  const tables = ['Users', 'Alpha', 'Orders', 'Beta', 'Lines', 'Zebra', ...Array.from({length: 8}, (_, index) => `T${index}`)]
+  const rows = tables.flatMap(name => [
+    row(name, 'table', name, {context: 'Db'}),
+    row(`${name}.id`, 'column', 'Id', {type: 'uuid', primaryKey: true}),
+    row(`${name}.user`, 'column', 'UserId', {type: 'uuid'}),
+  ])
+  const contains = tables.flatMap(name => [
+    link(`c${name}`, 'contains', name, `${name}.id`),
+    link(`u${name}`, 'contains', name, `${name}.user`),
+  ])
+  const key = (from, to) => link(`f${from}${to}`, 'relation', from, to, {columns: ['UserId'], principalColumns: ['Id']})
+  const keys = [...tables.filter(name => name !== 'Users' && name !== 'Zebra').map(name => key(name, 'Users')), key('Lines', 'Orders')]
+  const {diagram} = erdDiagram(buildDatabaseModel(rows, [...contains, ...keys]), null)
+  const card = label => diagram.entities.find(each => each.label === label)
+  assert.equal(card('Users').row, 0, 'the table many refer to stands first')
+  assert.match(card('Users').sublabel, /12/u)
+  assert.equal(diagram.relationships.length, 1, 'only the key between Lines and Orders is a line')
+  assert.equal(card('Lines').row, card('Orders').row)
+  assert.equal(Math.abs(card('Lines').col - card('Orders').col), 1, 'tables a key joins stand side by side')
+  assert.deepEqual(card('Alpha').attributes.find(each => each.name === 'UserId').key, 'fk', 'a key to the set-apart table is still marked')
+  assert.equal(card('Zebra').row, Math.max(...diagram.entities.map(each => each.row)), 'a table joined to nothing comes last')
+})
