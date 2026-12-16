@@ -1718,10 +1718,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "projections-extractor-composer"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "projections-extractor-composer-dependencies"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-composer",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
