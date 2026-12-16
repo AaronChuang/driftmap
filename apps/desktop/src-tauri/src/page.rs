@@ -83,13 +83,24 @@ fn api_base(page: &Url) -> Url {
 /// is the app's, on another origin than the server, which answers no other origin.
 #[tauri::command]
 pub async fn viewer_api(server: State<'_, Server>, method: String, path: String, body: Option<Value>) -> Result<Value, String> {
+    let started = std::time::Instant::now();
+    let result = forward(&server, &method, &path, body).await;
+    // A job's progress and the watch for changes are asked again and again: only their failures are worth a line.
+    let polled = method == "GET" && (path.starts_with("api/jobs/") || path.starts_with("api/changes"));
+    if !polled || result.is_err() {
+        crate::diagnostics::timed("api", started, &result, serde_json::json!({"method": method, "path": path}));
+    }
+    result
+}
+
+async fn forward(server: &Server, method: &str, path: &str, body: Option<Value>) -> Result<Value, String> {
     if !path.starts_with("api/") {
         return Err(format!("Not an API path: {path}"));
     }
     let opened = server.opened().ok_or("No repository is open")?;
-    let url = api_base(&opened.page).join(&path).map_err(|error| error.to_string())?;
+    let url = api_base(&opened.page).join(path).map_err(|error| error.to_string())?;
     let client = reqwest::Client::new();
-    let request = match method.as_str() {
+    let request = match method {
         "GET" => client.get(url),
         "POST" => {
             let bytes = serde_json::to_vec(&body.unwrap_or(Value::Null)).map_err(|error| error.to_string())?;

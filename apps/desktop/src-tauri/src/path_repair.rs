@@ -49,6 +49,7 @@ pub fn repair(app: &AppHandle) {
             return;
         };
         let removed: usize = String::from_utf8_lossy(&output.stdout).trim().parse().unwrap_or(0);
+        crate::diagnostics::record("path-repair", serde_json::json!({"removed": removed}));
         if removed == 0 {
             return;
         }

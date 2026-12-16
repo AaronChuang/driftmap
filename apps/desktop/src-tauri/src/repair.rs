@@ -80,9 +80,18 @@ pub async fn install_packages(app: AppHandle, directory: String) -> Result<(), S
         choices::agree(&root, &folder, command)?;
     }
     let place = root.join(&folder);
-    tauri::async_runtime::spawn_blocking(move || run(&place, command))
+    let started = std::time::Instant::now();
+    let installed = tauri::async_runtime::spawn_blocking(move || run(&place, command))
         .await
-        .map_err(|error| error.to_string())??;
+        .map_err(|error| error.to_string())
+        .and_then(|result| result);
+    crate::diagnostics::timed(
+        "install",
+        started,
+        &installed,
+        serde_json::json!({"folder": folder, "command": command}),
+    );
+    installed?;
     cache::clear_extractions(&root)
 }
 
@@ -159,6 +168,7 @@ pub async fn skip_part(app: AppHandle, subject: String, skip: bool, report: Opti
 }
 
 async fn set_skip(app: &AppHandle, subject: &str, skip: bool) -> Result<(), String> {
+    crate::diagnostics::record("skip", serde_json::json!({"subject": subject, "skip": skip}));
     let root = shown(app)?;
     choices::set_skipped(&root, subject, skip)?;
     setup::rewrite_definitions(app, &root, |_| {}).await

@@ -4,6 +4,7 @@
 
 mod cache;
 mod choices;
+mod diagnostics;
 mod environment;
 mod language;
 mod page;
@@ -63,10 +64,12 @@ fn main() {
             repair::install_packages,
             repair::skipped_parts,
             repair::skip_part,
-            repair::reset_repository
+            repair::reset_repository,
+            diagnostics::diagnostics_record
         ])
         .setup(|app| {
             language::load(app.handle());
+            diagnostics::start(app.handle());
             path_repair::repair(app.handle());
             let handle = app.handle().clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -97,6 +100,10 @@ fn main() {
                 tauri::async_runtime::spawn(async move { report(&app, rewrite(&app).await) });
             }
             "own-page" => choose_own_page(app),
+            "export-diagnostics" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move { report(&app, diagnostics::export(&app)) });
+            }
             "language-zh" => choose_language(app, Language::Chinese),
             "language-en" => choose_language(app, Language::English),
             _ => {}
@@ -152,7 +159,11 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .select_all_with_text(text("全選", "Select All"))
         .build()?;
     let languages = SubmenuBuilder::new(app, text("語言", "Language")).item(&zh).item(&en).build()?;
-    MenuBuilder::new(app).items(&[&application, &file, &edit, &languages]).build()
+    let export = MenuItemBuilder::with_id("export-diagnostics", text("匯出診斷記錄…", "Export Diagnostic Log…")).build(app)?;
+    let help = SubmenuBuilder::new(app, text("說明", "Help")).item(&export).build()?;
+    MenuBuilder::new(app)
+        .items(&[&application, &file, &edit, &languages, &help])
+        .build()
 }
 
 /// Speaks `language` from now on: the menus, the start page, and the viewer page shown, which reloads in it.
@@ -292,13 +303,28 @@ async fn choose(app: &AppHandle) -> Result<(), String> {
 /// Opens the repository holding `folder`: asks to trust it the first time, sets up its projections when it has none,
 /// starts its viewer and shows it.
 async fn open(app: &AppHandle, folder: &Path) -> Result<(), String> {
+    let started = std::time::Instant::now();
+    let result = open_shown(app, folder).await;
+    diagnostics::timed(
+        "open",
+        started,
+        &result,
+        serde_json::json!({"folder": folder.display().to_string()}),
+    );
+    result
+}
+
+async fn open_shown(app: &AppHandle, folder: &Path) -> Result<(), String> {
     let root = repository_root(folder)?;
     if !recent::trusted(app, &root) && !confirm_trust(app, &root) {
         return Ok(());
     }
     recent::remember(app, &root);
     status(app, text("正在檢查專案的 projections…", "Checking the repository's projections…"));
-    setup::ensure_definitions(app, &root, |text| status(app, text)).await?;
+    let started = std::time::Instant::now();
+    let setup = setup::ensure_definitions(app, &root, |text| status(app, text)).await;
+    diagnostics::timed("setup", started, &setup, serde_json::json!({"root": root.display().to_string()}));
+    setup?;
     status(app, text("正在啟動檢視器…", "Starting the viewer…"));
     let projection = setup::review_projection(&root);
     let url = app.state::<viewer::Viewer>().start(app, &root, projection.as_deref()).await?;
@@ -351,6 +377,7 @@ async fn rewrite(app: &AppHandle) -> Result<(), String> {
     }
     // On the start page, which shows what the setup is doing.
     show_start(app);
+    diagnostics::record("reset", serde_json::json!({"root": root.display().to_string()}));
     setup::rewrite_definitions(app, &root, |text| status(app, text)).await?;
     cache::clear_extractions(&root)?;
     cache::clear_last(&root)?;

@@ -2,6 +2,7 @@
 // revisions, asked of the viewer server as a job and followed until it ends, the last result staying up meanwhile.
 import {useEffect, useState} from 'react'
 import {pollMs, watchRetryMs} from '../constants.js'
+import {report} from '../diagnostics.js'
 import {t} from '../words.js'
 import {
   changes,
@@ -106,6 +107,7 @@ export function useJob(projection: string, pair: Pair | null, staleness: number)
     const began = performance.now()
     let seen: Progress | undefined
     const fail = (error: unknown) => {
+      report('job-error', {message: error instanceof Error ? error.message : String(error)})
       if (!stopped) {
         setShown(current => ({...current, for: key, running: false, problem: error instanceof Error ? error.message : String(error)}))
       }
@@ -115,6 +117,15 @@ export function useJob(projection: string, pair: Pair | null, staleness: number)
       const done = answer.status !== 'running'
       seen = answer.progress ?? seen
       const finished = answer.status === 'completed'
+      if (done) {
+        report('job', {
+          asked: asked === null ? 'extract' : 'compare',
+          status: answer.status,
+          ms: Math.round(performance.now() - began),
+          problem: answer.problem,
+          parts: seen?.parts ?? [],
+        })
+      }
       setShown(current => ({
         for: key,
         presented: presentedOf(answer, asked) ?? current.presented,

@@ -5,6 +5,7 @@
 import DrawingWorker from './architecture-worker.js?worker&inline'
 import {drawArchitecture, type ArchitectureDrawing} from './architecture-drawing.js'
 import type {ArchitectureModel, Scope} from './architecture.js'
+import {report} from './diagnostics.js'
 
 /** A drawing asked of the worker; `model` comes with the first request for it. */
 export interface DrawRequest {
@@ -46,6 +47,18 @@ function idOf(model: ArchitectureModel): number {
   return id
 }
 
+/** Tells the diagnostic log how long a drawing took, where, and how big it is. */
+function reportDrawing(asked: Drawing, drawing: ArchitectureDrawing, ms: number, where: 'worker' | 'page') {
+  report('drawing', {
+    ms: Math.round(ms),
+    where,
+    level: asked.scope.level,
+    focus: asked.focus !== undefined,
+    boxes: drawing.diagram.components.length,
+    lines: drawing.diagram.connections.length,
+  })
+}
+
 /** Stops the worker and forgets what it kept: the next request starts another. */
 function stop() {
   worker?.terminate()
@@ -64,6 +77,7 @@ function started(): Worker | undefined {
       answers.delete(data.id)
     })
     made.addEventListener('error', () => {
+      report('drawing-worker-failed')
       // A worker that can't load (a page that allows none) draws on the page from now on.
       const waiting = running === undefined ? undefined : answers.get(running)
       stop()
@@ -73,6 +87,7 @@ function started(): Worker | undefined {
     worker = made
     return made
   } catch {
+    report('drawing-worker-failed')
     unavailable = true
     return undefined
   }
@@ -83,7 +98,10 @@ function drawHere(asked: Drawing, onDrawn: (drawing: ArchitectureDrawing) => voi
   let timer: ReturnType<typeof setTimeout> | undefined
   const frame = requestAnimationFrame(() => {
     timer = setTimeout(() => {
-      onDrawn(drawArchitecture(asked.model, asked.scope, asked.comparing, asked.focus, asked.from))
+      const began = performance.now()
+      const drawing = drawArchitecture(asked.model, asked.scope, asked.comparing, asked.focus, asked.from)
+      reportDrawing(asked, drawing, performance.now() - began, 'page')
+      onDrawn(drawing)
     }, 0)
   })
   return () => {
@@ -104,10 +122,13 @@ export function drawInBackground(asked: Drawing, onDrawn: (drawing: Architecture
   const modelId = idOf(asked.model)
   let wanted = true
   let fallback: (() => void) | undefined
+  const began = performance.now()
   answers.set(id, answer => {
     if (!wanted) return
-    if ('drawing' in answer) onDrawn(answer.drawing)
-    else if (answer.error === 'worker') fallback = drawHere(asked, onDrawn)
+    if ('drawing' in answer) {
+      reportDrawing(asked, answer.drawing, performance.now() - began, 'worker')
+      onDrawn(answer.drawing)
+    } else if (answer.error === 'worker') fallback = drawHere(asked, onDrawn)
   })
   const request: DrawRequest = {
     id,

@@ -197,6 +197,9 @@ export function App() {
               : progressWords(shown))}
         </p>
         <Parts progress={shown.progress} />
+        <div className="dm-corner">
+          <ResetButton onReset={reset} />
+        </div>
       </main>
     )
   }

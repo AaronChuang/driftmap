@@ -13,6 +13,7 @@ fn main() {
         "skipped_parts",
         "skip_part",
         "reset_repository",
+        "diagnostics_record",
     ];
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(commands)))
         .expect("failed to build the app's permissions");

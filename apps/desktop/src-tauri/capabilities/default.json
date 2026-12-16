@@ -15,6 +15,7 @@
     "allow-install-packages",
     "allow-skipped-parts",
     "allow-skip-part",
-    "allow-reset-repository"
+    "allow-reset-repository",
+    "allow-diagnostics-record"
   ]
 }
