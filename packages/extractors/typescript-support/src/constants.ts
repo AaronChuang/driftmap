@@ -81,3 +81,11 @@ export const namedTypeDepth = 3
 
 /** How many hex digits of a declaration's SHA-256 its `sourceHash` keeps. */
 export const sourceHashLength = 16
+
+// codemodel/labels.ts, codemodel/templates.ts, codemodel/vue.ts
+
+/** The longest a control's label is kept, in characters; a longer one is cut with an ellipsis. */
+export const longestLabel = 40
+
+/** How much of a template after an element's opening tag its words are looked for in, in characters. */
+export const labelSearchLength = 2000

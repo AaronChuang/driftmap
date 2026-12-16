@@ -5,6 +5,7 @@ import {isReactComponent} from './declarations.js'
 import {Flow} from './flow.js'
 import {groupedFunctions} from './groups.js'
 import {REACT_EFFECTS} from './frameworks.js'
+import {NAMING, shortened, triggerOf} from './labels.js'
 import type {Model} from './model.js'
 import {holdsFunction, moduleMembers, parameterNames} from './syntax.js'
 import {vueComponent} from './vue-entry.js'
@@ -67,8 +68,8 @@ function reactEntry(model: Model, member: ts.FunctionDeclaration | ts.VariableDe
   const visit = (node: ts.Node): void => {
     if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && /^on[A-Z]/u.test(node.name.text)) {
       const element = node.parent.parent
-      const tag = ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element) ? element.tagName.getText() : ''
-      triggers.add(`(${node.name.text}) <${tag}>`)
+      const opened = ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element) ? element : undefined
+      triggers.add(triggerOf(`(${node.name.text})`, opened?.tagName.getText() ?? '', opened && jsxLabel(opened)))
     }
     if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && REACT_EFFECTS.has(node.expression.text)) {
       triggers.add(node.expression.text)
@@ -77,4 +78,22 @@ function reactEntry(model: Model, member: ts.FunctionDeclaration | ts.VariableDe
   }
   visit(member)
   if (triggers.size) model.builder.mark(id, {entry: 'ui', triggers: [...triggers].toSorted()})
+}
+
+/** The words on a JSX control: its own text and string children, else a naming attribute's string. */
+function jsxLabel(element: ts.JsxOpeningElement | ts.JsxSelfClosingElement): string | undefined {
+  const parent = element.parent
+  const children = ts.isJsxOpeningElement(element) && ts.isJsxElement(parent) ? parent.children : []
+  const words = children.map(child => {
+    if (ts.isJsxText(child)) return child.text
+    return ts.isJsxExpression(child) && child.expression && ts.isStringLiteralLike(child.expression) ? child.expression.text : ''
+  })
+  const own = shortened(words.join(' '))
+  if (own) return own
+  for (const name of NAMING) {
+    const attribute = element.attributes.properties.find(each => ts.isJsxAttribute(each) && each.name.getText() === name)
+    const value = attribute && ts.isJsxAttribute(attribute) ? attribute.initializer : undefined
+    if (value && ts.isStringLiteral(value)) return shortened(value.text)
+  }
+  return undefined
 }

@@ -327,7 +327,7 @@ onMounted(async () => {
   assert.deepEqual(entity(home)?.data?.triggers, ['onMounted', 'setup'])
   assert.ok(edge('calls', home, 'ts:M:src/api.ts#loadArticles'), 'setup calls what its hooks call')
   assert.ok(edge('calls', home, `${preview}#setup`), 'a kebab-case tag renders the component imported in PascalCase')
-  assert.deepEqual(entity(`${preview}#removeArticle`)?.data?.triggers, ['(@click) <button>'])
+  assert.deepEqual(entity(`${preview}#removeArticle`)?.data?.triggers, ['(@click) <button> Delete'])
   assert.ok(edge('calls', `${preview}#removeArticle`, 'ts:M:src/api.ts#remove'))
   assert.ok(edge('calls', `${preview}#setup`, `${preview}#tone`), 'a function a binding calls is called by setup')
   const endpoint = 'ts:M:src/client.ts#Api.articles.getArticle'
@@ -336,4 +336,36 @@ onMounted(async () => {
   assert.ok(entity(`${endpoint}:external:http:GET /articles/{slug}:0`), 'a request config names its path and method')
   const evidence = entity(`${preview}#removeArticle`)?.evidence?.[0]
   assert.deepEqual([evidence?.source, evidence?.location?.line], ['src/components/ArticlePreview.vue', 8])
+})
+
+test('route tables give each component the paths it is shown at: nested, lazy and in another file', async t => {
+  const {entity} = await modelOf(
+    t,
+    {
+      'tsconfig.json': JSON.stringify({
+        compilerOptions: {strict: true, target: 'es2022', module: 'esnext', moduleResolution: 'bundler', experimentalDecorators: true},
+        include: ['src/**/*'],
+      }),
+      'src/angular.ts': 'export function Component(options: object): ClassDecorator { return () => {} }\n',
+      'src/home.component.ts': `import {Component} from './angular'\n@Component({template: ''})\nexport class HomeComponent {}\n`,
+      'src/shell.component.ts': `import {Component} from './angular'\n@Component({template: ''})\nexport class ShellComponent {}\n`,
+      'src/orders.component.ts': `import {Component} from './angular'\n@Component({template: ''})\nexport class OrdersComponent {}\n`,
+      'src/admin.routes.ts': `export const ADMIN_ROUTES = [
+  {path: 'orders/:id', loadComponent: () => import('./orders.component').then(m => m.OrdersComponent)},
+]
+`,
+      'src/app.routes.ts': `import {HomeComponent} from './home.component'
+import {ShellComponent} from './shell.component'
+export const routes = [
+  {path: '', component: HomeComponent},
+  {path: 'admin', component: ShellComponent, loadChildren: () => import('./admin.routes').then(m => m.ADMIN_ROUTES)},
+]
+`,
+      'src/menu.ts': `export const menu = [{path: '/help', label: 'Help'}]\n`,
+    },
+    'tsconfig.json',
+  )
+  assert.deepEqual(entity('ts:T:src/home.component.ts#HomeComponent')?.data?.routes, ['/'])
+  assert.deepEqual(entity('ts:T:src/shell.component.ts#ShellComponent')?.data?.routes, ['/admin'])
+  assert.deepEqual(entity('ts:T:src/orders.component.ts#OrdersComponent')?.data?.routes, ['/admin/orders/:id'])
 })

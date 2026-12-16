@@ -1,0 +1,1 @@
+declare namespace Deno { const version: { deno: string } }

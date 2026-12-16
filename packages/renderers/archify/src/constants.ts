@@ -351,3 +351,18 @@ export const recentLimit = 5
 
 /** How many of what a scope holds its details list before saying how many more the list beside the diagram has. */
 export const architectureChildLimit = 12
+
+/** How many components up the screens look for a routed one that renders or calls an unrouted component. */
+export const screenSearchDepth = 6
+
+/** How often Driftmap's own page hands what it recorded to the app's diagnostic log. */
+export const diagnosticsFlushMs = 5000
+
+/** How often the page records how much memory its scripts hold. */
+export const diagnosticsMemoryMs = 30_000
+
+/** The shortest stall of the page's thread, or answer to an input, worth a line in the diagnostic log. */
+export const diagnosticsSlowMs = 100
+
+/** The most entries the page keeps waiting for the app, so a page that stalls endlessly fills no memory. */
+export const diagnosticsQueued = 400

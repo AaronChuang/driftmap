@@ -18,6 +18,10 @@ export const codeModelDataRules = [
         type: 'strings',
         description: 'The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.',
       },
+      routes: {
+        type: 'strings',
+        description: "The pages a router shows it at, as full paths (`/admin/orders/:id`), from the program's route tables.",
+      },
     },
   },
   {

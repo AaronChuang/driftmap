@@ -2,6 +2,7 @@ import type {ArchitectureModel} from './architecture.js'
 import type {DatabaseModel} from './database.js'
 import type {Model} from './model.js'
 import {byImpact, impactsOf, type Impact} from './entry-changes.js'
+import {screensOf, type Screen} from './screens.js'
 import type {Entry, SequenceModel} from './sequence.js'
 
 /** How many of one kind of thing a comparison added, modified and removed, out of how many in either version. */
@@ -39,6 +40,8 @@ export interface ChangeSummary {
   entries: Record<Entry['kind'], AffectedEntry[]>
   /** Every entry, affected or not. */
   totalEntries: number
+  /** The pages the affected UI entries are on, with their components and controls. */
+  screens: Screen[]
 }
 
 const empty = (): Tally => ({added: 0, modified: 0, removed: 0, total: 0})
@@ -95,6 +98,7 @@ export function summarize(code: Model, structure: ArchitectureModel, database: D
     columns,
     entries,
     totalEntries: flows.entries.length,
+    screens: screensOf(entries.ui, code, flows),
   }
 }
 

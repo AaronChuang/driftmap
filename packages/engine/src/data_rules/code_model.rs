@@ -14,6 +14,7 @@ pub(super) const TYPE: DataRule = DataRule {
         field("stub", Boolean, false),
         field("assembly", String, false),
         field("annotations", Strings, false),
+        field("routes", Strings, false),
     ],
 };
 

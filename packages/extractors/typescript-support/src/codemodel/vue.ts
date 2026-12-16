@@ -2,6 +2,11 @@
 // positions, and their templates are read for the events they bind, the components they render and the names their
 // bindings use. Vue's own compiler isn't loaded; this reads only the syntax of blocks, attributes, interpolations and tags.
 
+import {labelSearchLength} from '../constants.ts'
+
+/** A template without its HTML comments, which render nothing. */
+const withoutComments = (template: string) => template.replaceAll(/<!--[\s\S]*?-->/gu, '')
+
 /** The TypeScript a component's program reads for it: its file, with every character outside its scripts blank. */
 export const VIRTUAL = '.ts'
 
@@ -35,20 +40,27 @@ export function vueTemplate(text: string): string {
   return text.slice(start.index + start[0].length, end)
 }
 
-/** One event binding: `@click="save"` on a `<button>`. */
+/**
+ * One event binding: `@click="save"` on a `<button>`, with the element's attributes and the template after its opening
+ * tag, which its words (`controlLabel`) are read from.
+ */
 export interface VueBinding {
   event: string
   element: string
   handler: string
+  attributes: string
+  following: string
 }
 
 /** The event bindings of a template, `@event="…"` or `v-on:event="…"`, each with the tag it is on. */
 export function vueBindings(template: string): VueBinding[] {
   const bindings: VueBinding[] = []
+  const text = withoutComments(template)
   for (const tag of tags(template)) {
+    const following = text.slice(tag.end, tag.end + labelSearchLength)
     for (const attribute of tag.attributes.matchAll(/(?:@|v-on:)([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
       const event = (attribute[1] ?? '').split('.')[0] ?? ''
-      bindings.push({event, element: tag.name, handler: attribute[2] ?? attribute[3] ?? ''})
+      bindings.push({event, element: tag.name, handler: attribute[2] ?? attribute[3] ?? '', attributes: tag.attributes, following})
     }
   }
   return bindings
@@ -83,8 +95,7 @@ export function vueExpressions(template: string): string[] {
       else if (/^v-(?:if|else-if|show|model|html|text|memo)\b/u.test(name)) expressions.push(value)
     }
   }
-  const withoutComments = template.replaceAll(/<!--[\s\S]*?-->/gu, '')
-  for (const interpolation of withoutComments.matchAll(/\{\{([\s\S]*?)\}\}/gu)) expressions.push(interpolation[1] ?? '')
+  for (const interpolation of withoutComments(template).matchAll(/\{\{([\s\S]*?)\}\}/gu)) expressions.push(interpolation[1] ?? '')
   return expressions
 }
 
@@ -122,11 +133,12 @@ export function pascal(tag: string): string {
   )
 }
 
-function tags(template: string): {name: string; written: string; attributes: string}[] {
-  const withoutComments = template.replaceAll(/<!--[\s\S]*?-->/gu, '')
-  return [...withoutComments.matchAll(/<([A-Za-z][\w:-]*)((?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)?)>/gu)].map(match => ({
+/** The tags of a template without its comments, each with where its opening tag ends there. */
+function tags(template: string): {name: string; written: string; attributes: string; end: number}[] {
+  return [...withoutComments(template).matchAll(/<([A-Za-z][\w:-]*)((?:[\s/](?:[^>"']|"[^"]*"|'[^']*')*)?)>/gu)].map(match => ({
     name: (match[1] ?? '').toLowerCase(),
     written: match[1] ?? '',
     attributes: match[2] ?? '',
+    end: match.index + match[0].length,
   }))
 }

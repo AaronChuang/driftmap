@@ -138,3 +138,50 @@
 .ad-writes-count {
   flex-basis: 100%;
 }
+/* The affected screens: each page's address, its components, and the controls on them a change reaches. */
+.ad-screens,
+.ad-screens ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-screen {
+  padding: var(--projections-space-2) var(--projections-space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: var(--surface);
+}
+.ad-screen + .ad-screen {
+  margin-block-start: var(--projections-space-2);
+}
+.ad-screen-path {
+  font-weight: var(--projections-font-weight-semibold);
+}
+.ad-screen-component {
+  display: block;
+  margin-block-start: var(--projections-space-1);
+  color: var(--muted);
+}
+.ad-screen-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--projections-space-1);
+  padding-inline-start: var(--projections-space-3);
+}
+.ad-screen-controls li {
+  display: flex;
+  align-items: center;
+  gap: var(--projections-space-1);
+}
+.ad-screen-controls button {
+  padding: 0 var(--projections-space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--projections-radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.ad-screen-controls button:hover {
+  background: var(--hover);
+}

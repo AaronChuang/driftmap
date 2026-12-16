@@ -1,5 +1,6 @@
 import type {ReactNode} from 'react'
 import {EntryTree} from './entries-tree.js'
+import {ScreensAffected} from './screens-view.js'
 import {anyChange, type ChangeSummary, type Tally, type Touched} from './summary.js'
 import {t} from './words.js'
 
@@ -215,6 +216,7 @@ export function SummaryView({
         <>
           {review}
           <LayerCards summary={summary} structural={structural} links={links} />
+          <ScreensAffected screens={summary.screens} onEntry={links.entry} />
           <EntriesReached summary={summary} affected={affected} onEntry={links.entry} />
         </>
       )}

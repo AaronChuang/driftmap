@@ -50,7 +50,7 @@ database or sends out of the process.
 
 | Kind       | What it is                                                                         | `data`                                                                                                                                                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model); `annotations`                                                                                                  |
+| `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model); `annotations`; `routes`                                                                                        |
 | `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
 | `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                                      |
 | `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                                |
@@ -102,8 +102,24 @@ callback (`subscribe(this.load)`) is called from where it is passed.
 - `ui`: an Angular component's or directive's method that a template event
   (`(click)="save()"`), a `@HostListener` or a lifecycle hook (`ngOnInit`, …)
   calls (TypeScript, set by the code model, which reads the component's
-  template). `data.triggers` lists what calls it: `(click) <button>`,
-  `ngOnInit`. Templates are read as text, for their binding syntax only.
+  template). `data.triggers` lists what calls it: `(click) <button> Save`,
+  `ngOnInit`; a control's trigger ends with the words a person sees on it, its
+  own text (a quoted interpolation's string kept, a computed one left out) or
+  else its `aria-label`, `title`, `label`, `placeholder`, `alt` or `value`.
+  Templates are read as text, for their binding syntax only.
+
+## Pages
+
+A component's type (a class, or the module of a Vue or React component) carries
+`data.routes`: the full paths a router shows it at (`/admin/orders/:id`). They
+come from the program's route tables, arrays of objects with a string `path`
+naming a component (`component`, `loadComponent`, `element`, `Component`,
+`lazy`) or children (`children`, `loadChildren`): Angular's `Routes`, Vue
+Router's `routes` and React Router's route objects. A component is named
+directly, by a lazy import, or as JSX; a child's path joins its parent's unless
+it starts with `/`, and a table no other names is mounted at the root. Routes
+written as JSX (`<Route>`) and a module's routes reached only through
+`RouterModule.forChild` are not read.
 
 ## The joined model
 

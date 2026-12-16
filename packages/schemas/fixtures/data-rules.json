@@ -483,7 +483,8 @@
         {"name":"project","type":"string","required":false},
         {"name":"stub","type":"boolean","required":false},
         {"name":"assembly","type":"string","required":false},
-        {"name":"annotations","type":"strings","required":false}
+        {"name":"annotations","type":"strings","required":false},
+        {"name":"routes","type":"strings","required":false}
       ]
     },
     {

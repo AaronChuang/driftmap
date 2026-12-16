@@ -6,6 +6,7 @@ import {angularDecorator, decorators, stringProperty} from './decorators.js'
 import {LIFECYCLE} from './frameworks.js'
 import type {Model} from './model.js'
 import {isCallable, memberName} from './syntax.js'
+import {controlLabel, triggerOf} from './labels.js'
 import {eventBindings, handlerCalls} from './templates.js'
 import {addTrigger, type Triggers} from './triggers.js'
 
@@ -16,7 +17,9 @@ export async function entries(model: Model, node: ts.ClassDeclaration): Promise<
   const triggers: Triggers = new Map()
   for (const template of await templates(model, node, decorator.options)) {
     for (const binding of eventBindings(template)) {
-      for (const name of handlerCalls(binding.handler)) addTrigger(triggers, name, `(${binding.event}) <${binding.element}>`)
+      const label = controlLabel(binding.following, binding.element, binding.attributes)
+      const trigger = triggerOf(`(${binding.event})`, binding.element, label)
+      for (const name of handlerCalls(binding.handler)) addTrigger(triggers, name, trigger)
     }
   }
   for (const member of node.members) {

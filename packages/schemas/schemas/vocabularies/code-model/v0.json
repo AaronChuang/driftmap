@@ -53,6 +53,11 @@
                           "description": "The names of its annotations, attributes or decorators (`Entity`, `Bean`, `Input`): what a framework reads it by.",
                           "type": "array",
                           "items": {"type": "string"}
+                        },
+                        "routes": {
+                          "description": "The pages a router shows it at, as full paths (`/admin/orders/:id`), from the program's route tables.",
+                          "type": "array",
+                          "items": {"type": "string"}
                         }
                       }
                     }

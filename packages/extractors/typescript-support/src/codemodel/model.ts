@@ -12,6 +12,7 @@ import {connect} from './connect.js'
 import {declare} from './declare.js'
 import {groupOf} from './groups.js'
 import {Requests} from './requests.js'
+import {routes} from './routes.js'
 import {isParameterProperty, memberKind, memberName, topLevel} from './syntax.js'
 import {textOf} from './texts.js'
 import {isVueScript, VIRTUAL} from './vue.js'
@@ -34,6 +35,7 @@ export async function codeModel(project: Project): Promise<Extraction> {
   for (const {source, checker} of project.sources) {
     if (own.has(source.fileName)) await connect(model, source, checker)
   }
+  routes(model)
   model.requests.relay()
   const byId = (a: {id: string}, b: {id: string}) => compareIds(a.id, b.id)
   // A relationship whose end isn't recorded is left out and counted, so one the model got wrong costs that line, not

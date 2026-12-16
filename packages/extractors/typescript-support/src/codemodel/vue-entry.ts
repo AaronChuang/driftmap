@@ -7,6 +7,7 @@ import {Flow} from './flow.js'
 import {VUE_HOOKS} from './frameworks.js'
 import type {Model} from './model.js'
 import {holdsFunction, memberName, moduleMembers, setupId} from './syntax.js'
+import {controlLabel, triggerOf} from './labels.js'
 import {addTrigger, type Triggers} from './triggers.js'
 import {pascal, VIRTUAL, vueBindings, vueExpressions, vueHandlerCalls, vueNames, vueTags, vueTemplate} from './vue.js'
 
@@ -49,7 +50,9 @@ export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.Ty
   model.builder.mark(setup, {entry: 'ui', triggers: [...triggers].toSorted()})
   const handlers: Triggers = new Map()
   for (const binding of vueBindings(template)) {
-    for (const name of vueHandlerCalls(binding.handler)) addTrigger(handlers, name, `(@${binding.event}) <${binding.element}>`)
+    const label = controlLabel(binding.following, binding.element, binding.attributes)
+    const trigger = triggerOf(`(@${binding.event})`, binding.element, label)
+    for (const name of vueHandlerCalls(binding.handler)) addTrigger(handlers, name, trigger)
   }
   for (const member of moduleMembers(source)) {
     const name = memberName(member)
