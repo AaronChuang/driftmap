@@ -1712,9 +1712,21 @@ name = "projections-extractor-command-output"
 version = "0.7.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-command-results",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-command-results"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
