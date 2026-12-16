@@ -20,10 +20,13 @@ mod read;
 pub mod recording;
 mod suite;
 
+pub use cel::callable;
 pub use evaluate::{Completeness, MAX_VIOLATIONS};
 pub use except::Options;
 pub use model::Recorded;
 pub use read::FORMAT;
+#[cfg(feature = "editing")]
+pub use read::{Site, Sites};
 pub use suite::FORMAT as TESTS_FORMAT;
 
 use crate::yaml;
@@ -46,6 +49,17 @@ pub fn is_rules_file(path: &str) -> bool {
 /// A structural rules file, read and checked.
 pub struct Rules {
     file: model::RulesFile,
+}
+
+/// Checks a rule tests file on its own, without its rules file: everything but the rules its cases name.
+pub fn check_tests(tests: &str) -> Result<(), Failure> {
+    suite::check(None, &yaml::parse(tests)?)
+}
+
+/// A rules file's CEL expressions for an editor (`Sites`), however much of the file is wrong; none when it isn't YAML.
+#[cfg(feature = "editing")]
+pub fn sites(text: &str) -> Option<Sites> {
+    yaml::parse(text).ok().map(|document| read::sites(&document))
 }
 
 impl Rules {
@@ -83,6 +97,11 @@ impl Rules {
     pub fn test(&self, tests: &str) -> Result<Value, Failure> {
         let document = yaml::parse(tests)?;
         suite::run(&self.file, &document, None)
+    }
+
+    /// Checks a rule tests file against these rules without running it, as loading it for a run does.
+    pub fn check_tests(&self, tests: &str) -> Result<(), Failure> {
+        suite::check(Some(&self.file), &yaml::parse(tests)?)
     }
 
     /// Runs only the cases at `only` (indices into the file's `cases`): the others are reported `skipped`, in their
