@@ -1652,14 +1652,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-code-statistics"
+name = "projections-extractor-code-counts"
 version = "0.7.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "regex",
  "serde_json",
+ "tempfile",
  "tokei",
+]
+
+[[package]]
+name = "projections-extractor-code-statistics"
+version = "0.7.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-code-counts",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
