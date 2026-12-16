@@ -9,7 +9,8 @@ use projections_extractor_sdk::{Context, KeyLines, json_pointer, object, parse_j
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
-pub(crate) struct Package {
+/// A workspace package: its directory, its manifest and where each of its keys is.
+pub struct Package {
     /// Directory relative to the workspace root; empty for the root.
     pub directory: String,
     pub manifest_path: String,
@@ -43,7 +44,8 @@ impl Package {
     }
 }
 
-pub(crate) struct Workspace {
+/// The workspace's packages: the root and the members its package manager selects.
+pub struct Workspace {
     /// The root package first, then members by directory.
     pub packages: Vec<Package>,
     /// Package name to index, for names one package uses.
@@ -56,6 +58,8 @@ pub(crate) struct Workspace {
     pub owners: Vec<String>,
     /// Directory to package index.
     pub by_directory: BTreeMap<String, usize>,
+    /// Entity ID to package index.
+    pub by_id: BTreeMap<String, usize>,
 }
 
 /// The workspace patterns the manager reads: pnpm reads pnpm-workspace.yaml,
@@ -121,6 +125,7 @@ impl Workspace {
             owners,
         } = identities(&packages, manager == Manager::Pnpm)?;
         let by_directory = packages.iter().enumerate().map(|(i, p)| (p.directory.clone(), i)).collect();
+        let by_id = package_ids.iter().enumerate().map(|(i, id)| (id.clone(), i)).collect();
         Ok(Self {
             packages,
             ids,
@@ -128,6 +133,7 @@ impl Workspace {
             package_ids,
             owners,
             by_directory,
+            by_id,
         })
     }
 
