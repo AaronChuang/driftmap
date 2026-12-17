@@ -19,8 +19,8 @@ export function guardsOf(model: Model, key: string, node: ts.Expression, checker
     if (ts.isArrowFunction(each) || ts.isFunctionExpression(each)) return inlineGuard(model, key, each, checker)
     const callee = ts.isCallExpression(each) ? each.expression : each
     if (!ts.isIdentifier(callee) && !ts.isPropertyAccessExpression(callee)) return []
-    return declarationsOf(model, callee, checker).flatMap(declaration => {
-      const method = ts.isClassDeclaration(declaration) ? declaration.members.find(member => memberName(member) === key) : declaration
+    return declarationsOf(model, callee, checker).flatMap(declared => {
+      const method = ts.isClassDeclaration(declared) ? declared.members.find(member => memberName(member) === key) : declared
       const id = method ? model.memberId(method) : undefined
       return id === undefined ? [] : [id]
     })

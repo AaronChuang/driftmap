@@ -21,7 +21,7 @@ const change = (now: number | undefined, before: number | undefined) =>
   before === undefined || before === now ? String(now ?? '—') : `${String(before)} → ${String(now ?? '—')}`
 
 /** Whether a method is long or complex enough to be marked. */
-const long = (method: MethodMetric) => (method.lines ?? 0) >= longMethodLines || (method.branches ?? 0) >= complexMethodBranches
+const marked = (method: MethodMetric) => (method.lines ?? 0) >= longMethodLines || (method.branches ?? 0) >= complexMethodBranches
 
 interface MethodTableProps {
   methods: readonly MethodMetric[]
@@ -56,7 +56,7 @@ export function MethodTable({methods, naming, comparing, caption, sortedBy}: Met
       </thead>
       <tbody>
         {methods.map(method => (
-          <tr key={method.id} data-long={long(method) ? '' : undefined}>
+          <tr key={method.id} data-long={marked(method) ? '' : undefined}>
             <td>
               <NameButton naming={naming} level="method" id={method.id} />
               {/* A new method has no before to grow from: it is listed for its own size, and says so. */}
