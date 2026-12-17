@@ -4,6 +4,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "memberKind": "method",
         "signature": "main()",
         "sourceHash": "3714da6143e4793a",
@@ -35,6 +36,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "http.Handler",
         "signature": "Router(db: *sqlx.DB)",
@@ -67,6 +69,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "memberKind": "method",
         "returns": "chi.Router",
         "signature": "dailyRouter(h: *handler)",
@@ -99,6 +102,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -145,6 +149,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -191,6 +196,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "signature": "Register(mux: *http.ServeMux)",
         "sourceHash": "32bf063aaba5b5a9",
@@ -222,6 +228,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 2,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -268,6 +275,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "memberKind": "method",
         "returns": "bool",
         "signature": "diskFree()",
@@ -300,6 +308,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "memberKind": "method",
         "signature": "init()",
         "sourceHash": "69c1e545b25564b4",
@@ -331,6 +340,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 2,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -364,6 +374,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 3,
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -397,6 +408,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Store",
         "signature": "NewSQLStore(db: *sql.DB)",
@@ -429,6 +441,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "*Service",
         "signature": "NewService(store: Store)",
@@ -461,6 +474,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "signature": "Register(router: *gin.RouterGroup, service: *Service)",
         "sourceHash": "0285fcd439e7e3d7",
@@ -492,6 +506,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "(*Order, error)",
         "signature": "Get(id: int64)",
@@ -523,6 +538,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 2,
         "memberKind": "method",
         "returns": "error",
         "signature": "Place(order: *Order)",
@@ -600,6 +616,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "(*Order, error)",
         "signature": "Find(id: int64)",
@@ -644,6 +661,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "error",
         "signature": "Save(order: *Order)",
@@ -688,6 +706,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 2,
         "memberKind": "method",
         "returns": "error",
         "signature": "Charge(amount: float64)",
@@ -731,6 +750,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "*Client",
         "signature": "NewClient()",
@@ -763,6 +783,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "gin.HandlerFunc",
         "signature": "AuthMiddleware(required: bool)",
@@ -795,6 +816,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "(UserModel, error)",
         "signature": "FindOne(email: string)",
@@ -840,6 +862,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 2,
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -874,6 +897,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "signature": "Register(router: *gin.RouterGroup)",
         "sourceHash": "08a818233e157ae6",
@@ -905,6 +929,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -939,6 +964,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "error",
         "signature": "Save(user: *UserModel)",

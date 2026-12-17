@@ -61,6 +61,14 @@ pub const PYTHON: Decisions = Decisions {
     nested: &["function_definition", "class_definition"],
 };
 
+pub const GO: Decisions = Decisions {
+    kinds: &["if_statement", "for_statement", "expression_case", "type_case", "communication_case"],
+    binary: &["binary_expression"],
+    operators: &["&&", "||"],
+    otherwise: &[],
+    nested: &["function_declaration", "method_declaration"],
+};
+
 /// The ways through `node`: one, plus each decision under it.
 pub fn branches(node: Node<'_>, decisions: &Decisions) -> u32 {
     let mut count = 1;
@@ -135,6 +143,13 @@ fun f(a: Int?, b: Boolean) {
         let source = "class A { int f(int x) { switch (x) { case 1: return 1; default: return x > 0 || x < -1 ? 2 : 3; } } }";
         // One, and: case 1, ||, the ternary.
         assert_eq!(count(tree_sitter_java::LANGUAGE.into(), source, "method_declaration", &JAVA), 4);
+    }
+
+    #[test]
+    fn go_counts_cases_but_not_default() {
+        let source = "package p\nfunc f(x int) int {\n\tfor i := 0; i < x && x > 1; i++ {}\n\tswitch x {\n\tcase 1:\n\t\treturn 1\n\tdefault:\n\t}\n\tif x > 2 { return 2 }\n\treturn 0\n}\n";
+        // One, and: for, &&, case 1, if.
+        assert_eq!(count(tree_sitter_go::LANGUAGE.into(), source, "function_declaration", &GO), 5);
     }
 
     #[test]

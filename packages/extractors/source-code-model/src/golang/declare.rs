@@ -172,6 +172,7 @@ fn function(index: &Index<'_>, builder: &mut Builder, routes: &Routes, owner: &s
         "signature": function.signature,
         "accessibility": accessibility(&function.name),
         "sourceHash": function.hash,
+        "branches": function.branches,
     });
     if let Some(results) = &function.results_text {
         data["returns"] = json!(results);

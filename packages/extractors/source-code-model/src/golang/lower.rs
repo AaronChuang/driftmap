@@ -186,6 +186,9 @@ impl<'s> Reader<'s> {
             body: node.child_by_field_name("body").map(|b| self.block(b)).unwrap_or_default(),
             span: span(node),
             hash: digest(&dedented(node, self.source)),
+            branches: node
+                .child_by_field_name("body")
+                .map_or(1, |b| crate::branches::branches(b, &crate::branches::GO)),
         }
     }
 

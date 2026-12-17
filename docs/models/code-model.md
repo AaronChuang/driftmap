@@ -73,7 +73,8 @@ complexity: one, and one more for each `if`, loop, `case` (not the default),
 caught exception, conditional expression and `&&` or `||` (and Kotlin's `?:`,
 TypeScript's `??`). A function or class declared inside it is counted as a
 member of its own; a lambda written inside it is counted with it. The TypeScript
-code model and `source-code-model`'s Kotlin, Java and Python count it.
+code model, `dotnet-code-model` and `source-code-model` (Kotlin, Java, Python, Go)
+count it.
 
 ## Relationships
 
@@ -123,14 +124,20 @@ callback (`subscribe(this.load)`) is called from where it is passed.
   resolver a route table names (`canActivate`, `canActivateChild`,
   `canDeactivate`, `canMatch`, `canLoad`, `resolve`) is an entry too: a class's
   method of the key's name, a function, or the function a factory call is, with
-  triggers such as `canActivate /admin`; one written inline is not.
+  triggers such as `canActivate /admin`; one written inline is a member of its
+  own, `canActivate@12`, named for its key and line. A constructor or field
+  registering an Angular `effect` (or a render hook) is an entry with that
+  trigger.
 
 An event a component raises is a call of the handlers its parent's template
 binds to it, in the order the emit has among the raising member's calls: an
 Angular output's `emit` (`@Output()` or `output()`, by alias where it has one;
 the parent binds it on a tag or attribute the child's selector names) and a Vue
 `emit('save')` through `defineEmits` (bound as `@save` or `@toggle-sub-block`
-for `toggleSubBlock` on the tag of the imported component).
+for `toggleSubBlock` on the tag of the imported component). An Angular `model()`
+raises `nameChange` when it is set or updated. A Vue template raising an event
+itself (`@click="$emit('remove')"`) gives the parent's handler that control's
+trigger too.
 
 ## Pages
 
@@ -141,9 +148,10 @@ naming a component (`component`, `loadComponent`, `element`, `Component`,
 `lazy`) or children (`children`, `loadChildren`): Angular's `Routes`, Vue
 Router's `routes` and React Router's route objects. A component is named
 directly, by a lazy import, or as JSX; a child's path joins its parent's unless
-it starts with `/`, and a table no other names is mounted at the root. Routes
-written as JSX (`<Route>`) and a module's routes reached only through
-`RouterModule.forChild` are not read.
+it starts with `/`, and a table no other names is mounted at the root. React
+Router's `<Routes>` of `<Route path element>`s are a table too, nested `<Route>`s
+its children and an `index` route at its parent's path; a lazy `loadChildren`
+naming an Angular module reads the routes its `RouterModule.forChild(…)` holds.
 
 ## The joined model
 

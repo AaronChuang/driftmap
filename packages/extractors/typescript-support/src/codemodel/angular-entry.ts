@@ -4,7 +4,7 @@ import path from 'node:path'
 import ts from 'typescript'
 import {readSource} from '../shared.js'
 import {angularDecorator, decorators, stringProperty} from './decorators.js'
-import type {Outlet} from './events.js'
+import {outletOf, runsEffect} from './angular-outputs.js'
 import {LIFECYCLE} from './frameworks.js'
 import type {Model} from './model.js'
 import {isCallable, memberName} from './syntax.js'
@@ -38,6 +38,9 @@ export async function entries(model: Model, node: ts.ClassDeclaration): Promise<
   }
   for (const member of node.members) {
     const name = memberName(member)
+    // An effect or render hook a constructor or field registers runs again whenever what it reads changes.
+    const effect = name === undefined ? undefined : runsEffect(member)
+    if (name !== undefined && effect !== undefined) addTrigger(triggers, name, effect)
     if (name === undefined || !ts.isMethodDeclaration(member)) continue
     if (LIFECYCLE.has(name)) addTrigger(triggers, name, name)
     for (const listener of decorators(member).filter(each => each.name === 'HostListener')) {
@@ -48,7 +51,7 @@ export async function entries(model: Model, node: ts.ClassDeclaration): Promise<
   for (const member of node.members) {
     const name = memberName(member)
     const found = name === undefined ? undefined : triggers.get(name)
-    if (!found || !isCallable(member)) continue
+    if (!found || !(isCallable(member) || runsEffect(member) !== undefined)) continue
     model.builder.mark(model.memberId(member), {entry: 'ui', triggers: [...found].toSorted()})
   }
 }
@@ -66,43 +69,4 @@ async function templates(model: Model, node: ts.ClassDeclaration, options: ts.Ob
     if (text !== undefined) result.push(url.endsWith('.pug') ? pugHtml(text) : text)
   }
   return result
-}
-
-/**
- * What a template binds a component or directive by: the tags its selector names (`app-list`), or the attributes
- * (`[appTip]`, `button[appBusy]`); and its outputs, by the event a parent binds (`@Output('picked') pick`, `output()`).
- */
-function outletOf(model: Model, node: ts.ClassDeclaration, options: ts.ObjectLiteralExpression | undefined): Outlet {
-  const outlet: Outlet = {elements: [], attributes: [], outputs: new Map()}
-  for (const part of (options ? (stringProperty(options, 'selector') ?? '') : '').split(',')) {
-    const attributes = [...part.matchAll(/\[([\w-]+)/gu)].flatMap(match => (match[1] ? [match[1].toLowerCase()] : []))
-    const element = /^\s*([a-z][\w-]*)/iu.exec(part)?.[1]
-    if (attributes.length) outlet.attributes.push(...attributes)
-    else if (element) outlet.elements.push(element.toLowerCase())
-  }
-  for (const member of node.members) {
-    const name = memberName(member)
-    const id = model.memberId(member)
-    if (name === undefined || id === undefined || !ts.isPropertyDeclaration(member)) continue
-    const event = outputEvent(member, name)
-    if (event !== undefined) outlet.outputs.set(event, id)
-  }
-  return outlet
-}
-
-/** The event an output property raises: its alias or its name; undefined for a property that is no output. */
-function outputEvent(member: ts.PropertyDeclaration, name: string): string | undefined {
-  const decorator = decorators(member).find(each => each.name === 'Output')
-  if (decorator) {
-    const [alias] = decorator.arguments
-    return alias && ts.isStringLiteralLike(alias) ? alias.text : name
-  }
-  const call = member.initializer
-  if (!call || !ts.isCallExpression(call) || !ts.isIdentifier(call.expression)) return undefined
-  const callee = call.expression.text
-  if (callee !== 'output' && callee !== 'outputFromObservable') return undefined
-  // `output({alias})`; `outputFromObservable(source$, {alias})`.
-  const options = call.arguments[callee === 'output' ? 0 : 1]
-  const alias = options && ts.isObjectLiteralExpression(options) ? stringProperty(options, 'alias') : undefined
-  return alias ?? name
 }

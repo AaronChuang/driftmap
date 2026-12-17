@@ -7,10 +7,12 @@
 // (`canActivate: [AuthGuard]`, `canMatch: [adminGuard]`, `resolve: {user: UserResolver}`) run when a route is navigated
 // to, so each is an entry, started by its key and the route's path.
 import ts from 'typescript'
-import {lazy} from './lazy-imports.js'
 import type {Model} from './model.js'
+import {guardsOf} from './route-guards.js'
+import {jsxTableOf, routerModuleTables} from './route-jsx.js'
 import {guardTriggers, pathsOf, type Route} from './route-paths.js'
-import {memberName, topLevel} from './syntax.js'
+import {componentsOf, declarationsOf} from './route-targets.js'
+import {markTriggers} from './triggers.js'
 
 /** The properties that name the component a route shows. */
 const COMPONENT_KEYS = new Set(['component', 'loadComponent', 'element', 'Component', 'lazy'])
@@ -21,7 +23,8 @@ const CHILDREN_KEYS = new Set(['children', 'loadChildren'])
 /** The properties that name what a router runs before showing a route; a class guard's method is named as its key. */
 const GUARD_KEYS = new Set(['canActivate', 'canActivateChild', 'canDeactivate', 'canMatch', 'canLoad', 'resolve'])
 
-type Table = ts.ArrayLiteralExpression
+/** A route table: an array of route objects, or a JSX element holding `<Route>`s. */
+type Table = ts.Node
 
 /** Records `data.routes` on each component the program's route tables show. */
 export function routes(model: Model): void {
@@ -29,24 +32,18 @@ export function routes(model: Model): void {
   for (const {source, checker} of model.project.sources) {
     if (!model.own.has(source.fileName)) continue
     const visit = (node: ts.Node): void => {
-      if (ts.isArrayLiteralExpression(node)) {
-        const found = tableOf(model, node, checker)
-        if (found) tables.set(node, found)
-      }
+      const found = ts.isArrayLiteralExpression(node) ? tableOf(model, node, checker) : jsxTableOf(model, node, checker)
+      if (found) tables.set(node, found)
       ts.forEachChild(node, visit)
     }
     visit(source)
   }
   for (const [component, paths] of pathsOf(tables)) model.builder.mark(component, {routes: paths})
-  for (const [member, triggers] of guardTriggers(tables)) {
-    const marked = model.builder.entities.get(member)?.data?.triggers
-    const before = Array.isArray(marked) ? marked.filter(each => typeof each === 'string') : []
-    model.builder.mark(member, {entry: 'ui', triggers: [...new Set([...before, ...triggers])].toSorted()})
-  }
+  for (const [member, triggers] of guardTriggers(tables)) markTriggers(model.builder, member, triggers)
 }
 
 /** The routes of an array that is a route table: its objects with a string `path`, one at least showing something. */
-function tableOf(model: Model, node: Table, checker: ts.TypeChecker): Route<Table>[] | undefined {
+function tableOf(model: Model, node: ts.ArrayLiteralExpression, checker: ts.TypeChecker): Route<Table>[] | undefined {
   const objects = node.elements.filter(ts.isObjectLiteralExpression)
   const found = objects.flatMap(object => {
     const value = property(object, 'path')
@@ -71,70 +68,16 @@ function property(object: ts.ObjectLiteralExpression, name: string): ts.Expressi
   return undefined
 }
 
-/** The declarations an expression names, through imports, lazy imports and arrow functions. */
-function declarationsOf(model: Model, node: ts.Expression, checker: ts.TypeChecker): ts.Node[] {
-  if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) {
-    const body = ts.isBlock(node.body) ? returned(node.body) : node.body
-    return body ? declarationsOf(model, body, checker) : []
-  }
-  if (ts.isParenthesizedExpression(node) || ts.isAwaitExpression(node)) return declarationsOf(model, node.expression, checker)
-  if (ts.isJsxSelfClosingElement(node) || ts.isJsxElement(node)) {
-    const tag = ts.isJsxElement(node) ? node.openingElement.tagName : node.tagName
-    return ts.isIdentifier(tag) ? declarationsOf(model, tag, checker) : []
-  }
-  if (ts.isCallExpression(node)) return lazy(model, node)
-  if (ts.isIdentifier(node) || ts.isPropertyAccessExpression(node)) {
-    let symbol = checker.getSymbolAtLocation(node)
-    if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol)
-    return symbol?.declarations ?? []
-  }
-  return []
-}
-
-function returned(block: ts.Block): ts.Expression | undefined {
-  const statement = block.statements.find(ts.isReturnStatement)
-  return statement?.expression
-}
-
-/** The own types a route shows: a class, or the module of a Vue or React component. */
-function componentsOf(model: Model, node: ts.Expression, checker: ts.TypeChecker): string[] {
-  return declarationsOf(model, node, checker).flatMap(declaration => {
-    const owner = ts.isClassDeclaration(declaration) || ts.isSourceFile(declaration) ? declaration : topLevel(declaration)
-    const id = owner ? model.typeId(owner) : undefined
-    return id ? [id] : []
-  })
-}
-
-/** The route tables a route's children name: inline, by a variable, or by a lazy import of one. */
+/**
+ * The route tables a route's children name: inline, by a variable, by a lazy import of one, or by a lazy import of an
+ * Angular module whose `RouterModule.forChild(…)` holds them.
+ */
 function tablesOf(model: Model, node: ts.Expression, checker: ts.TypeChecker): Table[] {
   if (ts.isArrayLiteralExpression(node)) return [node]
-  return declarationsOf(model, node, checker).flatMap(declaration =>
-    ts.isVariableDeclaration(declaration) && declaration.initializer && ts.isArrayLiteralExpression(declaration.initializer)
+  return declarationsOf(model, node, checker).flatMap(declaration => {
+    if (ts.isClassDeclaration(declaration)) return routerModuleTables(declaration).flatMap(each => tablesOf(model, each, checker))
+    return ts.isVariableDeclaration(declaration) && declaration.initializer && ts.isArrayLiteralExpression(declaration.initializer)
       ? [declaration.initializer]
-      : [],
-  )
-}
-
-/**
- * The own members a guard key names: a class's method of the key's name (`AuthGuard`'s `canActivate`), a function
- * (`adminGuard`), or the function a factory call is (`roleGuard('admin')`); in a list, or a resolver object's values.
- * A function written inline runs no member of its own and is left out.
- */
-function guardsOf(model: Model, key: string, node: ts.Expression, checker: ts.TypeChecker): string[] {
-  return listed(node).flatMap(each => {
-    const callee = ts.isCallExpression(each) ? each.expression : each
-    if (!ts.isIdentifier(callee) && !ts.isPropertyAccessExpression(callee)) return []
-    return declarationsOf(model, callee, checker).flatMap(declaration => {
-      const method = ts.isClassDeclaration(declaration) ? declaration.members.find(member => memberName(member) === key) : declaration
-      const id = method ? model.memberId(method) : undefined
-      return id === undefined ? [] : [id]
-    })
+      : []
   })
-}
-
-/** The guards a key lists: an array's elements, a resolver object's values, or the one expression. */
-function listed(node: ts.Expression): readonly ts.Expression[] {
-  if (ts.isArrayLiteralExpression(node)) return node.elements
-  if (ts.isObjectLiteralExpression(node)) return node.properties.flatMap(each => (ts.isPropertyAssignment(each) ? [each.initializer] : []))
-  return [node]
 }

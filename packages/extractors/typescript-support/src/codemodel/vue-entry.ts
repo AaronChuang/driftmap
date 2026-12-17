@@ -56,6 +56,9 @@ export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.Ty
     const trigger = triggerOf(`(@${binding.event})`, binding.element, label)
     const names = vueHandlerCalls(binding.handler)
     for (const name of names) addTrigger(handlers, name, trigger)
+    for (const raised of binding.handler.matchAll(/\$emit\(\s*['"]([\w:-]+)['"]/gu)) {
+      if (raised[1]) model.events.raisedBy(`${setup}|${eventName(raised[1])}`, trigger)
+    }
     // An event a child component raises calls the handlers bound to it.
     const child = imported.get(binding.written.includes('-') ? pascal(binding.written) : binding.written)
     const called = names.flatMap(name => functions.get(name) ?? [])

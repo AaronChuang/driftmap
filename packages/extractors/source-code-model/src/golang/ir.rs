@@ -67,6 +67,8 @@ pub struct Function {
     pub hash: String,
     /// `Name(a int, b string)`
     pub signature: String,
+    /// The ways through its body (`branches`).
+    pub branches: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]

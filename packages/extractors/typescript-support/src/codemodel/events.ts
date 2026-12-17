@@ -3,9 +3,11 @@
 // (`(saved)="onSaved($event)"` on the child's selector, `@save="onSave"` on its tag), in the place the emit has among
 // the emitting member's calls.
 import ts from 'typescript'
+import {modelCall} from './angular-outputs.js'
 import type {Builder} from './builder.js'
 import type {Model} from './model.js'
 import {declarationOf, setupId} from './syntax.js'
+import {markTriggers} from './triggers.js'
 
 /** An event raised: by which member, at which of its calls, and which event (`key`). */
 interface Emit {
@@ -34,6 +36,8 @@ export class Events {
   readonly #emits: Emit[] = []
   readonly #outlets: Outlet[] = []
   readonly #listeners: Listener[] = []
+  /** What a person does in a child's template that raises an event there (`@click="$emit('close')"`), by event. */
+  readonly #raisedBy = new Map<string, Set<string>>()
 
   emit(from: string, order: number, key: string): void {
     this.#emits.push({from, order, key})
@@ -41,6 +45,11 @@ export class Events {
 
   outlet(outlet: Outlet): void {
     this.#outlets.push(outlet)
+  }
+
+  /** Records that `trigger`, in a Vue component's template, raises the event `key` names. */
+  raisedBy(key: string, trigger: string): void {
+    this.#raisedBy.set(key, new Set([...(this.#raisedBy.get(key) ?? []), trigger]))
   }
 
   listen(listener: Listener): void {
@@ -57,6 +66,10 @@ export class Events {
     }
     for (const {from, order, key} of this.#emits) {
       for (const handler of handlers.get(key) ?? []) builder.link('calls', from, handler, String(order), {order})
+    }
+    // A handler of an event the child's template raises is started by what a person does there too.
+    for (const [key, triggers] of this.#raisedBy) {
+      for (const handler of handlers.get(key) ?? []) markTriggers(builder, handler, triggers)
     }
   }
 
@@ -95,6 +108,12 @@ export function emitted(model: Model, checker: ts.TypeChecker, node: ts.CallExpr
   if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'emit') {
     const output = model.memberOf(declarationOf(checker, callee.expression))
     return output?.startsWith('ts:P:') === true ? output : undefined
+  }
+  // A model signal raises its change when it is set: `this.value.set(next)`, `this.value.update(…)`.
+  if (ts.isPropertyAccessExpression(callee) && (callee.name.text === 'set' || callee.name.text === 'update')) {
+    const declared = declarationOf(checker, callee.expression)
+    const held = declared && ts.isPropertyDeclaration(declared) ? declared.initializer : undefined
+    return held && ts.isCallExpression(held) && modelCall(held) ? model.memberOf(declared) : undefined
   }
   const [event] = node.arguments
   if (!ts.isIdentifier(callee) || !event || !ts.isStringLiteralLike(event)) return undefined

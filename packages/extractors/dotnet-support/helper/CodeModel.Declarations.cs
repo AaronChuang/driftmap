@@ -52,6 +52,7 @@ internal static partial class CodeModel
         // The declaration's text is read where it is shown; the model keeps a digest of it, so a change to the
         // text is still a change of the member, and where it is.
         if (Source(member) is { } source) data["sourceHash"] = Digest(source);
+        if (Branches(member) is { } branches) data["branches"] = branches;
         if (member is IMethodSymbol action && Route(type, action) is { } route)
         {
             data["route"] = route.Template;
