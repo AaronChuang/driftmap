@@ -62,7 +62,10 @@ workspace.
   package, the entity records each pin under `resolved` instead of a single
   `version`. Products listed without an explicit package (like a local package
   added as a folder) are matched to the unique referenced local package that
-  declares them, or otherwise reported in `metadata.unresolved`.
+  declares them, or otherwise reported in `metadata.unresolved`. A local package
+  reference outside the repository is listed in the extraction's limitations. An
+  explicit product from that reference stays unresolved. The extractor still
+  reports the Xcode targets and their other dependencies.
 - **Swift imports.** Reads top-level `import` statements across each target's
   Swift files (from its Sources build phase and Xcode 16 synchronized folders,
   respecting folder exceptions). Importing another target's module marks their
@@ -96,6 +99,18 @@ IDs with [`swift-package-dependencies`](swift-package-dependencies.md)
 | `projects`      | Array of .xcodeproj paths; default every one in the repository.                               |
 
 <!-- end generated: inputs -->
+
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`xcode-project`](../../../packages/extractors/xcode-project/README.md) library.
+When your organization has conventions of its own, such as leaving out test
+bundles, naming the feature each `<Feature>Kit` framework implements or marking
+the Swift packages it publishes, add them as a pass over the targets or the
+graph the built-in reads. You write this in a small typed program, run as a
+custom extractor, without forking the built-in; it keeps every target and
+package the built-in draws, under the same IDs. See
+[Extending](../../../packages/extractors/xcode-modules/README.md#extending).
 
 ## What a comparison shows
 

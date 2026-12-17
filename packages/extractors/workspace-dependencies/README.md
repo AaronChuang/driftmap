@@ -124,6 +124,59 @@ dependency for another platform) has no `resolved` value and is listed in
 every manager locks them, and neither are optional dependencies a platform
 skipped. A malformed or unsupported lockfile is an error.
 
+## Sources
+
+Each installed package records where the lockfile says it was fetched from, so a
+comparison shows a package that moves to another registry, or to Git, even at
+the same version:
+
+- `source.kind`: `registry`, `git`, `tarball` (any other URL), `file` (a `file:`
+  path) or `link` (`link:`, or Yarn's `portal:`). A workspace member is never an
+  installed package, so there is no `workspace` kind.
+- `source.host`: for a registry, a tarball or a Git repository, the origin it
+  came from: its scheme and host, lowercased, and its port unless the scheme's
+  default (`https://registry.npmjs.org`, `ssh://github.com`). Paths, queries,
+  fragments, user names, passwords and tokens are never kept, so a private
+  registry URL that embeds credentials doesn't leak into an extraction. Absent
+  when it can't be known, as when a registry setting names an environment
+  variable (`${NPM_REGISTRY}`).
+- `sources`: every source, in the parsed lockfile's key order, when the copies
+  of one package version installed in several places (npm and Bun nesting) came
+  from different sources, so a change to a nested copy alone shows; absent when
+  they agree.
+- `integrity`: `{algorithm, fingerprint}` for the hash the lockfile records: the
+  strongest of a Subresource Integrity string (`sha512`), or Yarn Berry's
+  `checksum` under its cache key (`yarn-cache-10c0`), or, for an older Yarn
+  classic entry without `integrity`, the SHA-1 in its `resolved` URL's fragment
+  (as `sha1`, so it equals the same digest written `sha1-…`). The fingerprint is
+  the first 16 hex digits (64 bits) of the SHA-256 of the hash, so the
+  extraction never holds the hash itself, and making other contents with the
+  same fingerprint takes about 2⁶⁴ tries. A comparison tells contents that
+  changed at the same version by it. Copies that record different hashes share
+  one fingerprint of them all (their algorithms joined, `sha1+sha512`), which a
+  change to any copy changes.
+
+Where a lockfile records a package's URL (npm's and Yarn classic's `resolved`,
+pnpm's `tarball`, Bun's registry), that is its source; a URL whose path is a
+registry's (`/<name>/-/<file>.tgz`) or whose origin is a configured registry is
+a registry's, any other a tarball. npm fetches a registry URL in its lockfile
+from the configured registry instead where `replace-registry-host` says to (by
+default, a `registry.npmjs.org` URL), so such a package's host is the configured
+registry's. pnpm and Yarn Berry never record a registry package's URL, Bun
+records only a registry other than its default, and npm leaves `resolved` out
+with `omit-lockfile-registry-resolved`: those packages come from the registry
+the repository configures for their scope, or the default. The registry
+settings, and nothing else, are read from `.npmrc` (`registry`,
+`@scope:registry`, and npm's `replace-registry-host`) for npm, pnpm and Bun,
+`pnpm-workspace.yaml`'s `registries` (either shape: registries keyed by URL with
+the `scopes` routed to them, or scopes mapped to URLs with `default`) for pnpm,
+which wins over `.npmrc`, `bunfig.toml` (`install.registry`, `install.scopes`)
+for Bun, which wins over `.npmrc`, and `.yarnrc.yml` (`npmRegistryServer`,
+`npmScopes`) for Yarn Berry. The defaults are `https://registry.npmjs.org`, and
+`https://registry.yarnpkg.com` for Yarn. A configuration file that can't be
+parsed leaves the registry unknown rather than failing. Settings outside the
+repository (a user's `~/.npmrc`, environment variables) aren't read.
+
 ## Model
 
 <!-- prettier-ignore -->
@@ -133,6 +186,9 @@ skipped. A malformed or unsupported lockfile is an error.
 | Workspace member | `workspace:./<path>` | `package` | as above; labelled with its name, or its path when it has none |
 | Installed package | `package:<name>`; when several versions are installed at once, the copy most packages depend on keeps it (the lowest version of those tied) and each other copy is `package:<name>@<line>`, so the copy already installed keeps its ID when another version appears | `external-package` | `name`: the package's name, whichever ID its version takes; `version`: the installed version |
 | Unresolved package | `package:<name>` | `external-package` | `name` alone: no lockfile, or the lockfile doesn't record it |
+
+An installed package also records where it was fetched from, `source`, and a
+fingerprint of its hash, `integrity` (see [Sources](#sources)).
 
 Each declaration in `dependencies`, `devDependencies`, `peerDependencies` or
 `optionalDependencies` is a relationship of that kind from the declaring package
@@ -203,6 +259,57 @@ manifests.
 `lockfileVersion`. Entities and relationships are sorted by ID, so the same
 revision always produces the same extraction.
 
+## Extending
+
+Teams record conventions in their packages' manifests that package managers
+ignore: an architectural layer, an owning team, a deployment unit, under a key
+of their own. The built-in draws each workspace package from what package
+managers read, so those don't show. Add the convention as a pass of your own
+after `graph`, over the [`node-workspace`](../node-workspace/README.md)
+library's default composition: `Dependencies::package` is the workspace package
+an entity is drawn from, its manifest included. The extension is a custom
+extractor: a small Rust program that runs the library's `main` with the default
+composition and your pass. Every package and dependency keeps its ID:
+
+```rust
+use projections_extractor_node_workspace::{PASS_GRAPH, Pass, defaults};
+use serde_json::json;
+
+fn main() -> std::process::ExitCode {
+    let layers = Pass::new("layers", |dependencies| {
+        let mut layers = Vec::new();
+        for entity in &dependencies.entities {
+            let Some(id) = entity["id"].as_str() else { continue };
+            if let Some(layer) = dependencies.package(id).and_then(|package| package.manifest["shop"]["layer"].as_str()) {
+                layers.push((id.to_owned(), layer.to_owned()));
+            }
+        }
+        for (id, layer) in layers {
+            if let Some(entity) = dependencies.entities.iter_mut().find(|entity| entity["id"] == id.as_str()) {
+                entity["data"]["layer"] = json!(layer);
+            }
+        }
+        Ok(())
+    });
+    projections_extractor_node_workspace::main(defaults().after(PASS_GRAPH, [layers]))
+}
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": {
+    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/dependencies/Cargo.toml"],
+    "sources": ["tools/dependencies"]
+  },
+  "renderer": "dependencies"
+}
+```
+
+The [`node-workspace` README](../node-workspace/README.md) describes the core
+(`Dependencies`, its `Workspace` and `Package`s, and `package`), the passes, and
+the example its extension conformance test runs.
+
 ## Tests
 
 `tests/fixtures/{npm,pnpm,yarn-classic,yarn-berry}` hold one workspace — a
@@ -215,6 +322,11 @@ document to the pnpm lockfile, and `tests/fixtures/pnpm-catalog` holds a
 synthetic two-document pnpm 12 lockfile with `catalog:` specifiers and registry
 revisions. `tests/fixtures/{pnpm,bun}-workspace-alias` hold one workspace with
 every workspace alias form in every dependency kind, locked by pnpm 11 and Bun
-1.4; the tests read each with its lockfile and without it. Regenerate the golden
-files with
+1.4; the tests read each with its lockfile and without it. `tests/output.rs`
+pins the extraction, or the failure, for every fixture under each package
+manager, a nested root, a revision without the workspace and the inputs and
+lockfiles that fail, byte for byte, in `tests/fixtures/goldens`. `src/lib.rs` is
+the descriptor and the [`node-workspace`](../node-workspace/README.md) library's
+default composition (`workspace`, `lockfile`, `graph`), whose modules are the
+parts this README describes. Regenerate the golden files with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-workspace-dependencies`.

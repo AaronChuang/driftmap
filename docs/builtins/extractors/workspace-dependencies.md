@@ -55,7 +55,14 @@ manager's own resolution rules, matching what `npm ci`,
 `bun install --frozen-lockfile` would install.
 
 Each workspace package becomes a `package` entity, and each installed
-third-party package becomes an `external-package` with its `version`. Both
+third-party package becomes an `external-package` with its `version` and where
+it was fetched from: its `source` (`registry`, `git`, `tarball`, `file` or
+`link`, and the registry or Git host, as scheme and host only, never a path or
+credentials) and a fingerprint of its `integrity` hash, never the hash itself.
+For pnpm, Yarn Berry and Bun, whose lockfiles don't record a registry package's
+URL, the registry comes from the repository's `.npmrc`, `pnpm-workspace.yaml`,
+`.yarnrc.yml` or `bunfig.toml`, and npm fetches a `registry.npmjs.org` URL from
+the registry `.npmrc` configures, as its `replace-registry-host` says. Both
 record the package's `name`, which an ID may encode (a second installed version
 is `package:<name>@<line>`), so selecting by name covers every version. Declared
 dependencies (`dependencies`, `devDependencies`, `peerDependencies`, and
@@ -78,6 +85,18 @@ records its key as `alias`, which the package's card shows:
 
 <!-- end generated: inputs -->
 
+## Extending it with your conventions
+
+The built-in is composable: it is composed from the public
+[`node-workspace`](../../../packages/extractors/node-workspace/README.md)
+library. When your team records conventions in its packages' manifests that
+package managers ignore (an architectural layer, an owning team, a deployment
+unit), add the convention as a pass that reads each workspace package's manifest
+and annotates, groups or relates it. You write this in a small typed program,
+run as a custom extractor, without forking the built-in; every package and
+dependency keeps its ID. See
+[Extending](../../../packages/extractors/workspace-dependencies/README.md#extending).
+
 ## What a comparison shows
 
 - **Added or removed packages** — a new dependency with everything it pulls in,
@@ -87,6 +106,14 @@ records its key as `alias`, which the package's card shows:
   component moved (`Major upgrade`, `Patch downgrade`), and the summary bar
   groups them into clickable filters (`18 major upgrades · 4 patch upgrades`,
   plus how many direct dependencies changed).
+- **Source changes**, ahead of everything else: a package now fetched from
+  another registry host
+  (`Source changed: registry.npmjs.org → npm.example.net`), another kind of
+  source (a registry package now from Git), or the same version with other
+  contents (a new integrity hash), with or without a version change. A host no
+  package came from before is called out (`New source host`), and the summary
+  bar counts each (`1 package from a new host · 2 sources changed`). Such a
+  package is always drawn, never folded into a summary card.
 - **Declaration changes**, such as moving a dependency from `devDependencies` to
   `dependencies` or widening a range from `^1.2.0` to `^1.3.0`.
 
@@ -127,8 +154,14 @@ workspace member then leads with its direct changes.
   reported in `metadata.unresolved`.
 - Because it reads lockfiles rather than querying registries, it doesn't include
   vulnerability data, licenses, or package contents.
+- Registries configured outside the repository (a user's `~/.npmrc`, environment
+  variables) aren't read, so for pnpm, Yarn Berry and Bun a package's host is
+  the repository's configured registry, or the package manager's default.
 - Character classes and extended globs in workspace patterns are rejected rather
   than guessed at.
+- Keys your team adds to its manifests (a layer, an owner) aren't drawn, unless
+  you add them as a convention (see
+  [Extending](#extending-it-with-your-conventions)).
 
 ## Related
 

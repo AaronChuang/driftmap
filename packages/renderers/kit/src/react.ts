@@ -7,6 +7,7 @@ export {
   type RendererExtraction,
   type RendererProps,
   type MountOptions,
+  type StepSlotsOf,
   type ViewOptions,
 } from './react/shell/props.js'
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
@@ -25,6 +26,7 @@ export {
   usePaintGate,
   usePaintHold,
   useSelectable,
+  useMedium,
   HeldPane,
   useHeldPane,
   Comparing,
@@ -40,6 +42,7 @@ export * from './react/shared-scale.js'
 export * from './react/categories.js'
 export * from './react/chip.js'
 export * from './react/chips.js'
+export * from './react/http-route.js'
 export * from './react/status-tab.js'
 export * from './react/generated.js'
 export * from './react/diff-components.js'

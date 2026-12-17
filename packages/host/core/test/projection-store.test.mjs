@@ -55,6 +55,15 @@ test('the controller is a settled snapshot: the same object until something chan
   store.stop()
 })
 
+test('the controller reports the medium the view is drawn for, interactive unless the host says static', () => {
+  const interactive = started()
+  assert.equal(interactive.snapshot().medium, 'interactive')
+  interactive.store.stop()
+  const drawn = started({medium: 'static'})
+  assert.equal(drawn.snapshot().medium, 'static')
+  drawn.store.stop()
+})
+
 test('renderer reports reach the controller through the stage binding', () => {
   const statuses = []
   const {snapshot} = started({onRendererStatusChange: status => statuses.push(status)})
@@ -181,6 +190,17 @@ test('the definition seeds the controls a renderer declares, once, with notices 
   // The same declaration again seeds nothing.
   report(snapshot, ready({controls: [{...zoom}]}))
   assert.equal(snapshot().controlValues.zoom, false)
+})
+
+test('graph metrics reach the frame before control declaration and survive changes without becoming controls', () => {
+  const metrics = [{field: '/data/lines', unit: 'lines'}]
+  const {snapshot} = started({presentation: {rendererOptions: {metrics, zoom: true}}})
+  assert.deepEqual(snapshot().stage.options, {metrics})
+  report(snapshot, ready({controls: [{id: 'zoom', type: 'toggle', label: 'Zoom', default: false}]}))
+  assert.deepEqual(snapshot().controlValues, {zoom: true})
+  assert.deepEqual(snapshot().notices, [])
+  snapshot().setControl('zoom', false)
+  assert.deepEqual(snapshot().stage.options, {metrics, zoom: false})
 })
 
 test('an action counts each run, so running it again is news to the renderer', () => {

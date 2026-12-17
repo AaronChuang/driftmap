@@ -174,6 +174,8 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   declareNouns: (nouns: SummaryNouns | undefined) => void
   /** The host's latest `options`, such as `showRelationships`; empty until it sends any. */
   options: RendererOptions
+  /** Icon overrides declared by the definition for its entry points. */
+  kindIcons?: ReadonlyMap<string, string> | undefined
   /** The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. */
   viewport: {width: number; height: number} | undefined
   /** Whether the person prefers reduced motion: present each frame without decorative movement. */
@@ -220,6 +222,16 @@ export interface DetailsContext {
  */
 export type DetailsOf = (row: EntityChange<Entity | Relationship>, context: DetailsContext) => readonly DetailsSection[] | undefined
 
+/**
+ * How many step slots of playback each step takes in a renderer (`MountOptions.stepSlots`), in the order given: `steps`
+ * are the forward steps (`travel` 1) or an explicit reverse order's (`travel` -1), `model` the model the renderer
+ * presents and `controls` the value of every declared control. An entry left out keeps the step at one slot.
+ */
+export type StepSlotsOf = (
+  steps: readonly ComparisonModel['steps'][number][],
+  context: {model: ComparisonModel; controls: Record<string, ControlValue>; travel: 1 | -1},
+) => readonly (number | undefined)[]
+
 /** How `mountRenderer` connects a renderer component to its host. */
 export interface MountOptions {
   /** Bundle name, used for `data-renderer` on the root element. */
@@ -239,6 +251,14 @@ export interface MountOptions {
    * `manual` leaves it to the component through `reportSteps`.
    */
   steps?: 'schedule' | 'manual'
+  /**
+   * How many step slots of playback each comparison step takes (`StepSlotsOf`, `PresentedStep.slots`): 0 for a step
+   * that changes nothing the renderer draws, such as one whose rows it folds into another step's change, which then
+   * takes no time (no window, hold or step end), or more than 1 for a step whose motion needs longer. The shell applies
+   * it before scheduling, so the step ends and slots it reports, the emphasis and `RendererProps.schedule` all follow
+   * it. Omit it for one slot per step.
+   */
+  stepSlots?: StepSlotsOf
   /** Controls the host draws for this renderer, declared in `ready` (see `declareControls` for document-dependent ones). */
   controls?: readonly RendererControl[]
   /**

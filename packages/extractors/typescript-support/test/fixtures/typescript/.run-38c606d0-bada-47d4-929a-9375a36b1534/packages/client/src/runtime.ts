@@ -1,1 +1,0 @@
-export const runtime = (shape: Shape): string => Deno.version.deno + String(shape.origin ?? 0);

@@ -32,6 +32,7 @@ pub mod limits;
 mod listing;
 mod output;
 mod own_files;
+mod pair_revisions;
 mod partial;
 mod placement;
 mod portable;
@@ -43,6 +44,7 @@ pub mod scope;
 pub mod sizes;
 mod source;
 mod stale_outputs;
+mod supplied;
 mod temporary;
 mod typescript_scope;
 mod unprepared;
@@ -64,9 +66,12 @@ pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
+pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};
 /// Removes a directory tree, read-only directories (Go's module cache) included.
 pub(crate) use temporary::remove as remove_tree;
-pub use verify::{RulesSource, UnreadableRules, Verify, canonical_inputs, record, rules_paths, test as test_rules, verify};
+pub use verify::{
+    InvalidRules, RulesSource, UnreadableRules, Verify, canonical_inputs, may_hold_rules, record, rules_paths, test as test_rules, verify,
+};
 
 use std::{
     collections::BTreeMap,

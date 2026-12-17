@@ -198,3 +198,9 @@ export const pickerGap = 4
 /** The compare picker's place before its button is measured, CSS px from the top and the right edge. */
 export const pickerTop = 44
 export const pickerEdge = 8
+
+// An exported page's still (export/still.ts).
+/** How long the still fades into the drawing under it, once the renderer has drawn. */
+export const stillFadeMs = 180
+/** The longest the still covers the stage: past this the view's own status (loading, a failure) shows. */
+export const stillHoldMs = 8000

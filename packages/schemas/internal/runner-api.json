@@ -1091,6 +1091,13 @@
             "joining": {"type": "boolean", "description": "Every part has finished, and they are being joined."}
           },
           "description": "While a composed extraction (a feature model) runs: which of its parts it extracts, `step` of `steps`, with that part's extractor and what it reads (a project, a tsconfig or a database context)."
+        },
+        "enforcement": {
+          "type": "object",
+          "required": ["enforcement", "projections"],
+          "properties": {"enforcement": {"type": "string"}, "projections": {"type": "array", "items": {}}},
+          "additionalProperties": true,
+          "description": "What an enforcement job (`POST /api/enforce`) found: how the rules stand overall, and each projection's verification with its problems at their places, or why its rules couldn't be enforced."
         }
       }
     }

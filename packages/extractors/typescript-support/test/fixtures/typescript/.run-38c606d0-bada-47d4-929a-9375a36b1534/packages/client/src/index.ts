@@ -1,1 +1,0 @@
-import type {Shape} from "@acme/core"; export {runtime} from "./runtime.js"; export function area(shape: Shape): number { return shape.width }

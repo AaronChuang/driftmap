@@ -12,6 +12,7 @@ import {randomUUID} from 'node:crypto'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {drawThemes, predatesBothThemes, projectionId, sha256, snapshotIndex, snapshotNotes} from '../lib.mjs'
+import {maxWidthInput} from '../max-width.mjs'
 import {
   annotation,
   artifactManifest,
@@ -29,6 +30,7 @@ import {
   savedDocumentPath,
 } from './lib.mjs'
 import {comparatorJudge} from './comparators.mjs'
+import {writePrArtifact} from './pr-artifact-page.mjs'
 
 const environment = process.env
 const output = (name, value) => {
@@ -45,6 +47,11 @@ const out = path.join(temporary, 'projections-pull-request')
 // With html, each drawn projection's interactive viewer, apart from the comparison so its artifact stays as it is.
 const htmlOut = path.join(temporary, 'projections-pull-request-html')
 const exportsHtml = environment.INPUT_HTML === 'true'
+// With pr-artifacts, each drawn projection's page for the pull request's Artifacts tab, in the comparison itself, for the
+// artifact command to publish.
+const exportsPrArtifacts = environment.INPUT_PR_ARTIFACTS === 'true'
+// The most each image's width is; empty, they hug their content.
+const maxWidth = maxWidthInput(environment.INPUT_MAX_WIDTH)
 rmSync(out, {recursive: true, force: true})
 rmSync(htmlOut, {recursive: true, force: true})
 mkdirSync(htmlOut, {recursive: true})
@@ -79,7 +86,7 @@ function documentFile(side, entry) {
   return file
 }
 
-const judge = comparatorJudge(plan, inputs)
+const judge = comparatorJudge(plan, inputs, headManifest)
 
 /**
  * A saved document (`{document}`), or why it couldn't be read (`{problem}`): it isn't JSON, which the CLI then
@@ -153,7 +160,7 @@ async function draw(id, document) {
   const notes = []
   const images = []
   let text
-  for (const run of await drawThemes(out, id, drawing => show(document, drawing))) {
+  for (const run of await drawThemes(out, id, drawing => show(document, drawing), {maxWidth})) {
     const {result} = run
     // The CLI prints the change list before it draws, so it is kept even when drawing fails.
     text ??= result.stdout.trim()
@@ -190,6 +197,15 @@ async function exportHtml(id, document) {
     return undefined
   }
   return {path: name, sha256: sha256(readFileSync(path.join(htmlOut, name)))}
+}
+
+/** Writes `document`'s page for the pull request's Artifacts tab (`writePrArtifact`); the CLI draws its stills itself. */
+function exportPrArtifact(id, document) {
+  return writePrArtifact(out, id, {
+    write: page => show(document, ['--pr-artifact', page]),
+    describe: failure,
+    warn: message => console.log(annotation('warning', `Projection ${id}`, message)),
+  })
 }
 
 /**
@@ -265,6 +281,7 @@ for (const id of ids) {
       const viewer = await exportHtml(id, drawing)
       if (viewer) projection.html = viewer
     }
+    if (exportsPrArtifacts) Object.assign(projection, await exportPrArtifact(id, drawing))
   } else if (drawing) projection.notes = [`Not drawn: at most ${maxDrawn} projections are.`]
   projections.push(projection)
 }

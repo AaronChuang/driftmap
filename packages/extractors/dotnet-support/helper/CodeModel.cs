@@ -114,7 +114,7 @@ internal static partial class CodeModel
         public void Link(string kind, string from, string to, string discriminator, Dictionary<string, object?>? data = null)
         {
             if (from == to && kind is "calls" or "holds" or "uses") return;
-            if (links.Add($"{kind}|{from}|{to}|{discriminator}")) Graph.Link(kind, from, to, discriminator, data ?? [], "authoritative");
+            if (links.Add($"{kind}|{from}|{to}|{discriminator}")) Graph.Link(kind, from, to, discriminator, data ?? []);
         }
 
         // The ID of a member or type this project uses: its own, or a stub for a referenced project's.

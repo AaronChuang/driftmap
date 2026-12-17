@@ -96,14 +96,17 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
   // Every name has version 0; only the artifact manifest has a later major.
   assert.deepEqual(
     published.filter(({version}) => version > 0),
-    [{name: 'artifact', version: 1}],
+    [
+      {name: 'artifact', version: 1},
+      {name: 'artifact', version: 2},
+    ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
   const strict = new Ajv2020({strict: true, strictTuples: false, strictTypes: false, strictRequired: false})
   for (const entry of published) strict.addSchema(JSON.parse(readFileSync(schemaFile(entry), 'utf8')))
   const artifacts = new Ajv2020({strict: true, strictTuples: false})
-  for (const version of [0, 1]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
-  for (const version of [0, 1]) artifacts.getSchema(id('artifact', version))
+  for (const version of [0, 1, 2]) artifacts.addSchema(JSON.parse(readFileSync(schemaFile({name: 'artifact', version}), 'utf8')))
+  for (const version of [0, 1, 2]) artifacts.getSchema(id('artifact', version))
   for (const entry of published) {
     const schema = strict.getSchema(id(entry.name, entry.version)).schema
     assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema')
@@ -395,6 +398,24 @@ test("a definition's kinds present their fields: a phrase of 1 to 64 characters 
   }
 })
 
+test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {
+  const accepts = rendererOptions => validate('definition', {...definition, presentation: {rendererOptions}})
+  const lines = {field: '/data/lines', unit: 'lines'}
+  assert.equal(accepts({metrics: [lines, {field: '/data/test~1count', unit: 'tests', icon: 'flask-conical'}], zoom: 100}), true)
+  assert.equal(accepts({metrics: false}), true)
+  assert.equal(accepts({other: [lines]}), false)
+  for (const metrics of [
+    [],
+    Array.from({length: 5}, () => lines),
+    [{...lines, unit: ' '}],
+    [{...lines, field: '/data/a/b'}],
+    [{...lines, icon: '<svg>'}],
+    [{...lines, extra: true}],
+  ]) {
+    assert.equal(accepts({metrics}), false, JSON.stringify(metrics))
+  }
+})
+
 test('scenarios schema accepts inline, path, single-extraction, custom-comparator and bundle-renderer scenarios', () => {
   const scenarios = (...items) => ({format: 'projections.scenarios', version: 0, title: 'Graph', renderer: 'graph', scenarios: items})
   for (const valid of [
@@ -586,6 +607,21 @@ test('a version 1 artifact manifest keeps each document role in its own director
   }
   // A version 1 manifest isn't version 0's.
   assert.equal(validate('artifact', {...manifest, projections: [entry('api')]}), false)
+
+  const path = 'nested/.github/projections/api/comparator.yaml'
+  const comparator = {path, sha256: 'e'.repeat(64), bytes: 1024 * 1024}
+  const v2 = {...manifest, version: 2, projections: [{...entry('api'), comparator: path}], comparators: [comparator]}
+  assert.equal(validate('artifact', v2, 2), true)
+  for (const name of ['.comparator.yaml', 'nested/.comparator.yml']) {
+    assert.equal(
+      validate('artifact', {...v2, comparators: [{...comparator, path: name}], projections: [{...entry('api'), comparator: name}]}, 2),
+      true,
+    )
+  }
+  assert.equal(validate('artifact', {...manifest, version: 2}, 2), false)
+  for (const invalid of [{path: 'nested/../comparator.yaml'}, {path: '/comparator.yaml'}, {sha256: 'bad'}, {bytes: comparator.bytes + 1}]) {
+    assert.equal(validate('artifact', {...v2, comparators: [{...comparator, ...invalid}]}, 2), false)
+  }
 })
 
 test('the environment schema accepts prepare steps, a toolchain and a strategy, and rejects unsafe or unknown ones', () => {

@@ -38,7 +38,7 @@ export interface RendererState<X extends Extraction = Extraction> {
   annotations: AnnotationMark[]
   /** The entity the host says is hovered in any pane, or `null`. */
   hovered: string | null
-  /** The host's latest `options` (control values by ID); `{}` until it sends any. Prefer `controlValues`. */
+  /** The host's latest `options`, including structured settings such as graph metrics. Prefer `controlValues` for declared controls. */
   options: RendererOptions
   /** The frame's size in CSS px from the host's `viewport`; undefined until it sends one. */
   viewport: {width: number; height: number} | undefined
@@ -189,6 +189,7 @@ export function useRenderer<const A extends readonly RendererAccepts[] | undefin
                 ...(init.pane === undefined ? {} : {pane: init.pane}),
                 ...(init.sizing === undefined ? {} : {sizing: init.sizing}),
                 ...(init.selectable === undefined ? {} : {selectable: init.selectable}),
+                ...(init.medium === undefined ? {} : {medium: init.medium}),
               },
               progress: progressFor(init, previous.progress),
             }))

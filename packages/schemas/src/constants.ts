@@ -174,6 +174,10 @@ export const minDurationMs = 500
 export const maxDurationMs = 120_000
 /** The most renderer controls a definition's `presentation.rendererOptions` sets. */
 export const maxRendererOptions = 32
+/** Maximum numeric metrics a graph card can show on its header line. */
+export const maxCardMetrics = 4
+/** Maximum characters in a graph header metric's unit. */
+export const maxMetricUnitLength = 24
 /** The most data attributes `presentation.versionAttributes` names. */
 export const maxVersionAttributes = 16
 /** The longest data attribute `presentation.versionAttributes` names, in characters. */
@@ -252,8 +256,10 @@ const mebibyte = 1024 * 1024
  * across jobs' artifacts) rather than one consumer reading an unbounded manifest.
  */
 export const maxArtifactProjections = 60
-/** The documents an artifact holds per extracted projection: its extraction and its verification. */
-export const artifactDocumentsPerProjection = 2
+/** An extraction, verification and (possibly shared) comparator. */
+export const artifactDocumentsPerProjection = 3
+/** The comparator contract's per-file ceiling. */
+export const maxArtifactComparatorBytes = mebibyte
 /** The largest manifest the CLI imports, in bytes: room for every projection's bounded diagnostics and notices. */
 export const maxArtifactManifestBytes = mebibyte
 /**

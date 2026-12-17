@@ -264,6 +264,11 @@ service tests validate these responses against it
   `{"path"?, "cases"?, "projection"?, "update"?, "coverage"?}` and runs the
   tests sandboxed without `--trust`; passing `update` rewrites snapshots and
   requires `--trust` (403 otherwise). See [Comparator tests](#comparator-tests).
+- `GET /api/rule-tests` and `POST /api/rule-tests/run` (repository mode) list
+  and run the projections' structural rule tests, and `POST /api/enforce` (a
+  job, as `POST /api/jobs` is) enforces their rules on the working tree's
+  extraction, each finding located; see
+  [Structural rules for editors](structural-rules.md).
 - `GET /api/renderers` returns
   `{"renderers": [<renderer.json manifests>], "customRendererBase": "/custom-renderers/<capability>/"}`
   (`customRendererBase` is `null` for saved documents, while `--png` serves the
@@ -313,9 +318,8 @@ service tests validate these responses against it
   `{"id", "status", "outputs", "diagnostics", "notices", "extraction" or "comparison"}`.
   An extraction whose projection has a rules file in the revision whose
   definition extracted it also has its `verification`, or, when the rules
-  couldn't be enforced, `verificationDiagnostics` saying why. While a composed
-  extraction (a feature model) runs, `progress` says which of its parts it
-  extracts: `{"step", "steps", "extractor", "subject"}`.
+  couldn't be enforced, `verificationDiagnostics` saying why. A composed
+  extraction's `progress` says which of its parts it extracts while it runs.
 - `GET /api/explore` (repository mode) returns `{"session", "candidates"}`,
   matching `projections explore --list --json` (`session` indicates whether this
   is an explore session).

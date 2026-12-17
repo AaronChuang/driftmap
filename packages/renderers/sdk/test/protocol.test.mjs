@@ -225,6 +225,8 @@ test('parseHostMessage validates structure and envelope', () => {
   const kinds = {
     secret: {color: 'danger', noun: {singular: 'secret key', plural: 'secret keys'}},
     hidden: {color: 'teal'},
+    route: {icon: 'square-terminal'},
+    badIcon: {icon: 'https://example.org'},
     odd: {color: '#ff0000'},
     blank: {noun: {singular: ' ', plural: 'x'}},
     // A field's phrase passes as declared; a blank or overlong one, or a field without one, is dropped.
@@ -238,6 +240,7 @@ test('parseHostMessage validates structure and envelope', () => {
     kinds: {
       secret: kinds.secret,
       hidden: kinds.hidden,
+      route: kinds.route,
       dependencies: {fields: {version: {phrase: 'requires'}}},
       'depends-on': kinds['depends-on'],
       proto: {fields: JSON.parse('{"__proto__": {"phrase": "requires"}}')},
@@ -285,9 +288,10 @@ test('parseHostMessage validates structure and envelope', () => {
   assert.equal(parseHostMessage(envelope({type: 'progress', progress: 0.5, highlighting: 1, direction: 0}), channel), undefined)
   assert.deepEqual(parseHostMessage(envelope({type: 'select', id: null}), channel), {type: 'select', id: null})
   assert.equal(parseHostMessage(envelope({type: 'select', id: 4}), channel), undefined)
-  assert.deepEqual(parseHostMessage(envelope({type: 'options', options: {showRelationships: false}}), channel), {
+  const metrics = [{field: '/data/lines', unit: 'lines'}]
+  assert.deepEqual(parseHostMessage(envelope({type: 'options', options: {showRelationships: false, metrics}}), channel), {
     type: 'options',
-    options: {showRelationships: false},
+    options: {showRelationships: false, metrics},
   })
   assert.deepEqual(parseHostMessage(envelope({type: 'viewport', width: 800, height: 600}), channel), {
     type: 'viewport',
@@ -337,6 +341,14 @@ test('parseHostMessage validates structure and envelope', () => {
   assert.equal(handled.selectable, false)
   assert.equal(parseHostMessage(envelope({...sized, selectable: false}), channel)?.selectable, false)
   assert.equal(parseHostMessage(envelope({...sized, selectable: 0}), channel), undefined)
+  // So does a frame drawn as a static image or recording; a medium the protocol doesn't name is refused.
+  assert.equal(parseHostMessage(envelope({type: 'environment', ...environment, medium: 'static'}), channel)?.medium, 'static')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'static'}), channel)?.medium, 'static')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'interactive'}), channel)?.medium, 'interactive')
+  assert.equal(parseHostMessage(envelope({...sized, medium: 'print'}), channel), undefined)
+  assert.equal(parseHostMessage(envelope({type: 'environment', ...environment, medium: true}), channel), undefined)
+  dispatch({environment: message => (handled = message)}, {type: 'environment', ...environment, medium: 'static'})
+  assert.equal(handled.medium, 'static')
   assert.equal(
     parseHostMessage(envelope({type: 'progress', progress: 1, highlighting: 0, direction: 1}), 'zyxwvutsrqponmlk9876'),
     undefined,
@@ -1736,6 +1748,27 @@ test('file-chunk validates strictly', () => {
   ]) {
     assert.equal(parseRendererMessage(envelope({...chunk, ...change}), channel), undefined, JSON.stringify(change))
   }
+})
+
+test('a static frame marks the document root, from init and environment alike, and only from them', async () => {
+  const {markMedium} = await import('../dist/client/dataset.js')
+  const attributes = new Map()
+  const view = {
+    document: {
+      documentElement: {setAttribute: (name, value) => attributes.set(name, value), removeAttribute: name => attributes.delete(name)},
+    },
+  }
+  markMedium(view, {type: 'init', medium: 'static'})
+  assert.equal(attributes.get('data-medium'), 'static')
+  markMedium(view, {type: 'select', id: null})
+  assert.equal(attributes.get('data-medium'), 'static')
+  markMedium(view, {type: 'environment', medium: 'interactive'})
+  assert.equal(attributes.has('data-medium'), false)
+  markMedium(view, {type: 'environment', medium: 'static'})
+  markMedium(view, {type: 'environment'})
+  assert.equal(attributes.has('data-medium'), false)
+  // A window without a document is left alone.
+  markMedium({}, {type: 'init', medium: 'static'})
 })
 
 test('the document root says the color mode of the last init or environment the renderer handled', async () => {

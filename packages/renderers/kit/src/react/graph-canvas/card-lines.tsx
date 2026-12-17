@@ -4,7 +4,9 @@ import type {Entity} from '@githubnext/projections-schemas'
 import type {TransitionNode} from '../../graph-transition.js'
 import {
   cardLabelLines,
+  cardLabelWrapRoom,
   cardTextMetrics,
+  cardWidthRange,
   cardTextWidth,
   contextLength,
   cutText,
@@ -12,12 +14,14 @@ import {
   entityKindLine,
   kindNote,
   kindText,
+  labelRoom as roomOnCard,
   type KindLineText,
 } from '../../card-text.js'
 import {cardIconRoom, hasIcon} from '../../card-icons.js'
+import {metricLayout} from '../../card-metrics.js'
 import {KindLine} from './cards.js'
 import type {Drawing} from './drawing.js'
-import {relabelRise, minimumKind, minimumNote} from '../../constants.js'
+import {relabelRise, minimumKind, minimumNote} from '../../constants/react.js'
 import {rollRounded, versionColumns, versionRollRuns, type VersionColumn} from '../../version-roll.js'
 
 /** What comes between a kind line and its note (see `KindLine`). */
@@ -30,6 +34,7 @@ export interface CardLinesLayout {
   top: number
   textLeft: number
   textRight: number
+  metrics: ReturnType<typeof metricLayout>
   /** Where the kind line's text starts: `textLeft`, or after the card's icon (see `GraphCanvasProps.icon`). */
   kindLeft: number
   kindY: number
@@ -65,7 +70,9 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   const top = -height / 2
   const textLeft = -width / 2 + (fileNode ? cardTextMetrics.fileInset : cardTextMetrics.inset)
   // `reserve` keeps room at the right of the card's top line, for an expander.
-  const textRight = width / 2 - cardTextMetrics.inset - reserve
+  const metrics = metricLayout(node, props.metrics, card, textScale)
+  const labelRight = width / 2 - cardTextMetrics.inset - reserve
+  const textRight = labelRight - metrics.reserve
   const kindLeft = textLeft + (!fileNode && hasIcon(node, props.icon) ? cardIconRoom : 0)
   const kindY = top + cardTextMetrics.firstBaseline
   const labelY = top + (fileNode ? cardTextMetrics.firstBaseline : cardTextMetrics.labelBaseline)
@@ -108,10 +115,15 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   // Text longer than the card holds ends in an ellipsis, and the card's tooltip has it whole. A file has no kind line,
   // so its detail sits at the right of its path, which leaves it room.
   const besideLabel = fileNode && detailWidth ? cardTextMetrics.detailGap + detailWidth : 0
-  const labelRoom = Math.floor((textRight - textLeft - besideLabel) / cardTextWidth('x', prose ? 'label' : 'mono', textScale))
+  const labelRoom = Math.floor(
+    ((fileNode ? textRight : labelRight) - textLeft - besideLabel) / cardTextWidth('x', prose ? 'label' : 'mono', textScale),
+  )
   const lineLimit = fileNode ? 1 : props.labelLines
-  const shown = cardLabelLines(entity.label, labelRoom, lineLimit)
-  const labels = [node.before, node.after].map(side => (side ? cardLabelLines(side.label, labelRoom, lineLimit) : shown))
+  // Where a label breaks: the card label wrap rule, as a diff card's label breaks (see `cardLabelWrapRoom`).
+  const widest = roomOnCard(cardWidthRange.max, prose, textScale)
+  const labelLinesOf = (label: string) => cardLabelLines(label, cardLabelWrapRoom(label, widest, labelRoom, lineLimit), lineLimit)
+  const shown = labelLinesOf(entity.label)
+  const labels = [node.before, node.after].map(side => (side ? labelLinesOf(side.label) : shown))
   const labelBottom = labelY + (Math.max(...labels.map(lines => lines.length)) - 1) * cardTextMetrics.labelLine
   const cutDetails = details.filter((text, index) => text !== undefined && fileDetails[index] !== shownDetails[index])
   const whole = [
@@ -127,6 +139,7 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
     top,
     textLeft,
     textRight,
+    metrics,
     kindLeft,
     kindY,
     labelY,
@@ -221,7 +234,7 @@ function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: Ca
         ) : null,
       )
     : (shownDetails[1] ?? shownDetails[0]) && (
-        <text x={textRight} y={kindY} textAnchor="end" {...identifier} className="node-detail pk-diff-text">
+        <text x={textRight} y={kindY} textAnchor="end" {...identifier} className="node-detail">
           {shownDetails[1] ?? shownDetails[0]}
         </text>
       )

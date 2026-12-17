@@ -4,10 +4,10 @@ import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync}
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import test from 'node:test'
-import {changelogProblems, parseFragment, readFragments} from '../src/lib/changelog.ts'
+import {changelogProblems, hasPullRequestFragment, parseFragment, readFragments} from '../src/lib/changelog.ts'
 import {assembleChangelog, releaseFragments, renderSection} from '../src/lib/changelog-notes.ts'
 import {changelogReport} from '../src/commands/changelog.ts'
-import {checkReport} from '../src/commands/work/check.ts'
+import {checkReport, preflightReport} from '../src/commands/work/check.ts'
 import {distAllowance, notesLengthProblems, releaseBodyLimit, versionNotes} from '../src/lib/release-notes.ts'
 
 const fragment = (section: string, ...lines: string[]) => `---\nsection: ${section}\n---\n\n${lines.join('\n')}\n`
@@ -45,6 +45,35 @@ test('a fragment names its section and holds one-line list items', () => {
   const parsed = parseFragment('changelog.d/12.md', fragment('fixes', '- **A fix** (#12). Why.', '  - A detail.'))
   assert.deepEqual(parsed.problems, [])
   assert.deepEqual(parsed.fragment, {file: 'changelog.d/12.md', section: 'fixes', lines: ['- **A fix** (#12). Why.', '  - A detail.']})
+})
+
+test('release notes hold no text GitHub Actions masks, which would empty the release plan output', () => {
+  const masked = (line: string) => parseFragment('changelog.d/12.md', fragment('fixes', line)).problems.map(({line: at}) => at)
+  for (const line of [
+    '- **Keyed** (#12): sent as `Authorization: Bearer KEY`, as before.',
+    '- **Basic** (#12): `Authorization: Basic dXNlcjpwYXNzd29yZA==`.',
+    '- **Token** (#12): `Authorization: token abc`.',
+    '- **Header** (#12): `Authorization: Basic KEY`.',
+    '- **PAT** (#12): a `ghp_0123456789abcdef` in the log.',
+  ]) {
+    assert.deepEqual(masked(line), [5], line)
+  }
+  // Prose the runner left unmasked in v0.7.0-rc.1's plan.
+  for (const line of [
+    "- **Link** (#12): catch the link's token from a tab, and uses no token on any host.",
+    '- **Kit** (#12): basic renderers.',
+  ]) {
+    assert.deepEqual(masked(line), [], line)
+  }
+  const root = repository({}, `${changelog}\n- **Keyed** (#9): \`Authorization: Bearer KEY\`.\n`)
+  try {
+    assert.deepEqual(
+      changelogProblems(root).map(({file, line}) => [file, line]),
+      [['CHANGELOG.md', changelog.split('\n').length + 1]],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
 })
 
 test('a malformed fragment says what to fix, at its line', () => {
@@ -281,7 +310,7 @@ const setVersion = (root: string, version: string) =>
   writeFileSync(join(root, 'Cargo.toml'), `[workspace]\nmembers = []\n\n[workspace.package]\nversion = "${version}"\n`)
 
 /** A Git repository at release version `version` whose first commit has `fragments`; returns it and that commit. */
-function releaseRepository(version: string, fragments: Record<string, string>): {root: string; base: string} {
+function releaseRepository(version: string, fragments: Record<string, string>) {
   const root = repository(fragments)
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', ...args], {
@@ -292,7 +321,7 @@ function releaseRepository(version: string, fragments: Record<string, string>): 
   git('init', '--quiet')
   git('add', '.')
   git('commit', '--quiet', '-m', 'Base')
-  return {root, base: git('rev-parse', 'HEAD')}
+  return {root, base: git('rev-parse', 'HEAD'), git}
 }
 
 const releaseGate = async (root: string, base: string) =>
@@ -333,4 +362,83 @@ test('a change that keeps the release version passes the release-fragments gate 
   const gate = await releaseGate(root, base)
   assert.equal(gate?.status, 'skip')
   assert.equal(gate.note, 'not a release: the release version is unchanged')
+})
+
+test('pull request fragment coverage treats root fragments and rollups like the hosted check', () => {
+  const changed = {path: 'changelog.d/98.md', status: 'modified'}
+  assert.ok(hasPullRequestFragment([changed]))
+  assert.ok(hasPullRequestFragment([{...changed, status: 'added'}]))
+  assert.ok(hasPullRequestFragment([{...changed, status: 'type changed'}]))
+  assert.ok(!hasPullRequestFragment([{...changed, path: 'changelog.d/README.md'}]))
+  assert.ok(!hasPullRequestFragment([{...changed, path: 'changelog.d/nested/98.md'}]))
+  const removed = {...changed, status: 'deleted'}
+  assert.ok(!hasPullRequestFragment([removed]))
+  assert.ok(hasPullRequestFragment([removed, {path: 'CHANGELOG.md', status: 'modified'}]))
+})
+
+test('preflight checks what the branch would push against the selected base', async t => {
+  const {root, base, git} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  writeFileSync(join(root, 'changelog.d/41.md'), fragment('fixes', '- Upstream fix.'))
+  git('add', '.')
+  git('commit', '--quiet', '-m', 'Upstream fragment')
+  const upstream = git('rev-parse', 'HEAD')
+
+  writeFileSync(join(root, 'changelog.d/README.md'), '# Edited instructions')
+  git('commit', '--quiet', '-am', 'Change contributor instructions')
+  writeFileSync(join(root, 'changelog.d/42.md'), fragment('fixes', '- A local fragment.'))
+  git('add', 'changelog.d/42.md')
+
+  const options = {only: ['changelog'], fast: true}
+  const withOldBase = await checkReport(root, {...options, since: base})
+  assert.deepEqual(withOldBase.preflight?.warnings, [])
+  const withUpstreamBase = await checkReport(root, {...options, since: upstream})
+  assert.equal(withUpstreamBase.preflight?.base?.commit, upstream)
+  assert.equal(withUpstreamBase.preflight.committedFiles, 1)
+  assert.match(withUpstreamBase.preflight.warnings[0] ?? '', /committed diff has no changelog fragment/u)
+  git('commit', '--quiet', '-m', 'Add branch fragment')
+  assert.deepEqual((await checkReport(root, {...options, since: upstream})).preflight?.warnings, [])
+})
+
+test('preflight distinguishes a failed committed diff from an empty one', t => {
+  const {root, base} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const comparison = {ref: 'base', commit: base, reason: '--since'}
+  assert.deepEqual(preflightReport(root, comparison, []).warnings, [])
+  assert.equal(preflightReport(root, comparison, []).committedFiles, 0)
+  const failed = preflightReport(root, {...comparison, commit: 'missing-commit'}, [])
+  assert.equal(failed.committedFiles, null)
+  assert.match(failed.warnings[0] ?? '', /committed diff could not be checked/u)
+})
+
+test('preflight exposes dependency skips and their exact follow-up commands without running a build', async t => {
+  const {root, git} = releaseRepository('0.3.1', {})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  writeFileSync(join(root, 'package.json'), JSON.stringify({workspaces: ['app', 'lib']}))
+  mkdirSync(join(root, 'lib/src'), {recursive: true})
+  writeFileSync(join(root, 'lib/package.json'), JSON.stringify({name: 'lib', scripts: {build: 'exit 99'}}))
+  writeFileSync(join(root, 'lib/src/index.ts'), 'export const id = 1')
+  mkdirSync(join(root, 'app/src'), {recursive: true})
+  writeFileSync(
+    join(root, 'app/package.json'),
+    JSON.stringify({name: 'app', dependencies: {lib: '*'}, scripts: {build: 'exit 99', typecheck: 'exit 99'}}),
+  )
+  writeFileSync(join(root, 'app/src/index.ts'), 'import {id} from "lib"')
+  git('add', '.')
+  git('commit', '--quiet', '-m', 'Set up workspaces')
+  const base = git('rev-parse', 'HEAD')
+  writeFileSync(join(root, 'app/src/index.ts'), 'import {id} from "lib"\nexport {id}')
+  const report = await checkReport(root, {fast: true, since: base, only: ['lint', 'typecheck']})
+  assert.equal(report.status, 'pass')
+  assert.equal(existsSync(join(root, 'lib/dist')), false)
+  assert.deepEqual(report.preflight?.warnings, [])
+  assert.deepEqual(
+    report.preflight.waiting,
+    ['typecheck', 'lint'].map(gate => ({
+      gate,
+      workspace: 'app',
+      build: 'npm run tools -- build app',
+      recheck: `npm run tools -- check --fast --only ${gate} --since ${base}`,
+    })),
+  )
 })

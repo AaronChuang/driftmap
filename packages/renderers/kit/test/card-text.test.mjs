@@ -3,6 +3,8 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {
   cardFooterHeight,
+  cardSection,
+  systemDisc,
   cardHeight,
   cardIconNames,
   cardIconRoom,
@@ -28,6 +30,31 @@ import {
   wrappedLabelRoom,
 } from '../dist/index.js'
 import {compare, entity, extraction, relationship} from './engine.mjs'
+
+test('a card band compares all systems and flags before grouping, wrapping or choosing a name', () => {
+  const before = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
+  const after = ['eight', ...before.slice(0, 6), 'nine']
+  const band = names => [
+    {label: 'Reaches', icon: 'arrow-up-right', discs: names.map(name => systemDisc(name, 'database')), empty: 'None'},
+    {label: 'Flags', icon: 'flag', items: names.map(name => ({name})), more: {singular: 'flag', plural: 'flags'}},
+  ]
+  const {lines} = cardSection({before, after}, band, 180, 1, true).after
+  const discs = lines.flatMap(line => line.discs ?? [])
+  assert.equal(discs.length, 9)
+  assert.deepEqual(
+    discs.filter(disc => disc.mark).map(disc => [disc.name, disc.mark]),
+    [
+      ['nine', 'added'],
+      ['seven', 'removed'],
+    ],
+  )
+  assert.deepEqual(
+    lines.filter(line => line.label === 'Flags').map(line => line.whole),
+    ['nine', '+7 more flags'],
+  )
+  assert.ok(lines.filter(line => line.discs).length > 1)
+  assert.ok(cardSection({before}, band, 320, 1, true).after.lines.every(line => !line.mark))
+})
 
 const one = (fields = {}) => ({after: {id: 'a', kind: 'service', label: 'api', ...fields}})
 
@@ -126,6 +153,38 @@ test('the card label wrap rule: a label that may wrap breaks at its own block, w
   assert.equal(cardLabelWrapRoom('x'.repeat(25), room, 26, 3), 26)
 })
 
+test('the card label wrap rule: a card wider than the widest keeps a label that fits on one line, in diff and every progress alike', async () => {
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {labelGrowth} = await import('../dist/react/graph-canvas/card-growth.js')
+  const room = labelRoom(cardWidthRange.max, false)
+  const flag = 'refund_ledger_keeps_history'
+  assert.ok(flag.length > room)
+  // On a card whose lines hold 39 characters (a graph's shared width, widened by another card's metrics), one line.
+  assert.equal(cardLabelWrapRoom(flag, room, 39, 3), 39)
+  // A label longer than that card holds balances on its width: two lines, not the three the widest card would take.
+  const name = 'Microsoft.Extensions.DependencyInjection.Abstractions'
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, 39, 3), 3).length, 2)
+  assert.equal(cardLabelLines(name, cardLabelWrapRoom(name, room, room, 3), 3).length, 3)
+  const drawing = {props: {textScale: 1}, kindOf: () => undefined}
+  for (const label of [flag, name, '@rspack/plugin-react-refresh']) {
+    const row = {id: 'a', after: {id: 'a', kind: 'flag', label}}
+    for (const width of [148, 216, 260, 330]) {
+      const diff = diffCardText({...row, kind: {text: 'Flag'}, width})
+        .lines.filter(line => line.className.startsWith('node-label'))
+        .map(line => line.spans.map(span => span.text).join(''))
+      const text = cardLinesLayout({...row, local: 1, width, height: 60}, row.after, drawing, false)
+      // A diff card wraps a label whole however many lines it takes; the other modes cut it after `titleLines`.
+      if (diff.length > titleLines) continue
+      // Diff and the other modes break the label alike, and the layout grows the card for exactly those lines.
+      assert.deepEqual(text.shown, diff, `${label} on a card ${width} wide`)
+      const grown = labelGrowth([row], {}, new Map([['a', width]]), 1, () => 0)?.get('a') ?? 0
+      assert.equal(grown, (diff.length - 1) * cardTextMetrics.labelLine)
+      // Where a card holds it, one line.
+      if (label.length <= labelRoom(width, false)) assert.deepEqual(diff, [label])
+    }
+  }
+})
+
 test('text cut short keeps its start, a kind line too', () => {
   assert.equal(cutText('payments', 20), 'payments')
   assert.equal(cutText('@typescript-eslint/eslint-plugin', 12), '@typescript…')
@@ -163,6 +222,65 @@ test('cards keep one width through a transition, and one revision has no status 
   }
   const single = await createGraphTransition(extractionModel(after), [], {widths})
   for (const node of single(1).nodes) assert.equal(node.height, cardHeight(node.after.kind) - cardFooterHeight, `${node.id}: no footer`)
+})
+
+test('a caption starts a row its badges wrap under, indented past it, and words without a pill end their row', async () => {
+  const {placeBadges, badgeMetrics} = await import('../dist/index.js')
+  const placed = placeBadges(
+    [
+      {text: 'Reaches', tone: 'caption'},
+      {text: 'Storage', prose: true},
+      {text: 'GitHub', prose: true},
+      {text: 'Payments', prose: true},
+      {text: 'Flags', tone: 'caption'},
+      'checkout_v2',
+      {text: 'loop +6', prose: true, tone: 'note'},
+      '+1',
+    ],
+    200,
+  )
+  const [reaches, storage, github, payments, flags, flag, note, more] = placed
+  assert.deepEqual([reaches.x, reaches.row], [0, 0])
+  assert.equal(storage.x, reaches.width + badgeMetrics.captionGap)
+  assert.equal(github.row, 0)
+  // Wrapped under its caption, past it.
+  assert.deepEqual([payments.row, payments.x], [1, storage.x])
+  assert.deepEqual([flags.row, flags.x], [2, 0])
+  assert.equal(flag.row, 2)
+  assert.equal(note.row, 2)
+  // Nothing follows a note in words: its width is only estimated.
+  assert.deepEqual([more.row, more.x], [3, flag.x])
+  for (const badge of placed) assert.ok(badge.x + badge.width <= 200 + 1e-9, `${badge.text} fits its row`)
+})
+
+test('in the diff, a badge only the before revision has stays under its own caption, and only After has notes', async () => {
+  const {unionBadges} = await import('../dist/graph-canvas/badges.js')
+  const caption = text => ({text, tone: 'caption'})
+  const united = unionBadges([caption('Reaches'), 'GitHub', caption('Flags'), 'a'], [caption('Reaches'), 'Storage', caption('Flags'), 'b'])
+  assert.deepEqual(
+    united.map(badge => (typeof badge === 'string' ? badge : badge.text)),
+    ['Reaches', 'Storage', 'GitHub', 'Flags', 'b', 'a'],
+  )
+  const text = badges => badges.map(badge => (typeof badge === 'string' ? badge : badge.text))
+  // Badges before any caption stay before every caption, so a lost one keeps its identity and is marked removed.
+  assert.deepEqual(text(unionBadges(['x'], [caption('Flags'), 'y'])), ['x', 'Flags', 'y'])
+  // A note describes its revision: the diff draws After's alone, or Before's when After has no badges.
+  const note = value => ({text: value, tone: 'note'})
+  assert.deepEqual(text(unionBadges([caption('Runs in'), 'a', note('+6')], [caption('Runs in'), 'a', note('+7')])), ['Runs in', 'a', '+7'])
+  assert.deepEqual(text(unionBadges([caption('Runs in'), note('+6')], [])), ['Runs in', '+6'])
+  // The same words under two captions are two badges.
+  const {badgeKeys} = await import('../dist/graph-canvas/badges.js')
+  const keys = badgeKeys([{text: 'GitHub', prose: true}, caption('Reaches'), {text: 'GitHub', prose: true}])
+  assert.equal(new Set(keys).size, 3)
+})
+
+test("a card's own content follows its step, and a card no step changes shows After's only at the transition's end", async () => {
+  const {revisionMix} = await import('../dist/react/graph-canvas/revision-mix.js')
+  assert.equal(revisionMix({status: 'modified', local: 0.4}, 0.2), 0.4)
+  // A rename is a step of its own, though the row is otherwise unchanged.
+  assert.equal(revisionMix({status: 'unchanged', renamed: true, local: 0.4}, 0.2), 0.4)
+  assert.equal(revisionMix({status: 'unchanged', local: 0}, 0.99), 0)
+  assert.equal(revisionMix({status: 'unchanged', local: 0}, 1), 1)
 })
 
 test('badges wrap into rows within the card, a lone overlong one ends in an ellipsis, and the card grows a row per row', async () => {
@@ -234,6 +352,56 @@ test("a card's kind line makes room for its icon, and only a known icon takes ro
   const card = diffCardText({after: row.after, kind: {text: 'Service'}, icon: true})
   assert.equal(card.lines[0].x, 16 + cardIconRoom)
   assert.equal(diffCardText({after: row.after, kind: {text: 'Service'}}).lines[0].x, 16)
+})
+
+test('header metrics reserve stable slots and show a struck old value, arrow and new value once in the diff', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const before = one({data: {lines: 1200, tests: 2}}).after
+  const after = one({data: {lines: 8, tests: 2}}).after
+  const metrics = item => [
+    {value: item.data.lines, unit: 'lines'},
+    {value: item.data.tests, unit: 'tests', icon: 'flask-conical'},
+  ]
+  const row = {before, after}
+  const drawing = {props: {metrics, textScale: 1}, kindOf: () => undefined}
+  const width = graphCardWidth(row, {metrics})
+  assert.equal(width, graphCardWidth({before}, {metrics}))
+  const layout = (local, diff, size) => cardLinesLayout({...row, local, width: size, height: 60}, local ? after : before, drawing, diff)
+  const start = layout(0, false, width)
+  assert.deepEqual(start.metrics, layout(1, false, width).metrics)
+  const card = diffCardText({...row, metrics})
+  assert.ok(card.width > width)
+  const text = layout(1, true, card.width)
+  assert.ok(text.textRight - text.kindLeft >= cardTextWidth('service', 'prose'))
+  const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
+  assert.match(markup, /data-card-icon="flask-conical"/u)
+  assert.match(markup, /pk-svg-was[^>]*>1200<\/tspan><tspan[^>]*>\s*→\s*<\/tspan><tspan class="pk-svg-now"[^>]*>8<\/tspan> lines/u)
+  assert.match(markup, /text-anchor="start">2 tests/u)
+})
+
+test('sparse metrics sharing a unit retain their field identity and tolerant changes stay neutral', async () => {
+  const {createElement} = await import('react')
+  const {renderToStaticMarkup} = await import('react-dom/server')
+  const {metricLayout} = await import('../dist/card-metrics.js')
+  const {HeaderMetrics} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const before = one({data: {code: 10, generated: 20}}).after
+  const after = one({data: {generated: 20}}).after
+  const read = item => Object.entries(item.data).map(([field, value]) => ({path: `/data/${field}`, unit: 'lines', value}))
+  const sparse = metricLayout({before, after}, read, true, 1)
+  assert.deepEqual(
+    sparse.slots.filter(slot => slot.changed).map(slot => [slot.was, slot.now]),
+    [['10', undefined]],
+  )
+  const varied = [{path: '/data/generated', within: true}]
+  const metrics = metricLayout({before: after, after: one({data: {generated: 21}}).after, varied}, read, true, 1)
+  const text = {metrics, textRight: 0, kindY: 0}
+  const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff: true, local: 1}))
+  assert.doesNotMatch(markup, /pk-svg-was|pk-svg-now|data-projections-changed-value/u)
+  assert.match(markup, />20<\/tspan>/u)
+  assert.match(markup, />21<\/tspan> lines/u)
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

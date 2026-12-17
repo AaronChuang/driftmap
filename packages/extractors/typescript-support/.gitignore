@@ -1,3 +1,5 @@
 test/fixtures/.toolchain*
 test/fixtures/.checkout-*
 .runtime-*
+# The scratch projects codemodel tests write and remove (test/codemodel-fixture.ts).
+test/fixtures/typescript/.run-*

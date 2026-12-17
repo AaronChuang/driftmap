@@ -1,1 +1,0 @@
-export {}; declare global { interface Shape { origin?: number } }

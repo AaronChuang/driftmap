@@ -7,24 +7,29 @@ import {diffCardMetrics} from '../../diff-card/metrics.js'
 import {displayed, DiffCardLines} from './cards.js'
 import {CardChangeMarks, plainBorderProps} from './card-change.js'
 import {CardAccentBand, CardBadges} from './facts.js'
+import {CardSection} from './section.js'
 import {CardLines, cardLinesLayout} from './card-lines.js'
 import type {Drawing} from './drawing.js'
 import {CardSubtitle} from './subtitle.js'
 import {CardIcon} from './card-icon.js'
+import {HeaderMetrics, metricWords} from './header-metrics.js'
+import {revisionMix} from './revision-mix.js'
 import {SvgIcon} from '../icons.js'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
-import {expanderMetrics} from '../../constants.js'
+import {presenceScale, expanderGap} from '../../constants.js'
+import {fileIconLift, fileIconOrigin, expanderMetrics} from '../../constants/react.js'
 import {SizedCompactFace} from './compact-card.js'
 import {rowIcons} from '../../card-icons.js'
-export {expanderMetrics} from '../../constants.js'
+export {expanderMetrics} from '../../constants/react.js'
 
 export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
-  const entity = displayed(node)
+  const mix = revisionMix(node, props.progress)
+  const entity = displayed(node, drawing.diff ? 1 : mix)
   const emphasis = props.emphasis(node)
   const {width, height} = node
   const card = props.cards?.get(node.id)
@@ -35,24 +40,29 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const action = opens ? (props.syntheticAction?.(entity) ?? {label: `Show ${entity.label}`}) : undefined
   const expander = action?.expanded !== undefined
   const compact = props.compact?.(node) ?? false
-  const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + 4 : 0)
+  const text = cardLinesLayout(node, entity, drawing, Boolean(card), expander ? expanderMetrics.size + expanderGap : 0)
   const {fileNode, top, labelY} = text
+  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix)
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
-  // The subtitle goes under the card's last line of text: the label, or a diff card's last line.
-  const textBottom = card ? top + Math.max(0, ...card.lines.map(line => line.y)) : text.labelBottom
+  // A source location belongs with the name, before the diff's field changes.
+  const source = Boolean(subtitle && props.sourceSubtitle?.(entity, subtitle))
+  const fieldOffset = source ? (props.subtitleGrowth?.get(node.id) ?? 0) : 0
+  const textBottom = card
+    ? top + Math.max(0, ...card.lines.filter(line => !source || line.className.startsWith('node-label')).map(line => line.y))
+    : text.labelBottom
   return (
     <g
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
       {...surfaceMark('card')}
       {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
-      transform={`translate(${node.x} ${node.y}) scale(${0.9 + node.opacity * 0.1})`}
+      transform={`translate(${node.x} ${node.y}) scale(${presenceScale.least + node.opacity * presenceScale.growth})`}
       {...mark(node, emphasis)}
       opacity={node.opacity}
       className={`graph-node ${selectedId === node.id ? 'selected' : ''}${receded(node.id) ? ' receded' : ''}${mixedChange(node) ? ' pk-mixed-change' : ''}${props.holdsChanges?.(node.id) ? ' pk-holds-changes' : ''}${compact ? ' pk-compact' : ''}`}
-      aria-label={cardName(node, entity, action, label)}
+      aria-label={cardName(node, entity, action, label) + numbers}
       {...(action || drawing.selectable
         ? {
             role: 'button',
@@ -96,6 +106,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             change={node}
             classification={classifyChange(node)}
             parts={drawing.statusOf(node)}
+            footer={props.sections?.get(node.id)?.footer}
             emphasis={emphasis}
             x={-width / 2}
             y={-height / 2}
@@ -103,21 +114,23 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
             height={height}
             inset={inset}
           />
+          <CardSection node={node} drawing={drawing} />
           <CardAccentBand node={node} drawing={drawing} />
           {fileNode && (
             <path
               className="node-file-icon"
               aria-hidden="true"
-              transform={`translate(${100 - width / 2} ${(card ? top + diffCardMetrics.firstBaseline : labelY) - 4})`}
+              transform={`translate(${fileIconOrigin - width / 2} ${(card ? top + diffCardMetrics.firstBaseline : labelY) - fileIconLift})`}
               d="M-82.5 -7.5h6.5l3.5 3.5v11h-10z M-76 -7.5v3.5h3.5"
             />
           )}
           {card ? (
-            <DiffCardLines card={card} top={top} left={-width / 2} />
+            <DiffCardLines card={card} top={top} left={-width / 2} fieldOffset={fieldOffset} />
           ) : (
             <CardLines node={node} text={text} reducedMotion={props.reducedMotion} />
           )}
           {!fileNode && <CardIcon node={node} icon={props.icon} diff={drawing.diff} x={text.textLeft} baseline={text.kindY} />}
+          {text.metrics.reserve > 0 && <HeaderMetrics text={text} diff={Boolean(card)} local={mix} />}
           <CardSubtitle node={node} drawing={drawing} baseline={textBottom} />
           <CardBadges node={node} drawing={drawing} />
           {expander && (
