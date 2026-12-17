@@ -166,6 +166,7 @@ impl<'s> Reader<'s> {
             body: body.map(|b| named(b).into_iter().map(|statement| self.expr(statement)).collect()),
             span: span(node),
             hash: body.map(|_| digest(&dedented(node, self.source))),
+            branches: body.map(|b| crate::branches::branches(b, &crate::branches::JAVA)),
         })
     }
 

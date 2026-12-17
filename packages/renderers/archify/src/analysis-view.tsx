@@ -99,8 +99,8 @@ const tableBlurb = (): Partial<Record<TableFinding['kind'], string>> => ({
     'Tables added, removed or with changed columns. Check there is a migration for each.',
   ),
   grown: t(
-    '這次變更裡多了不少行數或呼叫對象的方法，新增且已經很長的也算在內。',
-    'Methods this change made much longer or made call more, and new ones already long.',
+    '這次變更裡多了不少行數、呼叫對象或分支的方法，新增且已經很長或很複雜的也算在內。',
+    'Methods this change made much longer, made call more or gave more paths through, and new ones already long or complex.',
   ),
   hubs: t(
     '被依賴、也依賴別人的命名空間，依被依賴數乘上依賴數由高到低排列。它們知道得多、也被很多人知道，改動會往兩個方向擴散。',
@@ -112,6 +112,10 @@ const tableBlurb = (): Partial<Record<TableFinding['kind'], string>> => ({
     'Types mapped to tables that navigate to each other, such as EF Core navigations both ways, are usual for an ORM, so the dependency cycles leave them out.',
   ),
   busiest: t('呼叫其他方法最多的方法，通常承擔了太多責任。', 'Methods calling the most others, often doing too much.'),
+  complex: t(
+    '條件、迴圈、例外處理最多的方法（循環複雜度）：路徑越多，越難讀也越難測完整。',
+    'Methods with the most conditions, loops and caught exceptions (cyclomatic complexity): the more paths, the harder to read and to test fully.',
+  ),
   largest: t('成員最多的型別，可能需要拆分。', 'Types with the most members, which may want splitting.'),
   dependent: t(
     '依賴最多其他型別的型別：任何一個依賴改變，它都可能受影響。',
@@ -197,6 +201,8 @@ function TableOf({
       return <MethodSizes analysis={analysis} naming={naming} />
     case 'busiest':
       return <MethodTable methods={analysis.busiest} naming={naming} comparing={false} caption={caption} sortedBy="calls" />
+    case 'complex':
+      return <MethodTable methods={analysis.complex} naming={naming} comparing={false} caption={caption} sortedBy="branches" />
     case 'largest':
       return <TypeTable types={analysis.largest} naming={naming} caption={caption} sortedBy="members" />
     case 'dependent':

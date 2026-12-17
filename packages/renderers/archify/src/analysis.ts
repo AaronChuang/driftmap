@@ -1,15 +1,15 @@
 // What the analysis tab reads from the code model: dependency cycles between projects, namespaces, types, methods and entities,
 // with a path around each, and the sizes and couplings that say where code grew too large or too tangled; in a
 // comparison, what the change added to them.
-import {analysisLimit, grownCallsMin, grownLinesMin, longMethodLines} from './constants.js'
+import {analysisLimit, complexMethodBranches, longMethodLines} from './constants.js'
 import {changeOf, type ChangeMetrics} from './analysis-change.js'
 import {levels, linksOf, type AnalysisSource, type Level} from './analysis-links.js'
+import {grew, growth, methodsOf, pairResigned, type MethodMetric} from './analysis-methods.js'
 import {hubsOf, modulesOf, type ModuleMetric} from './analysis-modules.js'
 import {cyclesOf, graphOf, type Cycle, type Link, type Side} from './cycles.js'
-import type {Type} from './model-types.js'
-import {declaredOf} from './source.js'
 
 export type {Cycle, Link} from './cycles.js'
+export type {MethodMetric} from './analysis-methods.js'
 export {levels, namespaceKey, viaOf, type AnalysisSource, type Level} from './analysis-links.js'
 
 /** One value for each level. */
@@ -20,17 +20,6 @@ const byLevel = <T>(each: (level: Level) => T): Record<Level, T> => ({
   method: each('method'),
   entity: each('entity'),
 })
-
-/** A method's size and how many methods it calls, now and, in a comparison, before. */
-export interface MethodMetric {
-  id: string
-  owner: string
-  lines: number | undefined
-  linesBefore?: number | undefined
-  calls: number
-  callsBefore?: number | undefined
-  status: string
-}
 
 /** A type's size and coupling: its members, the types it depends on and the types that depend on it. */
 export interface TypeMetric {
@@ -59,9 +48,14 @@ export interface Analysis {
   /** The longest methods, those calling the most, and in a comparison those that grew. */
   longest: MethodMetric[]
   busiest: MethodMetric[]
+  /** The methods with the most ways through them. */
+  complex: MethodMetric[]
   grown?: MethodMetric[] | undefined
-  /** How many methods there are, how many have a line count (an extractor that locates them), and how many reach `longMethodLines`. */
-  methods: {count: number; measured: number; long: number}
+  /**
+   * How many methods there are, how many have a line count (an extractor that locates them), how many reach
+   * `longMethodLines`, how many have their ways through counted, and how many reach `complexMethodBranches`.
+   */
+  methods: {count: number; measured: number; long: number; branched: number; complex: number}
   largest: TypeMetric[]
   dependent: TypeMetric[]
   depended: TypeMetric[]
@@ -116,70 +110,6 @@ function cycleChangesOf(level: Level, before: readonly Cycle[], after: readonly 
 const distinct = (links: readonly Link[]) =>
   links.filter((link, index, all) => all.findIndex(other => other.from === link.from && other.to === link.to) === index)
 
-/** The lines a declaration spans, when its evidence says. */
-function linesOf(evidence: unknown): number | undefined {
-  const declared = declaredOf(evidence)
-  return declared ? declared.to - declared.from + 1 : undefined
-}
-
-/** Each method's size and calls, in each revision a comparison has. */
-function methodsOf(types: Iterable<Type>, calls: AnalysisSource['calls'], comparing: boolean): MethodMetric[] {
-  const callsOf = (id: string, side: Side) =>
-    new Set(
-      (calls.get(id) ?? []).flatMap(step => {
-        const absent = (side === 'before' && step.status === 'added') || (side === 'after' && step.status === 'removed')
-        return step.kind === 'calls' && !absent ? [step.to] : []
-      }),
-    ).size
-  return [...types].flatMap(type =>
-    type.members
-      .filter(member => member.data.memberKind === 'method' || member.data.memberKind === 'constructor')
-      .map(member => ({
-        id: member.id,
-        owner: type.id,
-        lines: member.status === 'removed' ? undefined : linesOf(member.evidence),
-        calls: callsOf(member.id, comparing ? 'after' : 'now'),
-        status: member.status,
-        ...(comparing
-          ? {
-              linesBefore: member.status === 'added' ? undefined : linesOf(member.before?.evidence ?? member.evidence),
-              callsBefore: member.status === 'added' ? undefined : callsOf(member.id, 'before'),
-            }
-          : {}),
-      })),
-  )
-}
-
-/**
- * A method whose signature changed reads as one removed and one added, its id holding its parameters: an added one
- * with a removed one of the same name in the same type is that method re-signed, measured against the one it replaced.
- */
-function pairResigned(methods: readonly MethodMetric[], code: AnalysisSource['code']): MethodMetric[] {
-  const labelOf = (method: MethodMetric) => code.types.get(method.owner)?.members.find(each => each.id === method.id)?.label
-  const keyOf = (method: MethodMetric) => `${method.owner}\n${labelOf(method) ?? method.id}`
-  const removed = new Map(methods.filter(each => each.status === 'removed').map(each => [keyOf(each), each]))
-  const replaced = new Set<MethodMetric>()
-  const paired = methods.map(method => {
-    const before = method.status === 'added' ? removed.get(keyOf(method)) : undefined
-    if (!before || replaced.has(before)) return method
-    replaced.add(before)
-    return {...method, status: 'resigned', linesBefore: before.linesBefore, callsBefore: before.callsBefore}
-  })
-  return paired.filter(method => !replaced.has(method))
-}
-
-/** Whether a method grew enough to be told: longer or calling more by the thresholds, or new and already long. */
-function grew(method: MethodMetric): boolean {
-  if (method.status === 'removed') return false
-  if (method.status === 'added') return (method.lines ?? 0) >= longMethodLines
-  const lines = (method.lines ?? 0) - (method.linesBefore ?? method.lines ?? 0)
-  const calls = method.calls - (method.callsBefore ?? method.calls)
-  return lines >= grownLinesMin || calls >= grownCallsMin
-}
-
-/** The growth a method is ranked by: its lines added, else its own lines when it is new. */
-const growth = (method: MethodMetric) => (method.status === 'added' ? (method.lines ?? 0) : (method.lines ?? 0) - (method.linesBefore ?? 0))
-
 /** The first `analysisLimit` of `items` by `score`, highest first (ties by `tie`), those scoring nothing left out. */
 const top = <T>(items: readonly T[], score: (item: T) => number, tie: (item: T) => number = () => 0) =>
   items
@@ -222,10 +152,18 @@ export function analyze(source: AnalysisSource, comparing: boolean, order: (a: s
       method => method.calls,
       method => method.lines ?? 0,
     ),
+    // Methods as complex: the longer first.
+    complex: top(
+      current,
+      method => method.branches ?? 0,
+      method => method.lines ?? 0,
+    ),
     methods: {
       count: current.length,
       measured: current.filter(method => method.lines !== undefined).length,
       long: current.filter(method => (method.lines ?? 0) >= longMethodLines).length,
+      branched: current.filter(method => method.branches !== undefined).length,
+      complex: current.filter(method => (method.branches ?? 0) >= complexMethodBranches).length,
     },
     largest: top(types, type => type.members),
     dependent: top(types, type => type.fanOut),

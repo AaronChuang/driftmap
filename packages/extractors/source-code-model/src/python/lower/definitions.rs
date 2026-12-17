@@ -96,6 +96,9 @@ impl<'s> Reader<'s> {
             body,
             span: span(node),
             hash: digest(&dedented(node, self.source)),
+            branches: node
+                .child_by_field_name("body")
+                .map_or(1, |b| crate::branches::branches(b, &crate::branches::PYTHON)),
         }
     }
 

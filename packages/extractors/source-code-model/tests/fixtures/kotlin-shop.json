@@ -4,6 +4,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Private",
+        "branches": 1,
         "memberKind": "constructor",
         "signature": "LegacyAudit()",
         "sourceHash": "f7d19e3873b8380c"
@@ -34,6 +35,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "void",
         "signature": "void record(String what)",
@@ -66,6 +68,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "String?",
         "signature": "charge(amount: Long): String?",
@@ -190,6 +193,7 @@
         "annotations": [
           "Scheduled"
         ],
+        "branches": 1,
         "entry": "background",
         "memberKind": "method",
         "returns": "Unit",
@@ -222,6 +226,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "String",
         "signature": "normalize(customer: String): String",
@@ -275,6 +280,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order",
         "signature": "find(id: Long): Order",
@@ -306,6 +312,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order",
         "signature": "place(order: Order): Order",
@@ -418,6 +425,7 @@
         "annotations": [
           "GetMapping"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -455,6 +463,7 @@
         "annotations": [
           "PostMapping"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",

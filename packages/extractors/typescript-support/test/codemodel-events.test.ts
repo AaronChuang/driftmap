@@ -139,3 +139,34 @@ export const routes = [
   assert.deepEqual(entity(`${guards}#roleGuard`)?.data?.triggers, ['canActivate /admin'], 'a factory is its guard')
   assert.deepEqual(entity(`${guards}#UserResolver.resolve`)?.data?.triggers, ['resolve /admin'])
 })
+
+test('a member counts the ways through its code, its inner functions apart', async t => {
+  const {entity} = await modelOf(
+    t,
+    {
+      'tsconfig.json': angularConfig,
+      'src/rules.ts': `export class Rules {
+  check(a: number, b?: string): string {
+    if (a > 1 && b) return b
+    for (const x of [a]) { try { void x } catch { return '' } }
+    switch (a) { case 1: return 'one'; default: return b ?? 'none' }
+  }
+  plain(): number { return 1 }
+}
+export const pick = (on: boolean) => (on ? 'yes' : 'no')
+export function outer(xs: number[]) {
+  function inner() { if (xs.length) return 1 }
+  return xs.filter(x => x > 0 || x < -1).length + (inner() ?? 0)
+}
+`,
+    },
+    'tsconfig.json',
+  )
+  const branches = (id: string) => entity(id)?.data?.branches
+  // One, and: if, &&, for, catch, case 1, ??.
+  assert.equal(branches('ts:M:src/rules.ts#Rules.check'), 7)
+  assert.equal(branches('ts:M:src/rules.ts#Rules.plain'), 1)
+  assert.equal(branches('ts:M:src/rules.ts#pick'), 2, 'an arrow function deciding in its expression')
+  // One, and: || in the callback, ?? ; not the inner function's if.
+  assert.equal(branches('ts:M:src/rules.ts#outer'), 3)
+})

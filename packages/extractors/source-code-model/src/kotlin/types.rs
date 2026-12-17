@@ -86,6 +86,7 @@ impl<'s> Reader<'s> {
             span: span(constructor),
             hash: None,
             signature: String::new(),
+            branches: None,
         };
         for parameter in parameters.into_iter().filter(|p| p.kind() == "class_parameter") {
             let Some(name) = child_of_kind(parameter, "identifier").map(|n| self.text(n)) else {

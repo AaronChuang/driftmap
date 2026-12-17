@@ -4,6 +4,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 2,
         "memberKind": "method",
         "returns": "User",
         "signature": "get_current_user(session: SessionDep)",
@@ -52,6 +53,7 @@
         "annotations": [
           "post"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -90,6 +92,7 @@
         "annotations": [
           "get"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -125,6 +128,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "None",
         "signature": "notify_placed(order_id: int)",
@@ -169,6 +173,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "dict",
         "signature": "charge(amount: float)",
@@ -212,6 +217,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Generator[Session, None, None]",
         "signature": "get_session()",
@@ -244,6 +250,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order | None",
         "signature": "get_order(*, session: Session, id: int)",
@@ -289,6 +296,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "constructor",
         "signature": "__init__(session: Session)",
         "sourceHash": "051a3f96c7ada2d3"
@@ -319,6 +327,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order",
         "signature": "place(order_in: OrderCreate, user: User)",
@@ -366,6 +375,7 @@
         "annotations": [
           "shared_task"
         ],
+        "branches": 1,
         "entry": "background",
         "memberKind": "method",
         "returns": "None",

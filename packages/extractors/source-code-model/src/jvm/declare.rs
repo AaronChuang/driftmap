@@ -145,6 +145,9 @@ fn method(index: &Index<'_>, builder: &mut Builder, at: usize, method: &Method, 
     if let Some(hash) = &method.hash {
         data["sourceHash"] = json!(hash);
     }
+    if let Some(branches) = method.branches {
+        data["branches"] = json!(branches);
+    }
     annotate(&mut data, &method.annotations);
     let label = if constructor { info.ty.name.as_str() } else { method.name.as_str() };
     builder.entity(

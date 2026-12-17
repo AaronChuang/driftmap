@@ -192,7 +192,7 @@ test('methods an extractor does not locate are counted, and not taken for short 
     },
   }
   const now = analyze(unlocated, false, order)
-  assert.deepEqual(now.methods, {count: 1, measured: 0, long: 0})
+  assert.deepEqual(now.methods, {count: 1, measured: 0, long: 0, branched: 0, complex: 0})
   assert.deepEqual(now.longest, [])
 })
 
@@ -402,5 +402,38 @@ test('a method whose signature changed is one method re-signed, grown against th
     analyze(resigned, true, order).grown.map(method => [method.id, method.status, method.linesBefore, method.lines]),
     [['ctl.save(a,b)', 'resigned', 40, 90]],
     'not a new method and a removed one',
+  )
+})
+
+test('methods are ranked by the ways through them, and one gaining paths grew', () => {
+  const method = (id, branches, before) => ({
+    id,
+    label: id,
+    status: before === undefined ? 'added' : 'modified',
+    data: {memberKind: 'method', branches},
+    ...(before === undefined ? {} : {before: {data: {memberKind: 'method', branches: before}}}),
+  })
+  const branching = {
+    ...source,
+    code: {...source.code, types: new Map([type('Svc', [method('svc.plain', 2, 2), method('svc.knot', 12, 6), method('svc.new', 10)])])},
+  }
+  const now = analyze(branching, false, order)
+  assert.deepEqual(
+    now.complex.map(each => [each.id, each.branches]),
+    [
+      ['svc.knot', 12],
+      ['svc.new', 10],
+      ['svc.plain', 2],
+    ],
+  )
+  assert.deepEqual([now.methods.branched, now.methods.complex], [3, 2])
+  const compared = analyze(branching, true, order)
+  assert.deepEqual(
+    compared.grown.map(each => [each.id, each.branchesBefore, each.branches]),
+    [
+      ['svc.knot', 6, 12],
+      ['svc.new', undefined, 10],
+    ],
+    'six more paths grew it, and a new method is told for being complex already',
   )
 })

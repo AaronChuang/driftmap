@@ -29,6 +29,7 @@ pub(super) const MEMBER: DataRule = DataRule {
         field("type", String, false),
         field("returns", String, false),
         field("sourceHash", String, false),
+        field("branches", Number, false),
         field("entry", Enum(&["http", "background", "ui", "grpc"]), false),
         field("triggers", Strings, false),
         field("route", String, false),

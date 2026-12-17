@@ -83,6 +83,10 @@
                           "description": "A digest of its declaration's text: a change to the text changes the member.",
                           "type": "string"
                         },
+                        "branches": {
+                          "description": "The ways through its body: one, and one more for each branch, loop, caught exception and `&&` or `||` (cyclomatic complexity).",
+                          "type": "number"
+                        },
                         "entry": {
                           "description": "Where a flow starts: a web action, a hosted service or a gRPC method a server serves (joined models), or a UI event or lifecycle hook.",
                           "enum": ["http", "background", "ui", "grpc"]

@@ -20,6 +20,7 @@ pub(super) fn function(
         "signature": function.signature,
         "accessibility": accessibility(&function.name),
         "sourceHash": function.hash,
+        "branches": function.branches,
     });
     if let Some(returns) = &function.returns_text {
         data["returns"] = json!(returns);

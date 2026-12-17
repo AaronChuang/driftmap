@@ -51,7 +51,7 @@ database or sends out of the process.
 | Kind       | What it is                                                                         | `data`                                                                                                                                                                                                                                          |
 | ---------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `type`     | A class, interface, record, struct, enum or delegate; a TypeScript module (a file) | `typeKind`, `namespace`, `signature`; `abstract`, `sealed`; `base` and `interfaces` for external ones; `project` (joined model); `annotations`; `routes`                                                                                        |
-| `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
+| `member`   | A field, property, event, constructor or method                                    | `memberKind`, `signature`, `type` (field, property, event) or `returns` (method), `accessibility`, `static`; `sourceHash`; `branches` (method); `entry` and `triggers` (see below); `route` and `httpMethod` for a web action; `reads` (joined model); `annotations` |
 | `sql`      | A raw SQL statement a member runs                                                  | `api` (`ef`, `dapper`, `command`), `text` (null when unknown), `tables` (inferred from the text), `via` (the member it was passed on through), `candidate`                                                                                      |
 | `external` | A call that leaves the process                                                     | `category` (`http`, `mail`, `package`, `grpc`), `method`, `target`, `assembly` (the package it goes through), `via` (the member it was sent through, when a caller supplied its address)                                                        |
 | `service`  | A service the repository deploys (joined model)                                    | `name`, `source` (`compose`, `kubernetes`), `directory` (the folder it is built from), `image`, `ports`                                                                                                                                         |
@@ -67,6 +67,13 @@ A method's or property's `evidence` holds `declaration` (its first line and
 column) and `declaration-end` (its last line): a renderer reads its text from
 the repository at the revision shown, and `sourceHash`, a digest of that text,
 makes a change to it a change of the member.
+
+A method's `branches` is the number of ways through its body, its cyclomatic
+complexity: one, and one more for each `if`, loop, `case` (not the default),
+caught exception, conditional expression and `&&` or `||` (and Kotlin's `?:`,
+TypeScript's `??`). A function or class declared inside it is counted as a
+member of its own; a lambda written inside it is counted with it. The TypeScript
+code model and `source-code-model`'s Kotlin, Java and Python count it.
 
 ## Relationships
 

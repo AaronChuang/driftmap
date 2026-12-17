@@ -502,6 +502,7 @@
         {"name":"type","type":"string","required":false},
         {"name":"returns","type":"string","required":false},
         {"name":"sourceHash","type":"string","required":false},
+        {"name":"branches","type":"number","required":false},
         {"name":"entry","type":{"enum":["http","background","ui","grpc"]},"required":false},
         {"name":"triggers","type":"strings","required":false},
         {"name":"route","type":"string","required":false},

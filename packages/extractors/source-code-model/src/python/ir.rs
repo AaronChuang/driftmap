@@ -62,6 +62,8 @@ pub struct Function {
     pub hash: String,
     /// `name(a: int, b = 1)`, without `self` or `cls`.
     pub signature: String,
+    /// The ways through its body (`branches`).
+    pub branches: u32,
 }
 
 pub struct Parameter {

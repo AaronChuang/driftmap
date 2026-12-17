@@ -1,7 +1,7 @@
 // The analysis tab's tables: methods by size and calls, types by members and coupling, and namespaces' coupling.
 import type {analyze, MethodMetric, TypeMetric} from './analysis.js'
 import {NameButton, type Naming} from './analysis-names.js'
-import {longMethodLines} from './constants.js'
+import {complexMethodBranches, longMethodLines} from './constants.js'
 import {bracketed, nounCount, t} from './words.js'
 
 /**
@@ -20,6 +20,9 @@ function Head({label, title, sorted = false}: {label: string; title?: string; so
 const change = (now: number | undefined, before: number | undefined) =>
   before === undefined || before === now ? String(now ?? '—') : `${String(before)} → ${String(now ?? '—')}`
 
+/** Whether a method is long or complex enough to be marked. */
+const long = (method: MethodMetric) => (method.lines ?? 0) >= longMethodLines || (method.branches ?? 0) >= complexMethodBranches
+
 interface MethodTableProps {
   methods: readonly MethodMetric[]
   naming: Naming
@@ -27,11 +30,13 @@ interface MethodTableProps {
   /** What the table is, for assistive tech: the heading above it says it to the eye. */
   caption: string
   /** The column it is ranked by, when one is. */
-  sortedBy?: 'lines' | 'calls'
+  sortedBy?: 'lines' | 'calls' | 'branches'
 }
 
 export function MethodTable({methods, naming, comparing, caption, sortedBy}: MethodTableProps) {
   if (!methods.length) return <p className="ad-analysis-none">{t('沒有', 'None')}</p>
+  // An extraction that doesn't count the ways through its methods has no column for them.
+  const branched = methods.some(method => method.branches !== undefined)
   return (
     <table className="ad-analysis-table">
       <caption className="sr-only">{caption}</caption>
@@ -40,11 +45,18 @@ export function MethodTable({methods, naming, comparing, caption, sortedBy}: Met
           <Head label={t('方法', 'Method')} />
           <Head label={t('行數', 'Lines')} sorted={sortedBy === 'lines'} />
           <Head label={t('呼叫數', 'Calls')} sorted={sortedBy === 'calls'} />
+          {branched ? (
+            <Head
+              label={t('路徑', 'Paths')}
+              title={t('穿過它的路徑數（循環複雜度）', 'Ways through it (cyclomatic complexity)')}
+              sorted={sortedBy === 'branches'}
+            />
+          ) : null}
         </tr>
       </thead>
       <tbody>
         {methods.map(method => (
-          <tr key={method.id} data-long={(method.lines ?? 0) >= longMethodLines ? '' : undefined}>
+          <tr key={method.id} data-long={long(method) ? '' : undefined}>
             <td>
               <NameButton naming={naming} level="method" id={method.id} />
               {/* A new method has no before to grow from: it is listed for its own size, and says so. */}
@@ -56,6 +68,7 @@ export function MethodTable({methods, naming, comparing, caption, sortedBy}: Met
             </td>
             <td>{comparing ? change(method.lines, method.linesBefore) : (method.lines ?? '—')}</td>
             <td>{comparing ? change(method.calls, method.callsBefore) : method.calls}</td>
+            {branched ? <td>{comparing ? change(method.branches, method.branchesBefore) : (method.branches ?? '—')}</td> : null}
           </tr>
         ))}
       </tbody>

@@ -148,6 +148,7 @@ impl<'s> Reader<'s> {
                 let code = Code {
                     span: span(node),
                     hash: digest(&dedented(node, self.source)),
+                    branches: crate::branches::branches(node, &crate::branches::KOTLIN),
                 };
                 Expr::Lambda(parameters, body, Some(code))
             }

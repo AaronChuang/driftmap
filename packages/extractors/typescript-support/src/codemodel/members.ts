@@ -2,6 +2,7 @@
 import ts from 'typescript'
 import {namedTypeDepth} from '../constants.js'
 import type {Data} from './builder.js'
+import {branchesOf} from './branches.js'
 import {decoratorNames} from './decorators.js'
 import {accessibility, body, declaration, digest, isReactComponent, signature, typeOf, typeText} from './declarations.js'
 import {groupOf} from './groups.js'
@@ -37,6 +38,8 @@ export function declareMember(model: Model, node: Member, owner: string, checker
   if (isReactComponent(node)) data.component = 'react'
   const text = body(node)
   if (text !== undefined) data.sourceHash = digest(text)
+  const branches = branchesOf(node)
+  if (branches !== undefined) data.branches = branches
   model.builder.entity(id, 'member', name, data, text === undefined ? [] : declaration(file, node, true))
   model.builder.link('contains', owner, id, 'member')
   // A data member of an own type composes it; a parameter of an own type is a dependency.

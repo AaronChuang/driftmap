@@ -4,7 +4,7 @@ import type {Analysis} from './analysis.js'
 import type {Counts} from './analysis-change.js'
 import type {AnalysisView, Finding, FindingGroup} from './analysis-findings.js'
 import {cycleCount} from './analysis-tally.js'
-import {grownCallsMin, grownLinesMin, longMethodLines} from './constants.js'
+import {complexMethodBranches, grownBranchesMin, grownCallsMin, grownLinesMin, longMethodLines} from './constants.js'
 import {t} from './words.js'
 
 interface Card {
@@ -200,8 +200,8 @@ export function Overview({analysis, view, groups, show}: Props) {
       ) : null}
       <p className="ad-analysis-none">
         {t(
-          `門檻：方法 ${longMethodLines} 行以上算長；變長指多了 ${grownLinesMin} 行或 ${grownCallsMin} 個呼叫對象。`,
-          `Thresholds: a method of ${longMethodLines} lines or more is long; one grew when it gained ${grownLinesMin} lines or ${grownCallsMin} callees.`,
+          `門檻：方法 ${longMethodLines} 行以上算長、${complexMethodBranches} 條路徑以上算複雜；變長指多了 ${grownLinesMin} 行、${grownCallsMin} 個呼叫對象或 ${grownBranchesMin} 條路徑。`,
+          `Thresholds: a method of ${longMethodLines} lines or more is long, of ${complexMethodBranches} paths or more complex; one grew when it gained ${grownLinesMin} lines, ${grownCallsMin} callees or ${grownBranchesMin} paths.`,
         )}
       </p>
     </article>

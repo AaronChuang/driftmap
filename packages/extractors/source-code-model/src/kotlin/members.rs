@@ -43,6 +43,7 @@ impl<'s> Reader<'s> {
                     body: body.map(|b| self.all(b)),
                     span: span(node),
                     hash: body.map(|_| digest(&dedented(node, self.source))),
+                    branches: body.map(|b| crate::branches::branches(b, &crate::branches::KOTLIN)),
                 });
             }
             "anonymous_initializer" => {
@@ -196,6 +197,7 @@ impl<'s> Reader<'s> {
             body: body.map(|b| child_of_kind(b, "block").map_or_else(|| self.all(b), |block| self.all(block))),
             span: span(node),
             hash: body.map(|_| digest(&dedented(node, self.source))),
+            branches: body.map(|b| crate::branches::branches(b, &crate::branches::KOTLIN)),
         })
     }
 

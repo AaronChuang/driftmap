@@ -6,6 +6,7 @@
 //! (imports, packages, declared types) as far as the sources say, not by a compiler: a call whose receiver's type isn't
 //! written down where the model can see it is left out rather than guessed.
 
+mod branches;
 mod golang;
 mod java;
 mod jvm;

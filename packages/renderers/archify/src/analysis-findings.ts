@@ -23,6 +23,7 @@ export type TableKind =
   | 'depended'
   | 'longest'
   | 'busiest'
+  | 'complex'
   | 'largest'
   | 'unused'
   | 'entities'
@@ -133,6 +134,7 @@ function projectGroups(analysis: Analysis, hasTables: boolean): FindingGroup[] {
       findings: [
         ...table('longest', analysis.longest.length),
         ...table('busiest', analysis.busiest.length),
+        ...table('complex', analysis.complex.length),
         ...table('largest', analysis.largest.length),
         ...table('unused', analysis.unused.length),
       ],

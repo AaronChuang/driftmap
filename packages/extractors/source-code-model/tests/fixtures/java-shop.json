@@ -4,6 +4,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "method",
         "returns": "String",
         "signature": "String charge(long amount)",
@@ -83,6 +84,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Internal",
+        "branches": 1,
         "memberKind": "constructor",
         "signature": "Cleanup(OrderRepository repository)",
         "sourceHash": "6b8f5f4da100218c"
@@ -116,6 +118,7 @@
         "annotations": [
           "Scheduled"
         ],
+        "branches": 1,
         "entry": "background",
         "memberKind": "method",
         "returns": "void",
@@ -148,6 +151,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "constructor",
         "signature": "DefaultOrderService(OrderRepository repository, PaymentClient payments, JdbcTemplate jdbc)",
         "sourceHash": "9e3f76b49c576dba"
@@ -181,6 +185,7 @@
         "annotations": [
           "Override"
         ],
+        "branches": 1,
         "memberKind": "method",
         "returns": "List<Order>",
         "signature": "List<Order> byCustomer(String customer)",
@@ -215,6 +220,7 @@
         "annotations": [
           "Override"
         ],
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order",
         "signature": "Order find(long id)",
@@ -249,6 +255,7 @@
         "annotations": [
           "Override"
         ],
+        "branches": 1,
         "memberKind": "method",
         "returns": "Order",
         "signature": "Order place(Order order)",
@@ -359,6 +366,7 @@
       "confidence": "authoritative",
       "data": {
         "accessibility": "Public",
+        "branches": 1,
         "memberKind": "constructor",
         "signature": "OrderController(OrderService orders)",
         "sourceHash": "22b47ae1837a19dc"
@@ -392,6 +400,7 @@
         "annotations": [
           "GetMapping"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",
@@ -429,6 +438,7 @@
         "annotations": [
           "PostMapping"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "POST",
         "memberKind": "method",
@@ -466,6 +476,7 @@
         "annotations": [
           "RequestMapping"
         ],
+        "branches": 1,
         "entry": "http",
         "httpMethod": "GET",
         "memberKind": "method",

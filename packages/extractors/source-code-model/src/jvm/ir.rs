@@ -85,6 +85,8 @@ pub struct Method {
     pub span: Span,
     pub hash: Option<String>,
     pub signature: String,
+    /// The ways through its body (`branches`); none without one.
+    pub branches: Option<u32>,
 }
 
 /// Where a piece of code is, and the digest of its text.
@@ -92,6 +94,7 @@ pub struct Method {
 pub struct Code {
     pub span: Span,
     pub hash: String,
+    pub branches: u32,
 }
 
 /// An expression or statement, as far as the model reads it.

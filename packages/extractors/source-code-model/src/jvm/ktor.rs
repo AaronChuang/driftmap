@@ -76,10 +76,10 @@ pub fn mount(files: &mut [File]) {
                 if !named.insert(name.clone()) {
                     continue;
                 }
-                let (span, hash) = handler
+                let (span, hash, branches) = handler
                     .code
                     .as_ref()
-                    .map_or((registrations.span, None), |code| (code.span, Some(code.hash.clone())));
+                    .map_or((registrations.span, None, None), |code| (code.span, Some(code.hash.clone()), Some(code.branches)));
                 ty.methods.push(Method {
                     name: name.clone(),
                     parameters: Vec::new(),
@@ -91,6 +91,7 @@ pub fn mount(files: &mut [File]) {
                     span,
                     hash,
                     signature: name,
+                    branches,
                 });
             }
         }

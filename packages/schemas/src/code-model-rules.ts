@@ -35,6 +35,10 @@ export const codeModelDataRules = [
       type: {type: 'string', description: "A field's, property's or event's type."},
       returns: {type: 'string', description: "A method's return type."},
       sourceHash: {type: 'string', description: "A digest of its declaration's text: a change to the text changes the member."},
+      branches: {
+        type: 'number',
+        description: 'The ways through its body: one, and one more for each branch, loop, caught exception and `&&` or `||` (cyclomatic complexity).',
+      },
       entry: {
         type: 'enum',
         values: ['http', 'background', 'ui', 'grpc'],

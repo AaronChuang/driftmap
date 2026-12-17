@@ -89,6 +89,9 @@ export const longMethodLines = 50
 /** A method that gained this many lines, or calls this many more methods, grew enough to be told in a comparison. */
 export const grownLinesMin = 10
 export const grownCallsMin = 3
+/** A method with this many ways through it or more is complex; one that gained this many more grew in a comparison. */
+export const complexMethodBranches = 10
+export const grownBranchesMin = 3
 
 /** How many names ⌘K lists for a query. */
 export const jumpLimit = 50

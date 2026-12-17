@@ -14,7 +14,7 @@ import {
   type TableKind,
 } from './analysis-findings.js'
 import type {Naming} from './analysis-names.js'
-import {longMethodLines} from './constants.js'
+import {complexMethodBranches, longMethodLines} from './constants.js'
 import {t, withCount} from './words.js'
 
 export const groupWords = (): Record<GroupKey, string> => ({
@@ -44,6 +44,7 @@ export const tableWords = (): Record<TableKind, string> => ({
   depended: t('被最多型別依賴的型別', 'Types most depended on'),
   longest: t('最長的方法', 'Longest methods'),
   busiest: t('呼叫對象最多的方法', 'Methods calling the most'),
+  complex: t('分支最多的方法', 'Most complex methods'),
   largest: t('成員最多的型別', 'Largest types'),
   unused: t('可能未被引用的型別', 'Possibly unreferenced types'),
   entities: t('資料實體之間的導覽', 'Navigations between entities'),
@@ -61,6 +62,11 @@ const tableNotes: Partial<Record<TableKind, (analysis: Analysis, count: number) 
     ),
   longest: analysis =>
     t(`${analysis.methods.long} 個達 ${longMethodLines} 行以上`, `${analysis.methods.long} of ${longMethodLines} lines or more`),
+  complex: analysis =>
+    t(
+      `${analysis.methods.complex} 個達 ${complexMethodBranches} 條路徑以上`,
+      `${analysis.methods.complex} with ${complexMethodBranches} paths or more`,
+    ),
   modules: (_, count) => t(`${count} 個，可排序`, `${count}, sortable`),
   // The page components' members are folded under the rest and said apart, so the count agrees with the overview's.
   api: (analysis, count) => {
