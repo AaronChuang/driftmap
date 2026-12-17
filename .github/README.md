@@ -26,7 +26,7 @@ Driftmap combines two open-source projects:
 
 | Project                                                                | Version                   | License                     | Role in Driftmap                                                                                                  |
 | ---------------------------------------------------------------------- | ------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| [Projections](https://github.com/githubnext/projections) (GitHub Next) | 0.6.0+ (`main`, 2cfb309f) | MIT                         | The framework: the runtime that extracts from code, the engine that compares two versions, the viewer and the CLI |
+| [Projections](https://github.com/githubnext/projections) (GitHub Next) | 0.8.0+ (`main`, 60dce36a) | MIT                         | The framework: the runtime that extracts from code, the engine that compares two versions, the viewer and the CLI |
 | [Archify](https://github.com/tt-a1i/archify) (tt-a1i)                  | 3.3.5 (fb0725d)           | Apache-2.0 (some files MIT) | The drawing: layout and rendering of class, sequence, architecture, ER and data-flow diagrams                     |
 
 Projections decides what to extract from the code and what differs between two

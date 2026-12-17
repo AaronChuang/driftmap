@@ -17,7 +17,7 @@ Driftmap 結合了兩個開源專案：
 
 | 專案                                                                    | 目前版本                            | 授權                       | 在 Driftmap 扮演的角色                                                  |
 | ----------------------------------------------------------------------- | ----------------------------------- | -------------------------- | ----------------------------------------------------------------------- |
-| [Projections](https://github.com/githubnext/projections)（GitHub Next） | 0.6.0 之後（`main` 分支，2cfb309f） | MIT                        | 整個工具的骨架：抽取程式碼的執行環境、比較兩個版本的引擎、viewer 與 CLI |
+| [Projections](https://github.com/githubnext/projections)（GitHub Next） | 0.8.0 之後（`main` 分支，60dce36a） | MIT                        | 整個工具的骨架：抽取程式碼的執行環境、比較兩個版本的引擎、viewer 與 CLI |
 | [Archify](https://github.com/tt-a1i/archify)（tt-a1i）                  | 3.3.5（fb0725d）                    | Apache-2.0（部分檔案 MIT） | 畫圖：類別圖、循序圖、架構圖、ERD、資料流圖的版面配置與繪製             |
 
 Projections 負責「從程式碼抽出什麼、兩個版本差在哪」，Archify 負責「怎麼畫成一張看得懂的圖」。兩者原本互不相干，Driftmap 做的是把它們接起來：
