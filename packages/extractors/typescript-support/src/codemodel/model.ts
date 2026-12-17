@@ -10,6 +10,7 @@ import {compareIds} from '../values.js'
 import {Builder, type Data} from './builder.js'
 import {connect} from './connect.js'
 import {declare} from './declare.js'
+import {Events} from './events.js'
 import {groupOf} from './groups.js'
 import {Requests} from './requests.js'
 import {routes} from './routes.js'
@@ -36,6 +37,7 @@ export async function codeModel(project: Project): Promise<Extraction> {
     if (own.has(source.fileName)) await connect(model, source, checker)
   }
   routes(model)
+  model.events.link(builder)
   model.requests.relay()
   const byId = (a: {id: string}, b: {id: string}) => compareIds(a.id, b.id)
   // A relationship whose end isn't recorded is left out and counted, so one the model got wrong costs that line, not
@@ -55,6 +57,7 @@ export class Model {
   readonly own: Set<string>
   readonly builder: Builder
   readonly requests: Requests
+  readonly events = new Events()
 
   constructor(project: Project, own: Set<string>, builder: Builder) {
     this.project = project

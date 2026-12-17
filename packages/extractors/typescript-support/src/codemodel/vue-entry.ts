@@ -3,6 +3,7 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {native} from '../typescript/model.js'
+import {eventName} from './events.js'
 import {Flow} from './flow.js'
 import {VUE_HOOKS} from './frameworks.js'
 import type {Model} from './model.js'
@@ -49,10 +50,23 @@ export function vueComponent(model: Model, source: ts.SourceFile, checker: ts.Ty
   templateReferences(model, source, setup, flow, template)
   model.builder.mark(setup, {entry: 'ui', triggers: [...triggers].toSorted()})
   const handlers: Triggers = new Map()
+  const functions = functionsOf(model, source)
   for (const binding of vueBindings(template)) {
     const label = controlLabel(binding.following, binding.element, binding.attributes)
     const trigger = triggerOf(`(@${binding.event})`, binding.element, label)
-    for (const name of vueHandlerCalls(binding.handler)) addTrigger(handlers, name, trigger)
+    const names = vueHandlerCalls(binding.handler)
+    for (const name of names) addTrigger(handlers, name, trigger)
+    // An event a child component raises calls the handlers bound to it.
+    const child = imported.get(binding.written.includes('-') ? pascal(binding.written) : binding.written)
+    const called = names.flatMap(name => functions.get(name) ?? [])
+    if (!child) continue
+    model.events.listen({
+      element: binding.element,
+      attributes: '',
+      event: binding.event,
+      handlers: called,
+      key: `${child}|${eventName(binding.event)}`,
+    })
   }
   for (const member of moduleMembers(source)) {
     const name = memberName(member)
@@ -100,4 +114,17 @@ function templateReferences(model: Model, source: ts.SourceFile, setup: string, 
     if (ts.isFunctionDeclaration(member) || holdsFunction(member)) flow.callsTo(id)
     else model.builder.link('reads', setup, id)
   }
+}
+
+/** The functions a Vue script declares at its top level, by name, to their IDs. */
+function functionsOf(model: Model, source: ts.SourceFile): Map<string, string> {
+  return new Map(
+    moduleMembers(source).flatMap(member => {
+      const name = memberName(member)
+      const id = model.memberId(member)
+      return name !== undefined && id !== undefined && (ts.isFunctionDeclaration(member) || holdsFunction(member))
+        ? [[name, id] as const]
+        : []
+    }),
+  )
 }

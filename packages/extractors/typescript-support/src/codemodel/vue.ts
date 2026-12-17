@@ -49,6 +49,8 @@ export function vueTemplate(text: string): string {
 export interface VueBinding {
   event: string
   element: string
+  /** The tag as written, which names an imported component: `ArticlePreview`, `article-preview`. */
+  written: string
   handler: string
   attributes: string
   following: string
@@ -62,7 +64,14 @@ export function vueBindings(template: string): VueBinding[] {
     const following = text.slice(tag.end, tag.end + labelSearchLength)
     for (const attribute of tag.attributes.matchAll(/(?:@|v-on:)([\w.:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
       const event = (attribute[1] ?? '').split('.')[0] ?? ''
-      bindings.push({event, element: tag.name, handler: attribute[2] ?? attribute[3] ?? '', attributes: tag.attributes, following})
+      bindings.push({
+        event,
+        element: tag.name,
+        written: tag.written,
+        handler: attribute[2] ?? attribute[3] ?? '',
+        attributes: tag.attributes,
+        following,
+      })
     }
   }
   return bindings

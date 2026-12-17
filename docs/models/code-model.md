@@ -112,7 +112,18 @@ callback (`subscribe(this.load)`) is called from where it is passed.
   static or bound to a quoted string (`:aria-label="t('chat.send')"` shows
   `chat.send`). Templates are read as text, for their binding syntax only; a Pug
   template (a Vue `<template lang="pug">`, an Angular `templateUrl` ending in
-  `.pug`) is read as the HTML its tags render, its code never run.
+  `.pug`) is read as the HTML its tags render, its code never run. A guard or
+  resolver a route table names (`canActivate`, `canActivateChild`,
+  `canDeactivate`, `canMatch`, `canLoad`, `resolve`) is an entry too: a class's
+  method of the key's name, a function, or the function a factory call is, with
+  triggers such as `canActivate /admin`; one written inline is not.
+
+An event a component raises is a call of the handlers its parent's template
+binds to it, in the order the emit has among the raising member's calls: an
+Angular output's `emit` (`@Output()` or `output()`, by alias where it has one;
+the parent binds it on a tag or attribute the child's selector names) and a Vue
+`emit('save')` through `defineEmits` (bound as `@save` or `@toggle-sub-block`
+for `toggleSubBlock` on the tag of the imported component).
 
 ## Pages
 

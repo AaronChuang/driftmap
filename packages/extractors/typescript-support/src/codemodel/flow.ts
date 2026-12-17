@@ -1,6 +1,7 @@
 // What one member's code does, in source order: the own members it calls, reads, writes and assigns, and the HTTP
 // requests it sends.
 import ts from 'typescript'
+import {emitted} from './events.js'
 import {httpRequest} from './http-calls.js'
 import type {Model} from './model.js'
 import {usedIn} from './requests.js'
@@ -54,6 +55,12 @@ export class Flow {
       return
     }
     const target = this.#model.memberOf(declarationOf(this.#checker, node.expression))
+    // An event raised calls the parent's handlers (`Events`); a method of an own class named `emit` stays a call.
+    const event = target === undefined || target.startsWith('ts:P:') ? emitted(this.#model, this.#checker, node) : undefined
+    if (event !== undefined) {
+      this.#model.events.emit(this.#member, this.#order++, event)
+      return
+    }
     if (!target) return
     // A generated client's endpoint: `this.request({path: \`/articles/\${slug}\`, method: 'GET'})`.
     const [config] = node.arguments

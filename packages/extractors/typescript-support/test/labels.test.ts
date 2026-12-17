@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {controlLabel, triggerOf} from '../src/codemodel/labels.ts'
-import {joinPath, pathsOf, type Route} from '../src/codemodel/route-paths.ts'
+import {guardTriggers, joinPath, pathsOf, type Route} from '../src/codemodel/route-paths.ts'
 import {eventBindings} from '../src/codemodel/templates.ts'
 import {pugHtml} from '../src/codemodel/pug.ts'
 import {vueBindings, vueTags, vueTemplate} from '../src/codemodel/vue.ts'
@@ -78,18 +78,18 @@ test('route paths join under their parents, absolute children stay, and an unnam
     [
       'root',
       [
-        {path: '', components: ['Home'], children: []},
-        {path: 'admin', components: ['Shell'], children: ['admin']},
+        {path: '', components: ['Home'], children: [], guards: []},
+        {path: 'admin', components: ['Shell'], children: ['admin'], guards: [{key: 'canActivate', member: 'auth'}]},
       ],
     ],
     [
       'admin',
       [
-        {path: '', components: ['Dashboard'], children: []},
-        {path: 'orders', components: ['Orders'], children: []},
+        {path: '', components: ['Dashboard'], children: [], guards: []},
+        {path: 'orders', components: ['Orders'], children: [], guards: []},
       ],
     ],
-    ['loop', [{path: 'again', components: ['Again'], children: ['loop']}]],
+    ['loop', [{path: 'again', components: ['Again'], children: ['loop'], guards: []}]],
   ])
   assert.deepEqual(Object.fromEntries(pathsOf(tables)), {
     Home: ['/'],
@@ -98,4 +98,5 @@ test('route paths join under their parents, absolute children stay, and an unnam
     Orders: ['/admin/orders'],
     Again: ['/again'],
   })
+  assert.deepEqual(Object.fromEntries(guardTriggers(tables)), {auth: ['canActivate /admin']})
 })
